@@ -1,0 +1,20 @@
+# https://www.robotstxt.org/robotstxt.html
+User-agent: *
+Allow: /$
+Allow: /pricing$
+Allow: /contact$
+Allow: /privacy$
+Allow: /terms$
+
+# Disallow access to private and authenticated routes
+Disallow: /dashboard
+Disallow: /dashboard/
+Disallow: /app
+Disallow: /login
+Disallow: /redeem/
+Disallow: /qnhr9152
+Disallow: /admin/
+
+# Host and Sitemap
+Host: https://jyotishasutra.com
+Sitemap: https://jyotishasutra.com/sitemap.xml
