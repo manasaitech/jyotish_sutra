@@ -98,7 +98,7 @@ def on_startup():
 def root():
     return {
         "status": "healthy",
-        "service": "KundliGPT Astrological Compute Engine",
+        "service": "Jyotishasutra AI Astrological Compute Engine",
         "version": "1.0.0"
     }
 

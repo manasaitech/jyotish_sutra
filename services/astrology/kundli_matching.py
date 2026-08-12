@@ -1,7 +1,7 @@
 """
 Vedic Kundli Matching (Gun Milan) & Astrological Compatibility Engine.
-Classical Ashtakoota Algorithm based on Brihat Parashara Hora Shastra & standard
-commercial astrology implementations (AstroSage, KundliGPT, Drik Panchang reference).
+ Classical Ashtakoota Algorithm based on Brihat Parashara Hora Shastra & standard
+ commercial astrology implementations (AstroSage, JyotishaSutra AI, Drik Panchang reference).
 
 Calculates:
 1. Ashtakoota 36 Guna Milan using authoritative lookup matrices:
@@ -82,7 +82,7 @@ VARNA_RANK = {"Brahmin": 4, "Kshatriya": 3, "Vaishya": 2, "Shudra": 1}
 # Note: Sagittarius 1st half = Manava, 2nd half = Chatushpada
 #        Capricorn 1st half = Chatushpada, 2nd half = Jalachara
 #        (simplified: Sagittarius = Manava, Capricorn = Jalachara as per
-#         most commercial software like AstroSage, KundliGPT)
+#         most commercial software like AstroSage, JyotishaSutra AI)
 # ---------------------------------------------------------------------------
 VASHYA_MAP = {
     "Aries": "Chatushpada", "Taurus": "Chatushpada",
@@ -95,7 +95,7 @@ VASHYA_MAP = {
 
 # Classical Vashya Compatibility Matrix
 # Row = Boy, Column = Girl -> Score
-# Source: KundliGPT / AstroSage standard
+# Source: JyotishaSutra AI / AstroSage standard
 VASHYA_MATRIX = {
     "Chatushpada": {"Chatushpada": 2.0, "Manava": 0.5, "Jalachara": 1.0, "Vanachara": 2.0, "Keeta": 0.5},
     "Manava":      {"Chatushpada": 0.5, "Manava": 2.0, "Jalachara": 0.5, "Vanachara": 0.0, "Keeta": 1.0},
@@ -401,9 +401,9 @@ def calculate_gana(nak1: str, nak2: str) -> dict:
 
 
 def calculate_bhakoot(sign1: str, sign2: str) -> dict:
-    """7. Bhakoot (Max 7 Pts) — KundliGPT-compatible scoring.
+    """7. Bhakoot (Max 7 Pts) — JyotishaSutra AI-compatible scoring.
 
-    Scoring by Moon sign distance (KundliGPT / AstroSage standard):
+    Scoring by Moon sign distance (JyotishaSutra AI / AstroSage standard):
       - 1/1, 1/7, 3/11, 4/10  -> 7 pts (fully auspicious)
       - 5/9 (Navapanchama)     -> 4 pts (partially auspicious, relates to progeny)
       - 2/12 (Dwindwadasa)     -> 0 pts (financial dosha)
@@ -430,7 +430,7 @@ def calculate_bhakoot(sign1: str, sign2: str) -> dict:
     if dist in [1, 7, 3, 11, 4, 10]:
         pts = 7.0
         status = f"Auspicious ({dist}/{dist_rev})"
-    # Navapanchama (5/9) — partially auspicious per KundliGPT
+    # Navapanchama (5/9) — partially auspicious per JyotishaSutra AI
     elif dist in [5, 9]:
         pts = 4.0
         status = f"Navapanchama ({dist}/{dist_rev})"

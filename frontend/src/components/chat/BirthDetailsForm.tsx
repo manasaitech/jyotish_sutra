@@ -76,7 +76,7 @@ export default function BirthDetailsForm({ onSubmit, initialData, onCancel }: Bi
           )}&limit=5&addressdetails=1`,
           {
             headers: {
-              'User-Agent': 'KundliGPT-VedicAstrology-Assistant',
+              'User-Agent': 'JyotishasutraAI-VedicAstrology-Assistant',
             },
           }
         )

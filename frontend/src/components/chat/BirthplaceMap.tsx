@@ -36,7 +36,7 @@ export default function BirthplaceMap({ onConfirm }: BirthplaceMapProps) {
           )}&limit=5&addressdetails=1`,
           {
             headers: {
-              'User-Agent': 'KundliGPT-VedicAstrology-Assistant',
+              'User-Agent': 'JyotishasutraAI-VedicAstrology-Assistant',
             },
           }
         )

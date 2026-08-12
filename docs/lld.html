@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>KundliGPT Clone — Low Level Design (LLD)</title>
+  <title>Jyotishasutra AI — Low Level Design (LLD)</title>
   <!-- Google Fonts: Inter for UI, EB Garamond for Vedic titles -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -419,7 +419,7 @@
 
   <div class="container">
     <header>
-      <h1>Kundli AI</h1>
+      <h1>JyotishaSutra AI</h1>
       <div class="subtitle">Low-Level Design (LLD) Specifications</div>
     </header>
 
@@ -473,7 +473,7 @@
         <section id="cover">
           <h2>1. Cover Page</h2>
           <div class="card" style="text-align: center; padding: 50px 20px;">
-            <h1 style="font-size: 3.5rem; margin-bottom: 20px;">KundliGPT Clone</h1>
+            <h1 style="font-size: 3.5rem; margin-bottom: 20px;">JyotishaSutra AI</h1>
             <p class="subtitle" style="font-size: 1.5rem; margin-bottom: 40px; color: var(--primary-kesari);">Low-Level Design (LLD)</p>
             <div style="max-width: 500px; margin: 0 auto; text-align: left; border-top: 1px solid var(--outline-sand); padding-top: 30px;">
               <table style="width: 100%; border: none;">
@@ -553,7 +553,7 @@
         <!-- 4. System Overview -->
         <section id="overview">
           <h2>4. System Overview</h2>
-          <p><strong>Purpose:</strong> Kundli AI is an advanced astrological mentoring platform that blends the mathematical precision of Vedic astrology (computations derived from the Swiss Ephemeris) with spiritual and philosophical counseling based on the Bhagavad Gita (specifically Chapter 16, which covers Divine and Demoniac qualities).</p>
+          <p><strong>Purpose:</strong> JyotishaSutra AI is an advanced astrological mentoring platform that blends the mathematical precision of Vedic astrology (computations derived from the Swiss Ephemeris) with spiritual and philosophical counseling based on the Bhagavad Gita (specifically Chapter 16, which covers Divine and Demoniac qualities).</p>
           
           <p><strong>Objectives:</strong></p>
           <ul>
@@ -580,7 +580,7 @@
           <h2>5. Folder Structure</h2>
           <p>The code layout is strictly separated into frontend, backend api modules, core library configurations, and persistent assets:</p>
           
-          <pre><code class="language-text">Kundli_GPT_Clone/
+          <pre><code class="language-text">JyotishaSutra_AI/
 ├── backend/                       # FastAPI application core
 │   ├── api/                       # Endpoint routers
 │   │   ├── chart.py               # Horoscope calculations & timezone APIs
@@ -703,7 +703,7 @@
         <!-- 7. Backend Architecture -->
         <section id="backend">
           <h2>7. Backend Architecture</h2>
-          <p>The backend of Kundli AI is structured around a decoupled architecture designed to handle fast calculations, vector store lookups, and session management in a stateless hosting model:</p>
+          <p>The backend of JyotishaSutra AI is structured around a decoupled architecture designed to handle fast calculations, vector store lookups, and session management in a stateless hosting model:</p>
           
           <div class="card">
             <h4>1. API Layer (Routers)</h4>
@@ -860,7 +860,7 @@
         <!-- 10. Database / Storage Design -->
         <section id="storage">
           <h2>10. Database / Storage Design</h2>
-          <p>Kundli AI uses a hybrid storage model designed to balance retrieval performance, filesystem caching, and session lifecycle requirements:</p>
+          <p>JyotishaSutra AI uses a hybrid storage model designed to balance retrieval performance, filesystem caching, and session lifecycle requirements:</p>
           
           <div class="card">
             <h4>Vector Database (ChromaDB) Collection Schema</h4>
@@ -1252,7 +1252,7 @@ graph LR
         <!-- 21. Deployment Architecture -->
         <section id="deployment">
           <h2>21. Deployment Architecture</h2>
-          <p>Kundli AI is deployed in a unified production configuration on Render:
+          <p>JyotishaSutra AI is deployed in a unified production configuration on Render:
             <ul>
               <li><strong>React Client Page:</strong> Hosted as a Render Static Site, building from the React frontend folder.</li>
               <li><strong>FastAPI Web Application:</strong> Deployed as a Render Web Service running Uvicorn.</li>
@@ -1340,7 +1340,7 @@ graph LR
         <!-- 25. Conclusion -->
         <section id="conclusion">
           <h2>25. Conclusion</h2>
-          <p>The Kundli AI platform features a robust, decoupled architecture that pairs sidereal Vedic computations with local semantic retrieval. By implementing client-side UUID persistence, the application matches modern user experience patterns by eliminating the friction of manual logins. The structured layout establishes a clear roadmap for scaling the database, storage, and agent components in future phases.</p>
+          <p>The JyotishaSutra AI platform features a robust, decoupled architecture that pairs sidereal Vedic computations with local semantic retrieval. By implementing client-side UUID persistence, the application matches modern user experience patterns by eliminating the friction of manual logins. The structured layout establishes a clear roadmap for scaling the database, storage, and agent components in future phases.</p>
         </section>
 
       </main>

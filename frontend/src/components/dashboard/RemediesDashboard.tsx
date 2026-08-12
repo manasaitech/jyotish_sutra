@@ -211,6 +211,163 @@ const PLANET_REMEDIES_DATABASE: Record<string, PlanetRemedyData> = {
   }
 }
 
+interface ChantingInstruction {
+  whenToChant: string
+  howManyTimes: string
+  bestTime: string
+  howToSit: string
+  directionPractice: string
+  durationFrequency: string
+  precautions: string
+}
+
+const CHANTING_INSTRUCTIONS: Record<string, ChantingInstruction> = {
+  sun: {
+    whenToChant: 'Sundays, preferably starting during the waxing moon phase (Shukla Paksha).',
+    howManyTimes: '108 times (1 Mala) per session. (Planetary total target is 7,000 times).',
+    bestTime: 'Sunrise or during the early morning hours.',
+    howToSit: 'Sit on a clean mat (preferably wool or cotton) in a comfortable cross-legged posture with a straight spine.',
+    directionPractice: 'Face East. Use a Rudraksha or red sandalwood mala. Focus on the solar plexus chakra.',
+    durationFrequency: 'Daily for 40 consecutive days.',
+    precautions: 'Do not chant after sunset. Avoid heavy or non-vegetarian meals and maintain clean thoughts before starting.'
+  },
+  moon: {
+    whenToChant: 'Mondays, starting on a Monday of the waxing moon phase (Shukla Paksha).',
+    howManyTimes: '108 times (1 Mala) per session. (Planetary total target is 11,000 times).',
+    bestTime: 'Early morning or late evening when the Moon is visible.',
+    howToSit: 'Sit comfortably on a clean mat with your spine erect and shoulders relaxed.',
+    directionPractice: 'Face North or East. Use a pearl, moonstone, or sphatik (quartz) mala.',
+    durationFrequency: 'Daily for 40 consecutive days.',
+    precautions: 'Keep a calm, peaceful state of mind. Avoid damp or cold places. Maintain physical and mental purity.'
+  },
+  mars: {
+    whenToChant: 'Tuesdays, starting on a Tuesday of the waxing moon phase (Shukla Paksha).',
+    howManyTimes: '108 times (1 Mala) per session. (Planetary total target is 10,000 times).',
+    bestTime: 'Sunrise, early morning, or around noon.',
+    howToSit: 'Sit on a clean mat in a firm posture, keeping the body steady and spine straight.',
+    directionPractice: 'Face East or South. Use a red coral or Rudraksha mala.',
+    durationFrequency: 'Daily for 40 consecutive days.',
+    precautions: 'Channel and calm any anger or agitation before chanting. Avoid aggressive behavior or thoughts during this period.'
+  },
+  mercury: {
+    whenToChant: 'Wednesdays, starting on a Wednesday of the waxing moon phase (Shukla Paksha).',
+    howManyTimes: '108 times (1 Mala) per session. (Planetary total target is 9,000 times).',
+    bestTime: 'Early morning hours.',
+    howToSit: 'Sit on a clean mat with a relaxed body, alert mind, and straight back.',
+    directionPractice: 'Face North. Use a Tulsi or green aventurine mala. Focus on clear pronunciation.',
+    durationFrequency: 'Daily for 40 consecutive days.',
+    precautions: 'Pronounce each syllable clearly and without haste. Ensure a quiet environment to maintain mental clarity.'
+  },
+  jupiter: {
+    whenToChant: 'Thursdays, starting on a Thursday of the waxing moon phase (Shukla Paksha).',
+    howManyTimes: '108 times (1 Mala) per session. (Planetary total target is 19,000 times).',
+    bestTime: 'Morning hours before noon.',
+    howToSit: 'Sit on a clean mat (preferably yellow) in a comfortable cross-legged posture with a straight spine.',
+    directionPractice: 'Face North or East. Use a turmeric (Haldi), yellow sandalwood, or Rudraksha mala.',
+    durationFrequency: 'Daily for 40 consecutive days.',
+    precautions: 'Show utmost respect to teachers, elders, and gurus. Maintain pure, noble intentions.'
+  },
+  venus: {
+    whenToChant: 'Fridays, starting on a Friday of the waxing moon phase (Shukla Paksha).',
+    howManyTimes: '108 times (1 Mala) per session. (Planetary total target is 16,000 times).',
+    bestTime: 'Sunrise/early morning or during evening twilight.',
+    howToSit: 'Sit on a clean mat in comfortable attire with a straight spine.',
+    directionPractice: 'Face North or East. Use a sphatik (crystal) or lotus seed (Kamal Gatta) mala.',
+    durationFrequency: 'Daily for 40 consecutive days.',
+    precautions: 'Wear clean, light-colored clothes. Ensure high personal hygiene and a clean space. Avoid sensual distractions before chanting.'
+  },
+  saturn: {
+    whenToChant: 'Saturdays, starting on a Saturday of the waxing moon phase (Shukla Paksha).',
+    howManyTimes: '108 times (1 Mala) per session. (Planetary total target is 23,000 times).',
+    bestTime: 'Dusk, evening, or after sunset.',
+    howToSit: 'Sit on a dark-colored mat in a steady, comfortable posture with a straight back.',
+    directionPractice: 'Face West (ruled by Saturn). Use a Rudraksha or black agate (kala aqeeq) mala.',
+    durationFrequency: 'Daily for 40 consecutive days.',
+    precautions: 'Always face West. Approach with humility and avoid ego. Avoid oiling hair or body during chanting hours.'
+  },
+  rahu: {
+    whenToChant: 'Saturdays or Wednesdays, starting during the waning moon phase (Krishna Paksha).',
+    howManyTimes: '108 times (1 Mala) per session. (Planetary total target is 18,000 times).',
+    bestTime: 'Late evening, night hours, or during Rahu Kaal.',
+    howToSit: 'Sit on a clean mat in a quiet, undisturbed room with a straight back.',
+    directionPractice: 'Face South-West. Use a Rudraksha or Hessonite (Gomed) mala.',
+    durationFrequency: 'Daily for 40 consecutive days.',
+    precautions: 'Maintain strict physical cleanliness. Avoid consuming heavy foods or alcohol. Focus on removing illusions and seeking truth.'
+  },
+  ketu: {
+    whenToChant: 'Tuesdays or Thursdays, starting during the waning moon phase (Krishna Paksha).',
+    howManyTimes: '108 times (1 Mala) per session. (Planetary total target is 17,000 times).',
+    bestTime: 'Brahma Muhurta (1.5 hours before sunrise) or late night.',
+    howToSit: 'Sit on a clean mat in absolute silence and a steady cross-legged posture with a straight spine.',
+    directionPractice: 'Face North-East. Use a Rudraksha or cat\'s eye mala.',
+    durationFrequency: 'Daily for 40 consecutive days.',
+    precautions: 'Keep the session highly meditative and silent. Avoid overthinking, mental chatter, or intellectual analysis.'
+  }
+}
+
+function MantraChantingGuide({ planetId }: { planetId: string }) {
+  const instructions = CHANTING_INSTRUCTIONS[planetId]
+  const [isOpen, setIsOpen] = useState(false)
+
+  if (!instructions) return null
+
+  return (
+    <div className="bg-surface rounded-xl border border-outline-variant/40 overflow-hidden transition-all duration-300 mt-3">
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full flex items-center justify-between px-4 py-3 bg-primary/5 text-primary hover:bg-primary/10 transition-colors font-bold text-xs cursor-pointer"
+      >
+        <div className="flex items-center gap-2">
+          <span className="material-symbols-outlined text-base">menu_book</span>
+          <span>Simple Mantra Chanting Guide & Instructions</span>
+        </div>
+        <span className="material-symbols-outlined transition-transform duration-200" style={{ transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>
+          expand_more
+        </span>
+      </button>
+
+      {isOpen && (
+        <div className="p-4 space-y-3.5 text-xs animate-fade-in-up">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <span className="text-[10px] font-extrabold text-on-surface-variant uppercase tracking-wider block">📅 When to Chant</span>
+              <p className="text-on-surface font-medium">{instructions.whenToChant}</p>
+            </div>
+            <div className="space-y-1">
+              <span className="text-[10px] font-extrabold text-on-surface-variant uppercase tracking-wider block">⏰ Best Time of Day</span>
+              <p className="text-on-surface font-medium">{instructions.bestTime}</p>
+            </div>
+            <div className="space-y-1">
+              <span className="text-[10px] font-extrabold text-on-surface-variant uppercase tracking-wider block">📿 Repetition Count</span>
+              <p className="text-on-surface font-medium">{instructions.howManyTimes}</p>
+            </div>
+            <div className="space-y-1">
+              <span className="text-[10px] font-extrabold text-on-surface-variant uppercase tracking-wider block">⏳ Duration & Frequency</span>
+              <p className="text-on-surface font-medium">{instructions.durationFrequency}</p>
+            </div>
+          </div>
+          <div className="border-t border-outline-variant/30 pt-3 space-y-3">
+            <div className="space-y-1">
+              <span className="text-[10px] font-extrabold text-on-surface-variant uppercase tracking-wider block">🧘 Preparation & Sitting Posture</span>
+              <p className="text-on-surface font-medium">{instructions.howToSit}</p>
+            </div>
+            <div className="space-y-1">
+              <span className="text-[10px] font-extrabold text-on-surface-variant uppercase tracking-wider block">🧭 Direction & Mala Practice</span>
+              <p className="text-on-surface font-medium">{instructions.directionPractice}</p>
+            </div>
+            <div className="space-y-1 bg-rose-500/5 p-3 rounded-lg border border-rose-500/20">
+              <span className="text-[10px] font-extrabold text-rose-700 uppercase tracking-wider block">⚠️ Important Precautions</span>
+              <p className="text-rose-950 font-medium">{instructions.precautions}</p>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+
 export default function RemediesDashboard({ chartData, birthData }: RemediesDashboardProps) {
   // Extract Active Major Mahadasha Planet — computed from Moon longitude & DOB when missing
   const activeDashaRaw = getCurrentDashaFromChart(chartData, birthData)
@@ -280,6 +437,7 @@ export default function RemediesDashboard({ chartData, birthData }: RemediesDash
                 "{activeDashaData.vedicMantra}"
               </p>
             </div>
+            <MantraChantingGuide planetId={activeDashaKey} />
           </div>
 
           {/* Dasha Specific Fasting, Charity & Gemstones */}
@@ -412,6 +570,7 @@ export default function RemediesDashboard({ chartData, birthData }: RemediesDash
                     "{selectedPlanet.vedicMantra}"
                   </p>
                 </div>
+                <MantraChantingGuide planetId={selectedPlanetKey} />
               </div>
 
               {/* Gemstone & Charity */}
