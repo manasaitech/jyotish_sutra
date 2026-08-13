@@ -97,9 +97,9 @@ export default function ContactPage({
             <span className="text-xs font-bold text-primary bg-primary-fixed px-3 py-1 rounded-full border border-primary/20">
               Get in Touch
             </span>
-            <h3 className="font-display text-4xl sm:text-5xl font-bold text-on-background leading-tight">
+            <h2 className="font-display text-4xl sm:text-5xl font-bold text-on-background leading-tight">
               We'd love to hear from you.
-            </h3>
+            </h2>
             <p className="text-on-surface-variant text-sm sm:text-base leading-relaxed">
               Have questions about your horoscope analysis, Dasha timings, or looking to collaborate? Reach out to us, and our team will assist you on your spiritual and astrological journey.
             </p>
@@ -193,7 +193,7 @@ export default function ContactPage({
       {/* ═══════════════════════════════════════════════ */}
       <section className="py-16 sm:py-20 border-t border-outline-variant/60 bg-surface/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center mb-12">
-          <h3 className="font-display text-3xl sm:text-4xl font-bold text-[#1A2232] mb-3">Easy to Contact with Us</h3>
+          <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#1A2232] mb-3">Easy to Contact with Us</h2>
           <p className="text-on-surface-variant text-xs sm:text-sm max-w-xl mx-auto leading-relaxed">
             Connecting with us is simple! Reach out anytime for expert guidance, program details, or any inquiries—we're just a message away.
           </p>

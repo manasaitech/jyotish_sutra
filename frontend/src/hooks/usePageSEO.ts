@@ -101,6 +101,41 @@ function buildStructuredData(seo: PageSEO, pathname: string): object[] {
     })
   }
 
+  // SoftwareApplication schema on the pricing page
+  if (pathname === '/pricing') {
+    schemas.push({
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: SITE_NAME,
+      applicationCategory: 'LifestyleApplication',
+      operatingSystem: 'Web',
+      url: `${SITE_URL}/pricing`,
+      offers: [
+        {
+          '@type': 'Offer',
+          name: 'Free Plan',
+          price: '0',
+          priceCurrency: 'INR',
+          description: 'Basic Kundli chart, limited AI questions per day',
+        },
+        {
+          '@type': 'Offer',
+          name: 'Standard Plan',
+          price: '499',
+          priceCurrency: 'INR',
+          description: 'Extended Kundli analysis with Dasha, Dosha, and more tabs',
+        },
+        {
+          '@type': 'Offer',
+          name: 'Pro Plan',
+          price: '999',
+          priceCurrency: 'INR',
+          description: 'Unlimited AI guidance, all premium tabs, priority support',
+        },
+      ],
+    })
+  }
+
   return schemas
 }
 
@@ -140,7 +175,7 @@ export default function usePageSEO(overrides?: Partial<PageSEO>) {
     setMetaTag('property', 'og:site_name', SITE_NAME)
 
     // 6. Twitter / X card
-    setMetaTag('name', 'twitter:card', 'summary')
+    setMetaTag('name', 'twitter:card', 'summary_large_image')
     setMetaTag('name', 'twitter:title', seo.title)
     setMetaTag('name', 'twitter:description', seo.description)
     setMetaTag('name', 'twitter:image', DEFAULT_OG_IMAGE)

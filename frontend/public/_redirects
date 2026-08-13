@@ -1,1 +1,4 @@
+# Pre-rendered pages are served directly as static files by Render.
+# This catch-all handles any remaining SPA routes (e.g., /dashboard, /login)
+# that are not pre-rendered and need client-side routing.
 /*    /index.html   200

@@ -9,7 +9,7 @@
 export const SITE_NAME = 'JyotishaSutra AI'
 export const SITE_URL = 'https://jyotishasutra.com'
 export const SITE_LOGO = `${SITE_URL}/logo.png`
-export const DEFAULT_OG_IMAGE = SITE_LOGO // replace with a dedicated 1200×630 card later
+export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`
 
 export interface PageSEO {
   title: string
