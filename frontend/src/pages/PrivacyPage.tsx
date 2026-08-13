@@ -1,3 +1,4 @@
+import usePageSEO from '../hooks/usePageSEO'
 
 interface PrivacyPageProps {
   onNavigateBack: () => void
@@ -7,11 +8,11 @@ const sections = [
   {
     num: '1',
     title: 'Introduction',
-    content: `Astro Sutra ("Astro Sutra," "we," "us," or "our") provides an AI-powered Vedic astrology platform, including birth chart (Kundli) generation, personalized readings, interactive AI chat, and related features (the "Service"). This Privacy Policy explains what information we collect, how we use it, how we protect it, and the choices you have.
+    content: `JyotishaSutra AI ("JyotishaSutra AI," "we," "us," or "our") provides an AI-powered Vedic astrology platform, including birth chart (Kundli) generation, personalized readings, interactive AI chat, and related features (the "Service"). This Privacy Policy explains what information we collect, how we use it, how we protect it, and the choices you have.
 
 By creating an account or using the Service, you agree to the collection and use of information in accordance with this Privacy Policy. If you do not agree with this policy, please do not use the Service.
 
-This policy applies to all users of Astro Sutra, including users accessing the Service from India and other countries.`,
+This policy applies to all users of JyotishaSutra AI, including users accessing the Service from India and other countries.`,
   },
   {
     num: '2',
@@ -30,7 +31,7 @@ This policy applies to all users of Astro Sutra, including users accessing the S
       {
         sub: '2.3',
         title: 'Multiple Profiles',
-        content: `Astro Sutra allows you to create and manage profiles for family members or others (e.g., a spouse or child) for compatibility and family-chart features. By creating a profile for another person, you represent that you have their permission (or, for a minor, are their parent or legal guardian) to submit their birth information on their behalf.`,
+        content: `JyotishaSutra AI allows you to create and manage profiles for family members or others (e.g., a spouse or child) for compatibility and family-chart features. By creating a profile for another person, you represent that you have their permission (or, for a minor, are their parent or legal guardian) to submit their birth information on their behalf.`,
       },
       {
         sub: '2.4',
@@ -40,7 +41,7 @@ This policy applies to all users of Astro Sutra, including users accessing the S
       {
         sub: '2.5',
         title: 'Payment, Subscription Information, and No Refunds',
-        content: `If you purchase a subscription or premium tier, payment processing is handled by our third-party payment processor. We do not store your full credit card, debit card, or bank account numbers on our servers. We retain records of your subscription tier, billing history, and transaction status for accounting and support purposes.\n\nPlease note that as detailed in our Terms & Conditions, all payments made to Astro Sutra are final and strictly non-refundable under any circumstances. Cancellation of a subscription stops future billing, but no prorated or partial refunds will be provided for past or current billing cycles.`,
+        content: `If you purchase a subscription or premium tier, payment processing is handled by our third-party payment processor. We do not store your full credit card, debit card, or bank account numbers on our servers. We retain records of your subscription tier, billing history, and transaction status for accounting and support purposes.\n\nPlease note that as detailed in our Terms & Conditions, all payments made to JyotishaSutra AI are final and strictly non-refundable under any circumstances. Cancellation of a subscription stops future billing, but no prorated or partial refunds will be provided for past or current billing cycles.`,
       },
       {
         sub: '2.6',
@@ -57,7 +58,7 @@ This policy applies to all users of Astro Sutra, including users accessing the S
   {
     num: '4',
     title: 'How We Share Your Information',
-    content: `We share information only in the following circumstances:\n\nService Providers — We share data with vetted third parties who help us operate the Service, including cloud hosting and database providers, authentication providers (e.g., Google/Firebase), AI/language model providers, and payment processors. These providers are contractually obligated to use your data only to provide services to us.\n\nLegal Requirements — We may disclose information if required by law, regulation, legal process, or governmental request.\n\nBusiness Transfers — If Astro Sutra is involved in a merger, acquisition, or sale of assets, your information may be transferred. We will notify you of any such change.\n\nWith Your Consent — We may share information for other purposes with your explicit consent.`,
+    content: `We share information only in the following circumstances:\n\nService Providers — We share data with vetted third parties who help us operate the Service, including cloud hosting and database providers, authentication providers (e.g., Google/Firebase), AI/language model providers, and payment processors. These providers are contractually obligated to use your data only to provide services to us.\n\nLegal Requirements — We may disclose information if required by law, regulation, legal process, or governmental request.\n\nBusiness Transfers — If JyotishaSutra AI is involved in a merger, acquisition, or sale of assets, your information may be transferred. We will notify you of any such change.\n\nWith Your Consent — We may share information for other purposes with your explicit consent.`,
   },
   {
     num: '5',
@@ -77,7 +78,7 @@ This policy applies to all users of Astro Sutra, including users accessing the S
   {
     num: '8',
     title: 'International Data Transfers',
-    content: `Astro Sutra serves users globally, including the Indian diaspora (NRI users). Your information may be transferred to, stored, and processed in countries other than your country of residence, including India and the country where our hosting and AI service providers operate. Where required, we rely on appropriate safeguards (such as standard contractual clauses) for such transfers.`,
+    content: `JyotishaSutra AI serves users globally, including the Indian diaspora (NRI users). Your information may be transferred to, stored, and processed in countries other than your country of residence, including India and the country where our hosting and AI service providers operate. Where required, we rely on appropriate safeguards (such as standard contractual clauses) for such transfers.`,
   },
   {
     num: '9',
@@ -92,7 +93,7 @@ This policy applies to all users of Astro Sutra, including users accessing the S
   {
     num: '11',
     title: 'Astrology Disclaimer',
-    content: `Astro Sutra provides astrological information and AI-generated interpretations for entertainment, self-reflection, and informational purposes. Our readings are not a substitute for professional medical, legal, financial, or psychological advice, and should not be relied upon as such.`,
+    content: `JyotishaSutra AI provides astrological information and AI-generated interpretations for entertainment, self-reflection, and informational purposes. Our readings are not a substitute for professional medical, legal, financial, or psychological advice, and should not be relied upon as such.`,
   },
   {
     num: '12',
@@ -107,6 +108,7 @@ This policy applies to all users of Astro Sutra, including users accessing the S
 ]
 
 export default function PrivacyPage({ onNavigateBack }: PrivacyPageProps) {
+  usePageSEO()
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 sm:py-20">
 
@@ -120,7 +122,7 @@ export default function PrivacyPage({ onNavigateBack }: PrivacyPageProps) {
           Your Privacy Matters
         </h1>
         <p className="text-on-surface-variant text-sm sm:text-base max-w-2xl mx-auto leading-relaxed">
-          Astro Sutra &nbsp;·&nbsp; Last Updated: <strong>July 27, 2026</strong>
+          JyotishaSutra AI &nbsp;·&nbsp; Last Updated: <strong>July 27, 2026</strong>
         </p>
       </div>
 
@@ -128,7 +130,7 @@ export default function PrivacyPage({ onNavigateBack }: PrivacyPageProps) {
       <div className="bg-primary-fixed/50 border border-outline-variant rounded-2xl p-5 sm:p-7 mb-10 flex gap-4 items-start">
         <span className="material-symbols-outlined text-primary text-2xl shrink-0 mt-0.5">info</span>
         <p className="text-sm text-on-surface-variant leading-relaxed">
-          We built Astro Sutra to be a trusted companion for your spiritual journey. This policy explains
+          We built JyotishaSutra AI to be a trusted companion for your spiritual journey. This policy explains
           exactly what data we collect, why we collect it, and how you can control it. We never sell your
           personal or birth data to advertisers.
         </p>

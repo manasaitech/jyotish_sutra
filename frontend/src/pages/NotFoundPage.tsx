@@ -1,7 +1,9 @@
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
+import usePageSEO from '../hooks/usePageSEO'
 
 export default function NotFoundPage() {
   const navigate = useNavigate()
+  usePageSEO({ noIndex: true, title: 'Page Not Found — Jyotishasutra AI', description: 'The page you are looking for does not exist. Return to Jyotishasutra AI.' })
 
   return (
     <div
@@ -62,6 +64,17 @@ export default function NotFoundPage() {
             <span className="material-symbols-outlined text-base">login</span>
             <span>Sign In</span>
           </button>
+        </div>
+
+        {/* Helpful navigation links */}
+        <div className="pt-4 border-t border-outline-variant/50">
+          <p className="text-xs text-on-surface-variant mb-3 uppercase tracking-wider font-semibold">Explore</p>
+          <div className="flex flex-wrap gap-3 justify-center">
+            <Link to="/pricing" className="text-xs text-primary hover:underline font-medium no-underline">Pricing</Link>
+            <Link to="/contact" className="text-xs text-primary hover:underline font-medium no-underline">Contact</Link>
+            <Link to="/privacy" className="text-xs text-primary hover:underline font-medium no-underline">Privacy</Link>
+            <Link to="/terms" className="text-xs text-primary hover:underline font-medium no-underline">Terms</Link>
+          </div>
         </div>
       </div>
 

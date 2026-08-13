@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import usePageSEO from '../hooks/usePageSEO'
 
 interface LoginPageProps {
   onSuccess?: () => void
@@ -7,6 +8,7 @@ interface LoginPageProps {
 }
 
 export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
+  usePageSEO()
   const { loginWithGoogle, loginWithEmail, registerWithEmail, user } = useAuth()
   const [mode, setMode] = useState<'login' | 'register'>('login')
 

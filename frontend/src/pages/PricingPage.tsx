@@ -2,6 +2,7 @@
  * PricingPage — Beautiful 3-tier subscription pricing page for JyotishaSutra AI.
  */
 import { useState, useEffect } from 'react'
+import usePageSEO from '../hooks/usePageSEO'
 import { TIER_CONFIG, type SubscriptionTier } from '../config/subscriptionConfig'
 import {
   getCurrentTier,
@@ -36,6 +37,7 @@ function loadRazorpayScript(): Promise<boolean> {
 export default function PricingPage({
   onNavigateBack,
 }: PricingPageProps) {
+  usePageSEO()
   const [activeTier, setActiveTier] = useState<SubscriptionTier>(getCurrentTier())
   const [loadingTier, setLoadingTier] = useState<SubscriptionTier | null>(null)
   const [successTier, setSuccessTier] = useState<SubscriptionTier | null>(null)
@@ -288,10 +290,10 @@ export default function PricingPage({
           </span>
           Choose Your Cosmic Plan
         </div>
-        <h2 className="font-display text-4xl md:text-5xl font-bold text-on-background mb-4 leading-tight">
+        <h1 className="font-display text-4xl md:text-5xl font-bold text-on-background mb-4 leading-tight">
           Unlock Your Full<br />
           <span className="text-primary">Astrological Potential</span>
-        </h2>
+        </h1>
         <p className="text-on-surface-variant text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
           From basic chart insights to deep D2 Hora wealth analysis, Prashna Kundli, and unlimited AI guidance — choose the plan that matches your spiritual journey.
         </p>

@@ -1,3 +1,4 @@
+import usePageSEO from '../hooks/usePageSEO'
 
 interface TermsPageProps {
   onNavigateBack: () => void
@@ -7,7 +8,7 @@ const sections = [
   {
     num: '1',
     title: 'Agreement to Terms',
-    content: `These Terms and Conditions ("Terms") form a legally binding agreement between you ("you" or "User") and Astro Sutra ("Astro Sutra," "we," "us," or "our") governing your access to and use of the Astro Sutra website, mobile application, and related services (collectively, the "Service").
+    content: `These Terms and Conditions ("Terms") form a legally binding agreement between you ("you" or "User") and JyotishaSutra AI ("JyotishaSutra AI," "we," "us," or "our") governing your access to and use of the JyotishaSutra AI website, mobile application, and related services (collectively, the "Service").
 
 By creating an account, accessing, or using the Service, you agree to be bound by these Terms and our Privacy Policy. If you do not agree, you must not access or use the Service.`,
   },
@@ -19,7 +20,7 @@ By creating an account, accessing, or using the Service, you agree to be bound b
   {
     num: '3',
     title: 'Description of Service',
-    content: `Astro Sutra provides Vedic astrology-based birth chart (Kundli) generation, AI-powered interpretations, Dasha timelines, personality classifications, talent (64 Kala) analysis, remedies, and related features, delivered through automated calculations and artificial intelligence tools ("AI Features"). Certain features may be limited to paid subscription tiers as described in Section 6.`,
+    content: `JyotishaSutra AI provides Vedic astrology-based birth chart (Kundli) generation, AI-powered interpretations, Dasha timelines, personality classifications, talent (64 Kala) analysis, remedies, and related features, delivered through automated calculations and artificial intelligence tools ("AI Features"). Certain features may be limited to paid subscription tiers as described in Section 6.`,
   },
   {
     num: '4',
@@ -29,7 +30,7 @@ By creating an account, accessing, or using the Service, you agree to be bound b
   {
     num: '5',
     title: 'User Content and Profiles',
-    content: `"User Content" includes birth details, questions, chat messages, and any other information you submit to the Service, including profiles you create for family members or others.\n\nBy submitting User Content, you represent that:\n• You have the right to submit it, and, for profiles created on behalf of another person, that you have their consent (or, for a minor, are their parent/legal guardian) to do so\n• The information is accurate to the best of your knowledge\n\nYou retain ownership of your User Content. By submitting it, you grant Astro Sutra a limited, non-exclusive license to use, process, and store it solely to provide and improve the Service.`,
+    content: `"User Content" includes birth details, questions, chat messages, and any other information you submit to the Service, including profiles you create for family members or others.\n\nBy submitting User Content, you represent that:\n• You have the right to submit it, and, for profiles created on behalf of another person, that you have their consent (or, for a minor, are their parent/legal guardian) to do so\n• The information is accurate to the best of your knowledge\n\nYou retain ownership of your User Content. By submitting it, you grant JyotishaSutra AI a limited, non-exclusive license to use, process, and store it solely to provide and improve the Service.`,
   },
   {
     num: '6',
@@ -38,7 +39,7 @@ By creating an account, accessing, or using the Service, you agree to be bound b
       {
         sub: '6.1',
         title: 'Subscription Tiers',
-        content: `Astro Sutra offers free and paid subscription tiers. Paid tiers may unlock additional features, such as extended chat access, additional profiles, or specialized readings (e.g., relationship or career analysis), as described on our Pricing page at the time of purchase.`,
+        content: `JyotishaSutra AI offers free and paid subscription tiers. Paid tiers may unlock additional features, such as extended chat access, additional profiles, or specialized readings (e.g., relationship or career analysis), as described on our Pricing page at the time of purchase.`,
       },
       {
         sub: '6.2',
@@ -53,7 +54,7 @@ By creating an account, accessing, or using the Service, you agree to be bound b
       {
         sub: '6.4',
         title: 'No Refund Policy',
-        content: `ALL PAYMENTS MADE TO ASTRO SUTRA ARE FINAL AND NON-REFUNDABLE. Once a subscription or any other purchase is made, no refunds, credits, or exchanges will be issued under any circumstances, including but not limited to: dissatisfaction with the Service, partial use of a billing period, accidental purchases, or account termination.\n\nYou may cancel your subscription at any time through your account settings. Cancellation will take effect at the end of the current billing period, and you will continue to have access to paid features until then. However, no refund will be provided for the remaining period or any prior payments.\n\nBy subscribing or making any purchase, you acknowledge and agree to this strict no-refund policy. This policy applies to all payment methods, including payments made through the Astro Sutra website, Razorpay, or any other payment processor.`,
+        content: `ALL PAYMENTS MADE TO JYOTISHASUTRA AI ARE FINAL AND NON-REFUNDABLE. Once a subscription or any other purchase is made, no refunds, credits, or exchanges will be issued under any circumstances, including but not limited to: dissatisfaction with the Service, partial use of a billing period, accidental purchases, or account termination.\n\nYou may cancel your subscription at any time through your account settings. Cancellation will take effect at the end of the current billing period, and you will continue to have access to paid features until then. However, no refund will be provided for the remaining period or any prior payments.\n\nBy subscribing or making any purchase, you acknowledge and agree to this strict no-refund policy. This policy applies to all payment methods, including payments made through the JyotishaSutra AI website, Razorpay, or any other payment processor.`,
       },
       {
         sub: '6.5',
@@ -65,17 +66,17 @@ By creating an account, accessing, or using the Service, you agree to be bound b
   {
     num: '7',
     title: 'Acceptable Use',
-    content: `You agree not to:\n• Use the Service for any unlawful purpose or in violation of any applicable law\n• Submit false, misleading, or another person's birth data without appropriate authorization\n• Attempt to reverse-engineer, decompile, or extract the underlying models, source code, or algorithms of the Service\n• Use automated means (bots, scrapers) to access the Service without our prior written consent\n• Interfere with or disrupt the integrity or performance of the Service\n• Harass, abuse, or attempt to harm other users or Astro Sutra staff through the Service\n• Use the AI Features to generate content that is unlawful, defamatory, or infringes on third-party rights\n\nWe reserve the right to suspend or terminate accounts that violate this section.`,
+    content: `You agree not to:\n• Use the Service for any unlawful purpose or in violation of any applicable law\n• Submit false, misleading, or another person's birth data without appropriate authorization\n• Attempt to reverse-engineer, decompile, or extract the underlying models, source code, or algorithms of the Service\n• Use automated means (bots, scrapers) to access the Service without our prior written consent\n• Interfere with or disrupt the integrity or performance of the Service\n• Harass, abuse, or attempt to harm other users or JyotishaSutra AI staff through the Service\n• Use the AI Features to generate content that is unlawful, defamatory, or infringes on third-party rights\n\nWe reserve the right to suspend or terminate accounts that violate this section.`,
   },
   {
     num: '8',
     title: 'Intellectual Property',
-    content: `The Service, including its design, text, graphics, logos, software, AI models, and the specific compilation and presentation of astrological content (such as the 64 Kala analysis framework and Dasha Timeline visualizations), is owned by or licensed to Astro Sutra and is protected by copyright, trademark, and other intellectual property laws. You may not copy, modify, distribute, sell, or lease any part of the Service without our prior written permission.`,
+    content: `The Service, including its design, text, graphics, logos, software, AI models, and the specific compilation and presentation of astrological content (such as the 64 Kala analysis framework and Dasha Timeline visualizations), is owned by or licensed to JyotishaSutra AI and is protected by copyright, trademark, and other intellectual property laws. You may not copy, modify, distribute, sell, or lease any part of the Service without our prior written permission.`,
   },
   {
     num: '9',
     title: 'Astrology Disclaimer and No Professional Advice',
-    content: `Astro Sutra provides astrological interpretations, predictions, and AI-generated content for entertainment, spiritual guidance, and informational purposes only. Our content:\n• Is not a substitute for professional medical, legal, financial, psychological, or other professional advice\n• Should not be used as the sole basis for major life, health, financial, or legal decisions\n• Reflects traditional Vedic astrological methodology and AI-generated interpretation, not scientifically validated predictions\n\nYou are solely responsible for any decisions or actions you take based on content provided through the Service.`,
+    content: `JyotishaSutra AI provides astrological interpretations, predictions, and AI-generated content for entertainment, spiritual guidance, and informational purposes only. Our content:\n• Is not a substitute for professional medical, legal, financial, psychological, or other professional advice\n• Should not be used as the sole basis for major life, health, financial, or legal decisions\n• Reflects traditional Vedic astrological methodology and AI-generated interpretation, not scientifically validated predictions\n\nYou are solely responsible for any decisions or actions you take based on content provided through the Service.`,
   },
   {
     num: '10',
@@ -91,18 +92,18 @@ By creating an account, accessing, or using the Service, you agree to be bound b
   {
     num: '12',
     title: 'Limitation of Liability',
-    content: `TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, ASTRO SUTRA AND ITS OFFICERS, EMPLOYEES, AND SERVICE PROVIDERS SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR ANY LOSS OF PROFITS, DATA, OR GOODWILL, ARISING FROM YOUR USE OF OR INABILITY TO USE THE SERVICE, EVEN IF WE HAVE BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGES. OUR TOTAL LIABILITY FOR ANY CLAIM ARISING FROM THESE TERMS OR THE SERVICE SHALL NOT EXCEED THE AMOUNT YOU PAID US IN THE TWELVE (12) MONTHS PRECEDING THE CLAIM.\n\nSome jurisdictions do not allow certain limitations of liability, so some of the above limitations may not apply to you.`,
+    content: `TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, JYOTISHASUTRA AI AND ITS OFFICERS, EMPLOYEES, AND SERVICE PROVIDERS SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR ANY LOSS OF PROFITS, DATA, OR GOODWILL, ARISING FROM YOUR USE OF OR INABILITY TO USE THE SERVICE, EVEN IF WE HAVE BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGES. OUR TOTAL LIABILITY FOR ANY CLAIM ARISING FROM THESE TERMS OR THE SERVICE SHALL NOT EXCEED THE AMOUNT YOU PAID US IN THE TWELVE (12) MONTHS PRECEDING THE CLAIM.\n\nSome jurisdictions do not allow certain limitations of liability, so some of the above limitations may not apply to you.`,
     highlight: true,
   },
   {
     num: '13',
     title: 'Indemnification',
-    content: `You agree to indemnify and hold harmless Astro Sutra, its affiliates, officers, and employees from any claims, damages, losses, or expenses (including reasonable legal fees) arising from your violation of these Terms, your misuse of the Service, or your violation of any third party's rights (including submitting another person's birth data without authorization).`,
+    content: `You agree to indemnify and hold harmless JyotishaSutra AI, its affiliates, officers, and employees from any claims, damages, losses, or expenses (including reasonable legal fees) arising from your violation of these Terms, your misuse of the Service, or your violation of any third party's rights (including submitting another person's birth data without authorization).`,
   },
   {
     num: '14',
     title: 'Termination',
-    content: `We may suspend or terminate your account and access to the Service, with or without notice, if we believe you have violated these Terms, misused the Service, or engaged in conduct harmful to Astro Sutra or other users. You may terminate your account at any time by contacting us or using the account deletion option in the app. Upon termination, your right to use the Service will immediately cease, though certain provisions of these Terms (including Sections 8–13) will survive termination.`,
+    content: `We may suspend or terminate your account and access to the Service, with or without notice, if we believe you have violated these Terms, misused the Service, or engaged in conduct harmful to JyotishaSutra AI or other users. You may terminate your account at any time by contacting us or using the account deletion option in the app. Upon termination, your right to use the Service will immediately cease, though certain provisions of these Terms (including Sections 8–13) will survive termination.`,
   },
   {
     num: '15',
@@ -127,7 +128,7 @@ By creating an account, accessing, or using the Service, you agree to be bound b
   {
     num: '19',
     title: 'Entire Agreement',
-    content: `These Terms, together with our Privacy Policy, constitute the entire agreement between you and Astro Sutra regarding the Service and supersede any prior agreements.`,
+    content: `These Terms, together with our Privacy Policy, constitute the entire agreement between you and JyotishaSutra AI regarding the Service and supersede any prior agreements.`,
   },
   {
     num: '20',
@@ -137,6 +138,7 @@ By creating an account, accessing, or using the Service, you agree to be bound b
 ]
 
 export default function TermsPage({ onNavigateBack }: TermsPageProps) {
+  usePageSEO()
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 sm:py-20">
 
@@ -150,7 +152,7 @@ export default function TermsPage({ onNavigateBack }: TermsPageProps) {
           Terms of Service
         </h1>
         <p className="text-on-surface-variant text-sm sm:text-base max-w-2xl mx-auto leading-relaxed">
-          Astro Sutra &nbsp;·&nbsp; Last Updated: <strong>July 27, 2026</strong>
+          JyotishaSutra AI &nbsp;·&nbsp; Last Updated: <strong>July 27, 2026</strong>
         </p>
       </div>
 
@@ -158,7 +160,7 @@ export default function TermsPage({ onNavigateBack }: TermsPageProps) {
       <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-5 sm:p-7 mb-10 flex gap-4 items-start">
         <span className="material-symbols-outlined text-amber-600 text-2xl shrink-0 mt-0.5">warning</span>
         <p className="text-sm text-amber-900 leading-relaxed">
-          Please read these Terms carefully before using the Service. By using Astro Sutra, you agree to
+          Please read these Terms carefully before using the Service. By using JyotishaSutra AI, you agree to
           be legally bound by these Terms. If you do not agree, please discontinue use of the Service.
         </p>
       </div>

@@ -1,12 +1,7 @@
 # https://www.robotstxt.org/robotstxt.html
 User-agent: *
-Allow: /$
-Allow: /pricing$
-Allow: /contact$
-Allow: /privacy$
-Allow: /terms$
 
-# Disallow access to private and authenticated routes
+# Disallow private and authenticated routes
 Disallow: /dashboard
 Disallow: /dashboard/
 Disallow: /app
@@ -15,6 +10,12 @@ Disallow: /redeem/
 Disallow: /qnhr9152
 Disallow: /admin/
 
-# Host and Sitemap
-Host: https://jyotishasutra.com
+# Allow public pages (default is allow, but explicit for clarity)
+Allow: /
+Allow: /pricing
+Allow: /contact
+Allow: /privacy
+Allow: /terms
+
+# Sitemap
 Sitemap: https://jyotishasutra.com/sitemap.xml

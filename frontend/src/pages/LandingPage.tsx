@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react'
 import HeroKundliChart from '../components/landing/HeroKundliChart'
 import GocharaOrbits from '../components/landing/GocharaOrbits'
+import usePageSEO from '../hooks/usePageSEO'
 
 interface LandingPageProps {
   onGetStarted: () => void
 }
 
 export default function LandingPage({ onGetStarted }: LandingPageProps) {
+  usePageSEO()
   const [activeIndex, setActiveIndex] = useState(0)
 
   const testimonials = [

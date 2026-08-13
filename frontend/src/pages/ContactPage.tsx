@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import usePageSEO from '../hooks/usePageSEO'
 
 interface ContactPageProps {
   onNavigateBack: () => void
@@ -11,6 +12,7 @@ export default function ContactPage({
   onNavigateBack,
   apiBaseUrl = 'http://localhost:8000',
 }: ContactPageProps) {
+  usePageSEO()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [profession, setProfession] = useState('')
@@ -75,7 +77,7 @@ export default function ContactPage({
       {/* ═══════════════════════════════════════════════ */}
       <section className="border-b border-outline-variant/60 py-12 sm:py-16 bg-primary-fixed/20">
         <div className="max-w-7xl mx-auto px-4 text-center">
-          <h2 className="font-display text-4xl sm:text-5xl font-bold text-primary mb-3">Contact Us</h2>
+          <h1 className="font-display text-4xl sm:text-5xl font-bold text-primary mb-3">Contact Us</h1>
           <div className="flex items-center justify-center gap-2 text-on-surface-variant text-xs sm:text-sm uppercase tracking-[0.2em] font-semibold">
             <span className="cursor-pointer hover:text-primary transition-colors" onClick={onNavigateBack}>Home</span>
             <span className="text-primary text-xs">✶</span>
