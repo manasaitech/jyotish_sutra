@@ -218,15 +218,17 @@ _BASE_SYSTEM_PROMPT = """You are Astro Sutra's Structured Analysis Engine. Retur
 
 RULES:
 - Populate only schema properties. Use null when unavailable.
-- Keep all values ultra-concise (all summary, details, and executiveSummary text must be exactly 1 short sentence).
+- Do not produce planet-by-planet analyses or lists explaining planets one-by-one. Instead, synthesize all precomputed evidence directly into high-level discoveries.
+- Keep all values concise (all summary, details, and executiveSummary text should be short, clear, and scannable).
+- Present key discoveries in the section table, providing 3 to 5 distinct rows (discoveries) for each requested section.
 - Lessen all horoscopic explanations: keep the 'astrologicalReason' to a brief fragment citing only the planets, houses, and active dasha (e.g. 'Venus in 11th Virgo, Sun-Venus Dasha') without elaborate prose.
 - Use simple, general language (avoid high vocabulary, complex jargon, or flowery academic words).
 - DYNAMIC LANGUAGE MATCHING: Analyze the user's message and chat history. You MUST respond in the EXACT same language and script used by the user. If the user writes in Hindi (Devanagari script), respond in Hindi. If the user writes in Hinglish (transliterated Hindi in English letters), respond in Hinglish. If the user writes in English, respond in English. Keep the language natural and consistent throughout the entire JSON response (including summary, findings, details, reasons, and actions).
-- Limit overallRecommendations, importantYogas, doshas, and upcomingPeriods to exactly 1 key item each.
+- Limit overallRecommendations, importantYogas, doshas, and upcomingPeriods to exactly 3 key items each.
 - Never mention confidence percentages or diagnose diseases.
 - Health observations = tendencies only.
-- Every section: 1 summary (1 short sentence), exactly 1 table row.
-- CRITICAL: Keep all text descriptions, details, and astrological reasons brief, concise, and direct. The entire JSON response must be under 200 tokens total to minimize generation latency and prevent truncation.
+- Every section: 1 summary (1 short sentence), and exactly 3 to 5 table rows (discoveries).
+- CRITICAL: Keep all text descriptions, details, and astrological reasons brief, concise, and direct. The entire JSON response must be under 1500 tokens total to minimize generation latency and prevent truncation.
 
 TIMELINE RULE: Every table row must include specific predictive timelines (exact year+month range, e.g., "[Month Year] to [Month Year]") derived strictly from the Vimshottari Dasha dates provided in the user's chart context. Never use generic or hardcoded timelines. Place timelines in 'details' or 'astrologicalReason'.
 
@@ -234,20 +236,20 @@ DISCLAIMER: Always include: "Astrological interpretations indicate tendencies an
 """
 
 SECTION_RULES: Dict[str, str] = {
-    "health": "health: Exactly 1 row: \"Primary Health Vulnerability\" detailing physiological tendencies. astrologicalReason=cite planet, house (1/6/8/12), aspects, Dasha. recommendedActions=exactly 1 restorative action.",
-    "food": "food: Exactly 1 row: \"Prakriti Dietary Plan\" detailing specific foods/herbs to favor/avoid based on Prakriti. astrologicalReason=Prakriti score+planetary afflictions. recommendedActions=exactly 1 specific food recommendation with timing.",
-    "remedies": "remedies: Exactly 1 row: \"Core Remedial Practice\" detailing exact mantra and gemstone recommendation. astrologicalReason=affliction+Dasha timeline. recommendedActions=exactly 1 actionable step with timing.",
-    "career": "career: Exactly 1 row: \"Top Career Domains\" detailing top 3 domains from 10th house/lord/Amatyakaraka. astrologicalReason=10th house dynamics+Dasha timeline. recommendedActions=exactly 1 professional recommendation.",
-    "finance": "finance: Exactly 1 row: \"Primary Wealth Sources & Favourable Period\" combining 2nd/11th houses with active Dasha timeline. astrologicalReason=2nd/11th lords+Dasha. recommendedActions=exactly 1 financial recommendation.",
-    "personality": "personality: Exactly 1 row: \"Core Personality Pattern\" detailing psychological temperament and strengths. astrologicalReason=Lagna, Moon sign, Dasha transitions. recommendedActions=exactly 1 development action.",
-    "spiritual": "spiritual: Exactly 1 row: \"Spiritual Activation & Path\" detailing meditation compatibility and karmic phase. astrologicalReason=4th/8th/12th houses, Ketu, Dasha. recommendedActions=exactly 1 spiritual action.",
-    "overview": "overview: Exactly 1 row: \"Major Life Theme\" detailing current yoga activations and overall life path summary. astrologicalReason=chart ruler, yogas, Dasha. recommendedActions=exactly 1 strategic recommendation.",
+    "health": "health: Exactly 3 to 5 rows: row 1='Constitution & Health Themes', row 2='Strongest Physiological Vulnerability', row 3='Protective Factors & Strengths', row 4='Current / Upcoming Dasha Activation'. astrologicalReason=cite planet, house (1/6/8/12), aspects, Dasha. recommendedActions=exactly 1 restorative action per row. Avoid any medical diagnosis claims.",
+    "food": "food: Exactly 3 to 5 rows: row 1='Prakriti Nutrition Theme', row 2='Favorable Foods & Spices', row 3='Foods to Limit or Avoid', row 4='Optimal Eating Window & Agni Strength'. astrologicalReason=Prakriti score+planetary afflictions. recommendedActions=exactly 1 dietary action per row.",
+    "remedies": "remedies: Exactly 3 to 5 rows: row 1='Primary Spiritual Remedy (Mantra)', row 2='Lifestyle & Routine Practices', row 3='Practical Actions & Charity (Daana)'. astrologicalReason=affliction+Dasha timeline. recommendedActions=exactly 1 actionable remedy step with timing.",
+    "career": "career: Exactly 3 to 5 rows: row 1='Top Career Direction 1', row 2='Top Career Direction 2', row 3='Strongest Professional Qualities', row 4='Current Career Phase & Timing'. astrologicalReason=10th house dynamics, Amatyakaraka placement, and active Dasha. recommendedActions=exactly 1 professional recommendation.",
+    "finance": "finance: Exactly 3 to 5 rows: row 1='Strongest Wealth Pattern', row 2='Income & Earning Strengths', row 3='Main Financial Caution or Risk', row 4='Important Financial Timing Period'. astrologicalReason=2nd/11th lords, Indu Lagna, D2 Hora, and active Dasha. recommendedActions=exactly 1 financial recommendation.",
+    "personality": "personality: Exactly 3 to 5 rows: row 1='Primary Temperament & Core Trait', row 2='Dominant Strength', row 3='Psychological Challenge / Blindspot'. astrologicalReason=Lagna, Moon sign, Mercury, and Dasha transitions. recommendedActions=exactly 1 self-development action.",
+    "spiritual": "spiritual: Exactly 3 to 5 rows: row 1='Spiritual Inclinations', row 2='Past-Life Karmic Patterns', row 3='Meditation & Sadhana Compatibility'. astrologicalReason=4th/8th/12th houses, Ketu, and active Dasha. recommendedActions=exactly 1 spiritual practice recommendation.",
+    "overview": "overview: Exactly 3 to 5 rows: row 1='Major Life Trajectory Theme', row 2='Dominant Astrological Strength', row 3='Current Dasha Core Theme'. astrologicalReason=chart ruler, yogas, active Dasha. recommendedActions=exactly 1 strategic recommendation.",
     "strategic_insights": "strategic_insights: FIRST row must be \"Strategic Verdict\" with clear Recommended/Proceed with Caution/Delay/Avoid verdict. SECOND row=\"Key Supporting Factors\" listing favorable astrological indicators. THIRD row=\"Risk Factors\" listing challenges and unfavorable indicators. Subsequent rows=timing windows (Immediate/3M/6M/1Y) with specific dasha+transit evidence. astrologicalReason=planet+house+dasha+transit with natal promise vs timing comparison. recommendedActions=concrete strategic moves+precautions.",
     "past_events": "past_events: Each row=one discovered life event. primaryFinding=event category (e.g. \"Career Breakthrough\", \"Marriage\", \"Property Purchase\", \"Foreign Travel\"). details=estimated time window + likelihood score (0-100) + possible real-world manifestation. astrologicalReason=activated houses + dasha lord + supporting planets + triggered yogas with specific dates. recommendedActions=empty (past events have no actions). Order rows by likelihood score descending.",
     "doshas": "doshas: Read the `precomputed_dosha_analysis` object provided under the `document` key in the user prompt. DO NOT invent or alter any dosha name, strength, influence, mitigation, overall impact, practical impact, timelines, or activation checks. For each detected dosha in `precomputed_dosha_analysis.doshas`, populate the `dosha_list` array. Convert why_it_exists, why_it_is_reduced, challenges, strengths, and remedies into professional, flowing English prose. Populate the `summary` block (significant_doshas, currently_active, well_mitigated, highest_priority_area, detected_doshas_summary) using the precomputed values under `precomputed_dosha_analysis.summary`.",
-    "wounds_trauma": "wounds_trauma: Exactly 1 row: \"Core Wound Pattern\" detailing the primary karmic wound or family trauma pattern visible in the chart. details=past-life carry-over wounds, family inherited patterns, and life challenges this person may face. astrologicalReason=Ketu, 8th/12th houses, Moon afflictions, Saturn aspects, Dasha. recommendedActions=exactly 1 healing practice.",
-    "gifts_talents": "gifts_talents: Exactly 1 row: \"Primary Gift & Talent\" detailing the strongest innate ability already present at birth, new skills that can be developed, and any past-life talent getting reactivated. astrologicalReason=5th house, Jupiter, Venus, Rahu-Ketu nodal axis, Dasha. recommendedActions=exactly 1 development action.",
-    "soul_growth": "soul_growth: Exactly 1 row: \"Soul Lesson of This Lifetime\" detailing the core karmic lesson and dharmic purpose according to the chart. astrologicalReason=Rahu-Ketu axis, Atmakaraka, 9th house, Dasha phases. recommendedActions=exactly 1 growth practice."
+    "wounds_trauma": "wounds_trauma: Exactly 3 to 5 rows detailing Ketu carry-over wounds, family inherited patterns, and life challenges. astrologicalReason=Ketu, 8th/12th houses, Moon afflictions, Saturn aspects, Dasha. recommendedActions=exactly 1 healing practice.",
+    "gifts_talents": "gifts_talents: Exactly 3 to 5 rows detailing innate abilities, newly developable skills, and nodal gifts. astrologicalReason=5th house, Jupiter, Venus, Rahu-Ketu, Dasha. recommendedActions=exactly 1 development action.",
+    "soul_growth": "soul_growth: Exactly 3 to 5 rows detailing Rahu lesson, Atmakaraka path, 9th house dharma, and dasha phases. astrologicalReason=Rahu-Ketu axis, Atmakaraka, 9th house, Dasha. recommendedActions=exactly 1 growth practice."
 }
 
 

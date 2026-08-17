@@ -130,6 +130,19 @@ function SectionPanel({ section }: { section: ReportSection }) {
   }
 
   const headerIcon = getHeaderIcon(section.sectionId)
+  const rows = section.table || []
+
+  // Extract all recommended actions from the rows
+  const allActions = rows.flatMap(row => row.recommendedActions || []).filter(Boolean)
+
+  // Extract timeline details from the astrologicalReason brackets e.g. [Oct 2024 to May 2031]
+  const timelines = rows
+    .map(row => {
+      const reason = row.astrologicalReason || ''
+      const match = reason.match(/\[(.*?)\]/)
+      return match ? match[1] : null
+    })
+    .filter(Boolean)
 
   return (
     <div className="celestial-card rounded-2xl border border-outline-variant/50 overflow-hidden">
@@ -152,155 +165,111 @@ function SectionPanel({ section }: { section: ReportSection }) {
       </button>
 
       {/* Section Content */}
-      <div className={`transition-all duration-300 overflow-hidden ${isExpanded ? 'max-h-[2000px] opacity-100' : 'max-h-0 opacity-0'}`}>
-        <div className="px-5 sm:px-6 pb-5 sm:pb-6 space-y-4">
-          {/* Summary */}
-          {section.summary && (
-            <p className="text-xs leading-relaxed text-on-surface-variant bg-surface/60 rounded-xl p-3.5 border border-outline-variant/30">
-              {renderHighlightedText(section.summary)}
-            </p>
-          )}
-
-          {/* Data Table */}
-          {section.table?.length > 0 && <FindingsTable rows={section.table} sectionId={section.sectionId} />}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ═══════════════════════════════════════════════════════════════
-// FINDINGS DATA TABLE
-// ═══════════════════════════════════════════════════════════════
-
-interface FindingsTableProps {
-  rows: TableRow[]
-  sectionId?: string
-}
-
-function FindingsTable({ rows, sectionId }: FindingsTableProps) {
-  const getBadgeIcon = (id?: string) => {
-    switch (id) {
-      case 'food': return 'restaurant'
-      case 'remedies': return 'healing'
-      case 'career': return 'work'
-      case 'finance': return 'monetization_on'
-      case 'personality': return 'psychology'
-      case 'spiritual': return 'self_improvement'
-      case 'overview': return 'visibility'
-      default: return 'health_and_safety'
-    }
-  }
-
-  const badgeIcon = getBadgeIcon(sectionId)
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2 mb-1">
-        <span className="material-symbols-outlined text-on-surface-variant text-sm">
-          table_chart
-        </span>
-        <h4 className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
-          Key Findings
-        </h4>
-      </div>
-
-      {/* Mobile: Card layout */}
-      <div className="space-y-3 lg:hidden">
-        {rows.map((row, i) => (
-          <div key={i} className="bg-surface rounded-xl p-4 border border-outline-variant/40 space-y-2.5">
-            <div className="flex">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold bg-primary/10 text-primary rounded-lg border border-primary/20">
-                <span className="material-symbols-outlined text-[15px]" style={{ fontVariationSettings: "'FILL' 1" }}>
-                  {badgeIcon}
-                </span>
-                {renderHighlightedText(row.primaryFinding)}
-              </span>
+      <div className={`transition-all duration-300 overflow-hidden ${isExpanded ? 'max-h-[3000px] opacity-100' : 'max-h-0 opacity-0'}`}>
+        <div className="px-5 sm:px-6 pb-5 sm:pb-6 space-y-5 border-t border-outline-variant/15 pt-5">
+          
+          {/* 1. KEY DISCOVERIES */}
+          <div className="space-y-3">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-base">wb_sunny</span>
+              KEY DISCOVERIES
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {rows.map((row, i) => (
+                <div key={i} className="celestial-card p-4 rounded-xl border border-outline-variant/40 bg-surface/50 space-y-2.5 transition-all hover:scale-[1.01] hover:border-primary/30 flex flex-col justify-between">
+                  <div className="space-y-1.5">
+                    <div className="flex">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] font-bold tracking-wide bg-primary/10 text-primary rounded-full border border-primary/20">
+                        {row.primaryFinding}
+                      </span>
+                    </div>
+                    <p className="text-xs text-on-background leading-relaxed font-medium">
+                      {renderHighlightedText(row.details)}
+                    </p>
+                  </div>
+                  {row.astrologicalReason && (
+                    <div className="pt-2 border-t border-outline-variant/10 text-[10px] text-on-surface-variant italic leading-relaxed">
+                      {renderHighlightedText(row.astrologicalReason)}
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
-            <p className="text-xs text-on-background leading-relaxed">
-              {renderHighlightedText(row.details)}
-            </p>
-            <div className="flex items-start gap-1.5">
-              <span className="material-symbols-outlined text-amber-600 dark:text-amber-400 text-xs mt-0.5 shrink-0">
-                star
-              </span>
-              <p className="text-[11px] text-on-surface-variant italic leading-relaxed">
-                {renderHighlightedText(row.astrologicalReason)}
+          </div>
+
+          {/* 2. WHY THIS MATTERS */}
+          {section.summary && (
+            <div className="space-y-2">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-on-surface-variant flex items-center gap-1.5">
+                <span className="material-symbols-outlined text-base">help_outline</span>
+                Why
+              </h4>
+              <p className="text-xs leading-relaxed text-on-surface-variant bg-surface/40 rounded-xl p-3.5 border border-outline-variant/20">
+                {renderHighlightedText(section.summary)}
               </p>
             </div>
-            {row.recommendedActions?.length > 0 && (
-              <div className="flex flex-col items-start gap-1.5 pt-1">
-                {row.recommendedActions.map((action, j) => (
-                  <span
+          )}
+
+          {/* 3. CURRENT PHASE & TIMELINE */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-on-surface-variant flex items-center gap-1.5">
+                <span className="material-symbols-outlined text-base">hourglass_empty</span>
+                Current Phase
+              </h4>
+              <div className="bg-surface/30 rounded-xl p-3 border border-outline-variant/20 text-xs text-on-surface-variant flex items-center gap-2">
+                <span className="w-2 h-2 bg-primary rounded-full animate-pulse" />
+                <span>Active influence shaping current life patterns</span>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-on-surface-variant flex items-center gap-1.5">
+                <span className="material-symbols-outlined text-base">calendar_today</span>
+                Timeline
+              </h4>
+              <div className="bg-surface/30 rounded-xl p-3 border border-outline-variant/20 text-xs text-on-surface-variant space-y-1.5">
+                {timelines.length > 0 ? (
+                  timelines.map((time, idx) => (
+                    <div key={idx} className="flex items-center gap-1.5">
+                      <span className="material-symbols-outlined text-xs text-primary">schedule</span>
+                      <span>{time}</span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-xs text-primary">schedule</span>
+                    <span>Vimshottari Dasha cycles active</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* 4. GUIDANCE */}
+          {allActions.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                <span className="material-symbols-outlined text-base">check_circle</span>
+                Guidance
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {allActions.map((action, j) => (
+                  <div
                     key={j}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-semibold bg-emerald-50 text-emerald-950 dark:bg-emerald-900/25 dark:text-emerald-100 rounded-lg border border-emerald-200/60 dark:border-emerald-700/30 text-left"
+                    className="flex items-start gap-2 p-3 bg-emerald-50/40 text-emerald-950 dark:bg-emerald-900/10 dark:text-emerald-100 rounded-xl border border-emerald-200/50 dark:border-emerald-700/20 text-xs leading-relaxed"
                   >
-                    <span className="w-1.5 h-1.5 bg-emerald-600 rounded-full shrink-0 animate-pulse" />
-                    {renderHighlightedText(action)}
-                  </span>
+                    <span className="material-symbols-outlined text-emerald-600 dark:text-emerald-400 text-sm mt-0.5">
+                      done_outline
+                    </span>
+                    <span>{renderHighlightedText(action)}</span>
+                  </div>
                 ))}
               </div>
-            )}
-          </div>
-        ))}
-      </div>
+            </div>
+          )}
 
-      {/* Desktop: Actual table */}
-      <div className="hidden lg:block rounded-xl border border-outline-variant/40 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-surface border-b border-outline-variant/40">
-              <th className="text-left p-3 font-bold text-on-surface-variant uppercase tracking-wider text-[11px] w-[18%] min-w-[140px]">
-                Finding
-              </th>
-              <th className="text-left p-3 font-bold text-on-surface-variant uppercase tracking-wider text-[11px] w-[30%] min-w-[240px]">
-                Details
-              </th>
-              <th className="text-left p-3 font-bold text-on-surface-variant uppercase tracking-wider text-[11px] w-[32%] min-w-[260px]">
-                Astrological Reason
-              </th>
-              <th className="text-left p-3 font-bold text-on-surface-variant uppercase tracking-wider text-[11px] w-[20%] min-w-[160px]">
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, i) => (
-              <tr
-                key={i}
-                className={`border-b border-outline-variant/20 last:border-b-0 ${i % 2 === 0 ? '' : 'bg-surface/50'}`}
-              >
-                <td className="p-3 align-top w-[18%] min-w-[140px] whitespace-normal">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold bg-primary/10 text-primary rounded-lg border border-primary/20 shadow-2xs">
-                    <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>
-                      {badgeIcon}
-                    </span>
-                    {renderHighlightedText(row.primaryFinding)}
-                  </span>
-                </td>
-                <td className="p-3 text-on-background leading-relaxed align-top w-[30%] min-w-[240px]">
-                  {renderHighlightedText(row.details)}
-                </td>
-                <td className="p-3 text-on-surface-variant italic leading-relaxed align-top w-[32%] min-w-[260px]">
-                  {renderHighlightedText(row.astrologicalReason)}
-                </td>
-                <td className="p-3 align-top w-[20%] min-w-[160px]">
-                  <div className="flex flex-col items-start gap-1.5">
-                    {row.recommendedActions?.map((action, j) => (
-                      <span
-                        key={j}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold bg-emerald-50 text-emerald-950 dark:bg-emerald-900/25 dark:text-emerald-100 rounded-lg border border-emerald-200/60 dark:border-emerald-700/30 whitespace-normal text-left"
-                      >
-                        <span className="w-1.5 h-1.5 bg-emerald-600 rounded-full shrink-0 animate-pulse" />
-                        {renderHighlightedText(action)}
-                      </span>
-                    ))}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        </div>
       </div>
     </div>
   )

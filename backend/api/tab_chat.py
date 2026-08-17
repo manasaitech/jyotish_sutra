@@ -223,102 +223,133 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
 def _structured_to_markdown_fallback(structured: dict) -> str:
     """
     Convert a structured report JSON into a simple markdown summary string.
-    Used as the `response` field for backward compatibility with older frontend versions.
+    Used as the `response` field for backward compatibility with older frontend versions
+    and follow-up chat context.
     """
     try:
         report = structured.get("report", {})
         parts = []
 
-        # Check if this is the doshas tab (has 'ongoing', 'completed', or 'upcoming')
+        # ── Handle Doshas Tab Formatting ──
         if "ongoing" in report or "completed" in report or "upcoming" in report:
             summary = report.get("summary", {})
-            parts.append(f"### 🛡️ Vedic Doshas Timeline Summary")
-            parts.append(
-                f"**Total Detected:** {summary.get('total_detected', 0)}\n"
-                f"**Ongoing (Active):** {summary.get('ongoing', 0)}\n"
-                f"**Completed (Past):** {summary.get('completed', 0)}\n"
-                f"**Upcoming (Future):** {summary.get('upcoming', 0)}"
-            )
+            parts.append("### KEY DISCOVERIES")
+            ongoing = report.get("ongoing", [])
+            upcoming = report.get("upcoming", [])
             
-            def format_group(title, list_items):
-                if not list_items:
-                    return
-                parts.append(f"\n### {title}")
-                for d in list_items:
-                    stars = "★" * d.get("formation_strength", 1) + "☆" * (5 - d.get("formation_strength", 1))
-                    name = d.get("name") or "Dosha"
-                    
-                    if title == "Ongoing":
-                        period_str = f"Started: {d.get('started', '')} | Ends: {d.get('expected_end', '')}"
-                    elif title == "Upcoming":
-                        period_str = f"Expected: {d.get('expected_start', '')}–{d.get('expected_end', '')}"
-                    else:
-                        period_str = f"Active Period: {d.get('active_period', '')}"
-                        
-                    parts.append(f"#### ⚠️ {name} ({stars} - {period_str})")
-                    parts.append(f"**Activation Reason:** {d.get('activation_reason')}")
-                    
-                    logic = d.get("why_exists") or []
-                    parts.append(f"**Formation logic:** {', '.join(logic)}")
-                    
-                    mitigation = d.get("protective_factors") or []
-                    if mitigation:
-                        parts.append(f"**Mitigating Factors:** {', '.join(mitigation)}")
-                        
-                    parts.append(f"**Practical Impact:** {d.get('practical_impact', 'Minimal')}")
-                    
-                    remedies = d.get("remedies") or {}
-                    if remedies:
-                        parts.append("**Recommended Remedies:**")
-                        if remedies.get("spiritual"):
-                            parts.append(f"- *Spiritual:* {', '.join(remedies.get('spiritual'))}")
-                        if remedies.get("lifestyle"):
-                            parts.append(f"- *Lifestyle:* {', '.join(remedies.get('lifestyle'))}")
-                        if remedies.get("practical"):
-                            parts.append(f"- *Practical:* {', '.join(remedies.get('practical'))}")
+            count = 0
+            if ongoing:
+                for d in ongoing[:3]:
+                    parts.append(f"- **Active {d.get('name', 'Dosha')}**: {d.get('practical_impact', 'Vulnerability detected')}.")
+                    count += 1
+            if upcoming and count < 4:
+                for d in upcoming[:(4-count)]:
+                    parts.append(f"- **Upcoming {d.get('name', 'Dosha')}**: Activating {d.get('expected_start', 'soon')}.")
+            
+            parts.append("\n### WHY THIS MATTERS")
+            parts.append(f"Vedic analysis indicates {summary.get('total_detected', 0)} total dosha configurations in the natal chart, with {summary.get('ongoing', 0)} currently active.")
+            
+            parts.append("\n### CURRENT STATUS")
+            parts.append("Active and requiring awareness.")
 
-            format_group("Ongoing", report.get("ongoing", []))
-            format_group("Upcoming", report.get("upcoming", []))
-            format_group("Completed", report.get("completed", []))
-            
+            parts.append("\n### TIMELINE")
+            if ongoing:
+                parts.append(f"- Current period: {ongoing[0].get('name')} active through {ongoing[0].get('expected_end', 'transition')}")
+            else:
+                parts.append("- Stable transit alignment")
+
+            parts.append("\n### GUIDANCE")
+            for d in (ongoing + upcoming)[:2]:
+                remedies = d.get("remedies", {})
+                if remedies.get("practical"):
+                    parts.append(f"- *Practical:* {remedies.get('practical')[0]}")
+                elif remedies.get("spiritual"):
+                    parts.append(f"- *Spiritual:* {remedies.get('spiritual')[0]}")
+
             disclaimer = report.get("disclaimer", "")
             if disclaimer:
                 parts.append(f"\n*{disclaimer}*")
-            return "\n\n".join(parts)
+            return "\n".join(parts)
 
-        # Executive summary
-        summary = report.get("executiveSummary", "")
-        if summary:
-            parts.append(summary)
-
-        # Section summaries
+        # ── Handle General Structured Tabs ──
+        # 1. KEY DISCOVERIES
+        parts.append("### KEY DISCOVERIES")
+        discoveries = []
         for section in report.get("sections", []):
-            title = section.get("title", "")
-            sec_summary = section.get("summary", "")
-            if title and sec_summary:
-                parts.append(f"**{title}**: {sec_summary}")
+            for row in section.get("table", []):
+                finding = row.get("primaryFinding", "")
+                details = row.get("details", "")
+                if finding and details:
+                    discoveries.append(f"- **{finding}**: {details}")
+        
+        if discoveries:
+            parts.extend(discoveries[:5])
+        else:
+            parts.append("- **General Chart Alignment**: No specific discoveries recorded.")
 
-            # Key observations
-            observations = section.get("keyObservations", [])
-            if observations:
-                for obs in observations:
-                    if isinstance(obs, str) and obs.strip():
-                        parts.append(f"• {obs}")
+        # 2. WHY THIS MATTERS
+        parts.append("\n### WHY THIS MATTERS")
+        reasons = []
+        for section in report.get("sections", []):
+            if section.get("summary"):
+                reasons.append(section.get("summary"))
+        if not reasons and report.get("executiveSummary"):
+            reasons.append(report.get("executiveSummary"))
+        
+        if reasons:
+            parts.append(" ".join(reasons))
+        else:
+            parts.append("The active combination of house lords and transits shapes this domain's core focus.")
 
-        # Overall recommendations
-        recs = report.get("overallRecommendations", [])
-        if recs:
-            parts.append("\n**Recommendations:**")
-            for rec in recs:
-                if isinstance(rec, str) and rec.strip():
-                    parts.append(f"• {rec}")
+        # 3. CURRENT STATUS
+        parts.append("\n### CURRENT STATUS")
+        parts.append("Active / Influencing current lifecycle")
 
-        # Disclaimer
+        # 4. TIMELINE
+        parts.append("\n### TIMELINE")
+        timelines = []
+        for section in report.get("sections", []):
+            for row in section.get("table", []):
+                reason = row.get("astrologicalReason", "")
+                if "[" in reason and "]" in reason:
+                    # Try to parse timeline bracket
+                    match = re.search(r'\[(.*?)\]', reason)
+                    if match:
+                        timelines.append(f"- Focus Period: {match.group(1)}")
+        
+        upcoming = report.get("upcomingPeriods", [])
+        for p in upcoming[:2]:
+            if p.get("period"):
+                timelines.append(f"- {p.get('period')}: {p.get('effect')}")
+
+        if timelines:
+            parts.extend(timelines[:2])
+        else:
+            parts.append("- Transition windows active based on Vimshottari dasha schedule")
+
+        # 5. GUIDANCE
+        parts.append("\n### GUIDANCE")
+        guidance = []
+        for section in report.get("sections", []):
+            for row in section.get("table", []):
+                for act in row.get("recommendedActions", []):
+                    if act:
+                        guidance.append(f"- {act}")
+        for rec in report.get("overallRecommendations", []):
+            if rec:
+                guidance.append(f"- {rec}")
+        
+        if guidance:
+            parts.extend(guidance[:3])
+        else:
+            parts.append("- Prioritize self-awareness and alignment with current planetary energies.")
+
         disclaimer = report.get("disclaimer", "")
         if disclaimer:
             parts.append(f"\n*{disclaimer}*")
 
-        return "\n\n".join(parts) if parts else "Analysis complete. Please view the structured report."
-    except Exception:
-        return "Structured analysis complete."
+        return "\n".join(parts)
+    except Exception as e:
+        print(f"[Fallback Markdown Error] {e}")
+        return "Analysis complete. Please view the structured report."
 

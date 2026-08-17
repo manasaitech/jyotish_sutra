@@ -26,6 +26,7 @@ class AnthropicClient:
                 max_tokens=max_tokens,
                 temperature=0.7,
                 system=system_prompt,
+                cache_control={"type": "ephemeral"},
                 messages=[
                     {"role": "user", "content": user_prompt}
                 ]
@@ -43,6 +44,7 @@ class AnthropicClient:
                         max_tokens=max_tokens,
                         temperature=0.7,
                         system=system_prompt,
+                        cache_control={"type": "ephemeral"},
                         messages=[
                             {"role": "user", "content": user_prompt}
                         ]
