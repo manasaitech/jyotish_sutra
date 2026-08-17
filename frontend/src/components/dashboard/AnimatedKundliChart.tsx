@@ -21,6 +21,12 @@ export default function AnimatedKundliChart({ chartData }: AnimatedKundliChartPr
     nakshatra: chartData?.metadata?.nakshatra || chartData?.nakshatra || 'Ashwini',
   }
 
+  const isLagnaExcluded =
+    meta.ascendant_sign?.toLowerCase().includes('excluded') ||
+    meta.ascendant_sign?.toLowerCase().includes('estimated') ||
+    chartData?.mode === 'prashna' ||
+    chartData?.mode === 'partial'
+
   const planets = chartData?.raw_positions || chartData?.planets || {}
 
   // Group planets by house (1 to 12)
@@ -89,11 +95,13 @@ export default function AnimatedKundliChart({ chartData }: AnimatedKundliChartPr
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
         {/* Animated Kundli SVG Canvas */}
         <div className="lg:col-span-7 flex justify-center relative">
-          <div className="w-full max-w-[420px] aspect-square relative p-2 bg-surface-variant/20 rounded-3xl border border-outline-variant/50 shadow-inner">
+          <div className="w-full max-w-[420px] aspect-square relative p-2 bg-surface-variant/20 rounded-3xl border border-outline-variant/50 shadow-inner overflow-hidden">
             <svg
               key={animKey}
               viewBox="0 0 400 400"
-              className="w-full h-full drop-shadow-sm select-none"
+              className={`w-full h-full drop-shadow-sm select-none transition-all duration-300 ${
+                isLagnaExcluded ? 'blur-md opacity-45 grayscale-[10%]' : ''
+              }`}
             >
               {/* Outer Glow Defs */}
               <defs>
@@ -229,9 +237,22 @@ export default function AnimatedKundliChart({ chartData }: AnimatedKundliChartPr
               })}
             </svg>
 
+            {isLagnaExcluded && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-surface/75 backdrop-blur-xs rounded-3xl z-10">
+                <span className="material-symbols-outlined text-amber-500 text-5xl mb-3 animate-pulse">
+                  error
+                </span>
+                <h4 className="font-bold text-lg text-on-surface mb-2 font-display">
+                  Kundli Can't Be Generated
+                </h4>
+                <p className="text-sm text-on-surface-variant max-w-[280px] leading-relaxed">
+                  Kundli can't be generated without exact time of birth. However, you can ask questions!
+                </p>
+              </div>
+            )}
 
             {/* Hover Tooltip Overlay */}
-            {(hoveredPlanet || hoveredHouse) && (
+            {!isLagnaExcluded && (hoveredPlanet || hoveredHouse) && (
               <div className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-surface/95 backdrop-blur-md border border-primary/30 rounded-2xl px-4 py-2 shadow-lg text-center pointer-events-none animate-fade-in-up z-20 min-w-[220px]">
                 {hoveredPlanet ? (
                   <div>

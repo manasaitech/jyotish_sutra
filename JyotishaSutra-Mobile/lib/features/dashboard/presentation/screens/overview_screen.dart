@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../theme/colors.dart';
@@ -57,6 +58,9 @@ class OverviewScreen extends ConsumerWidget {
 
     final chart = profile.chartSummary!;
     final details = profile.birthDetails;
+    final bool isLagnaExcluded = chart.ascendantSign.toLowerCase().contains('excluded') ||
+        chart.ascendantSign.toLowerCase().contains('estimated') ||
+        (details?.timeOfBirth == null || details!.timeOfBirth!.isEmpty);
     
     // Group planets by house for Kundli display
     final Map<int, List<String>> housePlanets = {};
@@ -152,9 +156,60 @@ class OverviewScreen extends ConsumerWidget {
                 height: 320,
                 width: double.infinity,
                 alignment: Alignment.center,
-                child: CustomPaint(
-                  size: const Size(300, 300),
-                  painter: KundliChartPainter(housePlanets, chart.ascendantSign),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      if (isLagnaExcluded)
+                        ImageFiltered(
+                          imageFilter: ui.ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
+                          child: CustomPaint(
+                            size: const Size(300, 300),
+                            painter: KundliChartPainter(housePlanets, chart.ascendantSign),
+                          ),
+                        )
+                      else
+                        CustomPaint(
+                          size: const Size(300, 300),
+                          painter: KundliChartPainter(housePlanets, chart.ascendantSign),
+                        ),
+                      if (isLagnaExcluded)
+                        Container(
+                          padding: const EdgeInsets.all(20),
+                          color: Colors.white.withOpacity(0.85),
+                          child: const Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.error_outline,
+                                color: Colors.amber,
+                                size: 48,
+                              ),
+                              SizedBox(height: 12),
+                              Text(
+                                "Kundli Can't Be Generated",
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                  color: Colors.black,
+                                ),
+                              ),
+                              SizedBox(height: 8),
+                              Text(
+                                "Kundli can't be generated without exact time of birth. However, you can ask questions!",
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),

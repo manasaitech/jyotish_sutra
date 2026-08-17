@@ -123,76 +123,93 @@ export default function PrashnaDashboardView({
       </div>
 
       {/* Grid of UI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* 🌙 Current Moon Influence Card */}
-        <div className="celestial-card p-5 rounded-3xl bg-surface border border-outline-variant/60 shadow-xs space-y-2">
-          <div className="flex items-center gap-2 text-primary font-bold text-sm">
-            <span className="material-symbols-outlined text-amber-500 text-xl">dark_mode</span>
-            <h5>🌙 Current Moon Influence</h5>
+      {!isPrashna && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* 🌙 Current Moon Influence Card */}
+          <div className="celestial-card p-5 rounded-3xl bg-surface border border-outline-variant/60 shadow-xs space-y-2">
+            <div className="flex items-center gap-2 text-primary font-bold text-sm">
+              <span className="material-symbols-outlined text-amber-500 text-xl">dark_mode</span>
+              <h5>🌙 Current Moon Influence</h5>
+            </div>
+            <p className="text-xs text-on-surface-variant leading-relaxed">
+              The Moon is currently transiting <strong>{moonSign}</strong> in <strong>{nakshatra}</strong>. This positioning governs your intuitive clarity, emotional stamina, and mental absorption for active queries.
+            </p>
           </div>
-          <p className="text-xs text-on-surface-variant leading-relaxed">
-            The Moon is currently transiting <strong>{moonSign}</strong> in <strong>{nakshatra}</strong>. This positioning governs your intuitive clarity, emotional stamina, and mental absorption for active queries.
+
+          {/* 🚀 Current Planetary Transits (Gochar) Card */}
+          <div className="celestial-card p-5 rounded-3xl bg-surface border border-outline-variant/60 shadow-xs space-y-2">
+            <div className="flex items-center gap-2 text-primary font-bold text-sm">
+              <span className="material-symbols-outlined text-emerald-600 text-xl">rocket_launch</span>
+              <h5>🚀 Active Planetary Transits (Gochar)</h5>
+            </div>
+            <p className="text-xs text-on-surface-variant leading-relaxed">
+              Jupiter in <strong>{transits.jupiter?.sign || 'Aptitude'}</strong> and Saturn in <strong>{transits.saturn?.sign || 'Focus'}</strong> provide key transit support. Major movements favor methodical execution over impulsive shifts.
+            </p>
+          </div>
+
+          {/* ⚡ Today's Opportunities Card */}
+          <div className="celestial-card p-5 rounded-3xl bg-surface border border-outline-variant/60 shadow-xs space-y-2">
+            <div className="flex items-center gap-2 text-emerald-900 font-bold text-sm">
+              <span className="material-symbols-outlined text-emerald-600 text-xl">bolt</span>
+              <h5>⚡ Active Opportunities</h5>
+            </div>
+            <ul className="text-xs text-on-surface-variant space-y-1">
+              <li className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-emerald-600 text-sm">check_circle</span>
+                Focus on strategic planning and first-principles analysis
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-emerald-600 text-sm">check_circle</span>
+                Seek direct mentor guidance and dialogic consultation
+              </li>
+            </ul>
+          </div>
+
+          {/* ⚠ Things to Avoid Card */}
+          <div className="celestial-card p-5 rounded-3xl bg-surface border border-outline-variant/60 shadow-xs space-y-2">
+            <div className="flex items-center gap-2 text-amber-950 font-bold text-sm">
+              <span className="material-symbols-outlined text-amber-600 text-xl">warning</span>
+              <h5>⚠ Things to Avoid Right Now</h5>
+            </div>
+            <ul className="text-xs text-on-surface-variant space-y-1">
+              <li className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-amber-600 text-sm">error</span>
+                Avoid rush decisions without verifying foundational facts
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-amber-600 text-sm">error</span>
+                Do not rely on unverified rumors or emotional impulses
+              </li>
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {/* Prashna horary query prompt */}
+      {isPrashna && (
+        <div className="celestial-card p-8 rounded-3xl bg-surface border border-outline-variant/60 shadow-xs space-y-4 text-center">
+          <span className="material-symbols-outlined text-primary text-5xl mb-2 animate-pulse block">
+            forum
+          </span>
+          <h5 className="font-display text-lg font-bold text-primary">Ask a Horary Query</h5>
+          <p className="text-sm text-on-surface-variant max-w-md mx-auto leading-relaxed">
+            No birth details or general analysis are generated in advance for Prashna mode. Please scroll to the chat interface below to submit your specific question, and get dynamic guidance computed for the exact moment of your inquiry.
           </p>
         </div>
-
-        {/* 🚀 Current Planetary Transits (Gochar) Card */}
-        <div className="celestial-card p-5 rounded-3xl bg-surface border border-outline-variant/60 shadow-xs space-y-2">
-          <div className="flex items-center gap-2 text-primary font-bold text-sm">
-            <span className="material-symbols-outlined text-emerald-600 text-xl">rocket_launch</span>
-            <h5>🚀 Active Planetary Transits (Gochar)</h5>
-          </div>
-          <p className="text-xs text-on-surface-variant leading-relaxed">
-            Jupiter in <strong>{transits.jupiter?.sign || 'Aptitude'}</strong> and Saturn in <strong>{transits.saturn?.sign || 'Focus'}</strong> provide key transit support. Major movements favor methodical execution over impulsive shifts.
-          </p>
-        </div>
-
-        {/* ⚡ Today's Opportunities Card */}
-        <div className="celestial-card p-5 rounded-3xl bg-surface border border-outline-variant/60 shadow-xs space-y-2">
-          <div className="flex items-center gap-2 text-emerald-900 font-bold text-sm">
-            <span className="material-symbols-outlined text-emerald-600 text-xl">bolt</span>
-            <h5>⚡ Active Opportunities</h5>
-          </div>
-          <ul className="text-xs text-on-surface-variant space-y-1">
-            <li className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-emerald-600 text-sm">check_circle</span>
-              Focus on strategic planning and first-principles analysis
-            </li>
-            <li className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-emerald-600 text-sm">check_circle</span>
-              Seek direct mentor guidance and dialogic consultation
-            </li>
-          </ul>
-        </div>
-
-        {/* ⚠ Things to Avoid Card */}
-        <div className="celestial-card p-5 rounded-3xl bg-surface border border-outline-variant/60 shadow-xs space-y-2">
-          <div className="flex items-center gap-2 text-amber-950 font-bold text-sm">
-            <span className="material-symbols-outlined text-amber-600 text-xl">warning</span>
-            <h5>⚠ Things to Avoid Right Now</h5>
-          </div>
-          <ul className="text-xs text-on-surface-variant space-y-1">
-            <li className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-amber-600 text-sm">error</span>
-              Avoid rush decisions without verifying foundational facts
-            </li>
-            <li className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-amber-600 text-sm">error</span>
-              Do not rely on unverified rumors or emotional impulses
-            </li>
-          </ul>
-        </div>
-      </div>
+      )}
 
       {/* 🕉 Suggested Remedies Card */}
-      <div className="celestial-card p-6 rounded-3xl bg-surface border border-outline-variant/60 shadow-xs space-y-3">
-        <div className="flex items-center gap-2 text-primary font-bold text-base">
-          <span className="material-symbols-outlined text-primary text-xl">self_improvement</span>
-          <h5>🕉 Suggested Remedial Practices</h5>
+      {!isPrashna && (
+        <div className="celestial-card p-6 rounded-3xl bg-surface border border-outline-variant/60 shadow-xs space-y-3">
+          <div className="flex items-center gap-2 text-primary font-bold text-base">
+            <span className="material-symbols-outlined text-primary text-xl">self_improvement</span>
+            <h5>🕉 Suggested Remedial Practices</h5>
+          </div>
+          <p className="text-xs text-on-surface-variant leading-relaxed">
+            Simple mindfulness practice: Engage in 5 minutes of Pranayama breath control every morning. Recite <i>Om Namah Shivaya</i> or your preferred mantra to ground mental composure during planetary transits.
+          </p>
         </div>
-        <p className="text-xs text-on-surface-variant leading-relaxed">
-          Simple mindfulness practice: Engage in 5 minutes of Pranayama breath control every morning. Recite <i>Om Namah Shivaya</i> or your preferred mantra to ground mental composure during planetary transits.
-        </p>
-      </div>
+      )}
 
       {/* Wizard Modal */}
       {showWizard && (
