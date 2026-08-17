@@ -20,7 +20,6 @@ import type {
   StructuredReport,
   ReportHeader,
   ReportSection,
-  TableRow,
 } from '../../types/structuredReport'
 
 // ═══════════════════════════════════════════════════════════════
