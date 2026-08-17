@@ -25,7 +25,13 @@ class AnthropicClient:
                 model=model_name,
                 max_tokens=max_tokens,
                 temperature=0.7,
-                system=system_prompt,
+                system=[
+                    {
+                        "type": "text",
+                        "text": system_prompt,
+                        "cache_control": {"type": "ephemeral"}
+                    }
+                ],
                 cache_control={"type": "ephemeral"},
                 messages=[
                     {"role": "user", "content": user_prompt}
@@ -43,7 +49,13 @@ class AnthropicClient:
                         model="claude-3-5-sonnet-20241022",
                         max_tokens=max_tokens,
                         temperature=0.7,
-                        system=system_prompt,
+                        system=[
+                            {
+                                "type": "text",
+                                "text": system_prompt,
+                                "cache_control": {"type": "ephemeral"}
+                            }
+                        ],
                         cache_control={"type": "ephemeral"},
                         messages=[
                             {"role": "user", "content": user_prompt}
