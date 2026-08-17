@@ -5,4 +5,12 @@ abstract class ChatRepository {
     required String userId,
     required String sessionId,
   });
+
+  Future<Map<String, dynamic>> fetchTabReport({
+    required String tab,
+    required String userId,
+    required String sessionId,
+    String? relationshipType,
+    String? subTab,
+  });
 }

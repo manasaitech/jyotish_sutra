@@ -1,65 +1,164 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../shared/widgets/premium_card.dart';
-import '../../../profile/presentation/providers/profile_provider.dart';
 import '../../../../theme/colors.dart';
+import '../../../../shared/widgets/premium_card.dart';
+import '../../../../shared/widgets/loading_indicator.dart';
+import '../../../../shared/widgets/structured_report_view.dart';
+import '../../../../shared/widgets/contextual_chat_sheet.dart';
+import '../../../profile/presentation/providers/profile_provider.dart';
+import '../../../chat/presentation/providers/tab_report_provider.dart';
 
-class HealthScreen extends ConsumerWidget {
+class HealthScreen extends ConsumerStatefulWidget {
   const HealthScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HealthScreen> createState() => _HealthScreenState();
+}
+
+class _HealthScreenState extends ConsumerState<HealthScreen> {
+  String? _loadedProfileId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadReport();
+    });
+  }
+
+  void _loadReport() {
+    final profile = ref.read(profileProvider).activeProfile;
+    if (profile != null) {
+      _loadedProfileId = profile.id;
+      ref.read(tabReportProvider('health').notifier).loadReport(
+        tab: 'health',
+        userId: profile.id,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final profileState = ref.watch(profileProvider);
     final profile = profileState.activeProfile;
-    final chart = profile?.chartSummary;
 
-    // Find planets in 6th house (Shatru/Roga Bhava)
-    final List<String> planetsIn6th = [];
-    if (chart != null) {
-      chart.planets.forEach((name, data) {
-        if (data.house == 6) {
-          planetsIn6th.add(data.name);
-        }
+    // Reload if active profile has changed
+    if (profile != null && _loadedProfileId != profile.id) {
+      _loadedProfileId = profile.id;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadReport();
       });
     }
 
-    String healthText = 'No major planets occupy your 6th house (Roga Bhava) directly. This suggests solid foundational physical resilience, with day-to-day vitality governed by the 6th lord\'s transit positions.';
-    if (planetsIn6th.isNotEmpty) {
-      final planetsStr = planetsIn6th.join(', ');
-      healthText = '$planetsStr occupy your 6th house (Roga Bhava). Take extra care of wellness spheres governed by $planetsStr, maintaining balanced lifestyle routines.';
-    }
+    final tabState = ref.watch(tabReportProvider('health'));
 
     return Scaffold(
       backgroundColor: AstroColors.lightBackground,
       appBar: AppBar(
         title: const Text('Health & Vitality'),
         elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.chat_bubble_outline),
+            onPressed: () => ContextualChatSheet.show(context, 'health'),
+          ),
+        ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          children: [
-            PremiumCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
+      body: tabState.isLoading
+          ? const CelestialLoader(message: 'Mapping Ayurvedic Constitution...')
+          : tabState.errorMessage != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Error loading health analysis: ${tabState.errorMessage}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AstroColors.lightTextSecondary),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: _loadReport,
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.healing, color: Colors.red),
-                      SizedBox(width: 8),
-                      Text('6th House & Lagna Lord', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                      // Narrative
+                      if (!_hasStructuredData(tabState.structured, 'health') && tabState.narrative.isNotEmpty) ...[
+                        PremiumCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Row(
+                                children: [
+                                  Icon(Icons.healing, color: Colors.red),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'Vitality & Constitution Narrative',
+                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              _buildRichText(tabState.narrative),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+
+                      // Structured report sections
+                      StructuredReportView(
+                        structuredData: tabState.structured,
+                        sectionId: 'health',
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    healthText,
-                    style: const TextStyle(fontSize: 14, height: 1.5, color: AstroColors.lightTextPrimary),
-                  ),
-                ],
-              ),
-            ),
-          ],
+                ),
+    );
+  }
+
+  bool _hasStructuredData(Map<String, dynamic>? structured, String sectionId) {
+    if (structured == null) return false;
+    final report = structured['report'] as Map?;
+    if (report == null) return false;
+    final sections = report['sections'] as List?;
+    if (sections == null || sections.isEmpty) return false;
+    return sections.any((sec) => sec is Map && sec['sectionId'] == sectionId);
+  }
+
+  Widget _buildRichText(String text, {double fontSize = 14, Color? color, bool isItalic = false}) {
+    final parts = text.split('**');
+    final spans = <TextSpan>[];
+    for (int i = 0; i < parts.length; i++) {
+      final part = parts[i];
+      final isBold = i % 2 == 1;
+      spans.add(TextSpan(
+        text: part,
+        style: TextStyle(
+          fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+          fontStyle: isItalic ? FontStyle.italic : FontStyle.normal,
+          color: isBold ? AstroColors.primary : color,
         ),
+      ));
+    }
+    return RichText(
+      text: TextSpan(
+        style: TextStyle(
+          fontSize: fontSize,
+          color: color ?? AstroColors.lightTextPrimary,
+          height: 1.4,
+        ),
+        children: spans,
       ),
     );
   }

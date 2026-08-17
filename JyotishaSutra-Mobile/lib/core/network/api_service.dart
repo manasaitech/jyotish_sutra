@@ -7,9 +7,9 @@ class ApiService {
 
   ApiService(this._client);
 
-  Future<Response> get(String path, {Map<String, dynamic>? queryParameters}) async {
+  Future<Response> get(String path, {Map<String, dynamic>? queryParameters, Options? options}) async {
     try {
-      return await _client.dio.get(path, queryParameters: queryParameters);
+      return await _client.dio.get(path, queryParameters: queryParameters, options: options);
     } catch (e) {
       throw ErrorHandler.handle(e);
     }

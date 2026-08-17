@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../theme/colors.dart';
 import '../../../../shared/widgets/premium_card.dart';
+import '../../../../shared/widgets/loading_indicator.dart';
+import '../../../../shared/widgets/contextual_chat_sheet.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
 
 class TemperamentDefinition {
@@ -112,76 +114,24 @@ class _PersonalityScreenState extends ConsumerState<PersonalityScreen> {
 
     if (profileState.isLoading) {
       return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(color: AstroColors.primary),
-        ),
+        body: CelestialLoader(message: 'Analyzing Elemental Alignments...'),
       );
     }
 
-    // Dynamic Astrological Four Temperaments Calculation Engine
-    final fireSigns = ['aries', 'leo', 'sagittarius'];
-    final airSigns = ['gemini', 'libra', 'aquarius'];
-    final earthSigns = ['taurus', 'virgo', 'capricorn'];
-    final waterSigns = ['cancer', 'scorpio', 'pisces'];
-
-    double firePts = 0;
-    double airPts = 0;
-    double earthPts = 0;
-    double waterPts = 0;
+    int fireScore = 25;
+    int airScore = 25;
+    int earthScore = 25;
+    int waterScore = 25;
 
     if (chart != null) {
-      // 1. Ascendant / Lagna weighting (+3 points)
-      final ascSign = chart.ascendantSign.toLowerCase().trim();
-      if (fireSigns.contains(ascSign)) {
-        firePts += 3;
-      } else if (airSigns.contains(ascSign)) {
-        airPts += 3;
-      } else if (earthSigns.contains(ascSign)) {
-        earthPts += 3;
-      } else if (waterSigns.contains(ascSign)) {
-        waterPts += 3;
-      }
-
-      // 2. Planets weighting
-      chart.planets.forEach((pName, pData) {
-        final s = pData.sign.toLowerCase().trim();
-        final nameLower = pName.toLowerCase();
-        final weight = (nameLower == 'sun' || nameLower == 'moon') ? 2 : 1;
-
-        if (fireSigns.contains(s)) {
-          firePts += weight;
-        } else if (airSigns.contains(s)) {
-          airPts += weight;
-        } else if (earthSigns.contains(s)) {
-          earthPts += weight;
-        } else if (waterSigns.contains(s)) {
-          waterPts += weight;
-        }
-      });
-
-      // 3. Fallback check from computed.elements
       final elements = chart.computed['elements'] as Map?;
       if (elements != null) {
-        if (elements['Fire'] != null) firePts += (elements['Fire'] as num).toDouble() / 10;
-        if (elements['Air'] != null) airPts += (elements['Air'] as num).toDouble() / 10;
-        if (elements['Earth'] != null) earthPts += (elements['Earth'] as num).toDouble() / 10;
-        if (elements['Water'] != null) waterPts += (elements['Water'] as num).toDouble() / 10;
+        fireScore = (elements['Fire'] as num?)?.round() ?? 25;
+        airScore = (elements['Air'] as num?)?.round() ?? 25;
+        earthScore = (elements['Earth'] as num?)?.round() ?? 25;
+        waterScore = (elements['Water'] as num?)?.round() ?? 25;
       }
     }
-
-    // Default fallbacks if calculations results in 0
-    if (firePts + airPts + earthPts + waterPts == 0) {
-      firePts = 4;
-      airPts = 3;
-      earthPts = 2;
-      waterPts = 2;
-    }
-
-    final totalPts = firePts + airPts + earthPts + waterPts;
-    final int fireScore = ((firePts / totalPts) * 100).round();
-    final int airScore = ((airPts / totalPts) * 100).round();
-    final int earthScore = ((earthPts / totalPts) * 100).round();
-    final int waterScore = (100 - (fireScore + airScore + earthScore)).clamp(0, 100);
 
     final Map<String, int> scoresMap = {
       'choleric': fireScore,
@@ -205,6 +155,12 @@ class _PersonalityScreenState extends ConsumerState<PersonalityScreen> {
       appBar: AppBar(
         title: const Text('Mind & Personality'),
         elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.chat_bubble_outline),
+            onPressed: () => ContextualChatSheet.show(context, 'personality'),
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),

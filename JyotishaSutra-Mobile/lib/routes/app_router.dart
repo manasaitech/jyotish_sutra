@@ -27,6 +27,13 @@ import '../features/dasha/presentation/screens/dasha_timeline_screen.dart';
 import '../features/subscription/presentation/screens/subscription_screen.dart';
 import '../features/reports/presentation/screens/pdf_viewer_screen.dart';
 
+// New Astrology Guidance Modules
+import '../features/doshas/presentation/screens/doshas_screen.dart';
+import '../features/remedies/presentation/screens/remedies_screen.dart';
+import '../features/spiritual/presentation/screens/spiritual_screen.dart';
+import '../features/life_pattern/presentation/screens/life_pattern_screen.dart';
+import '../features/past_events/presentation/screens/past_events_screen.dart';
+
 // Shared shell navigation scaffold
 import '../shared/widgets/main_scaffold.dart';
 
@@ -120,6 +127,31 @@ final GoRouter appRouter = GoRouter(
               path: 'subscription',
               parentNavigatorKey: _rootNavigatorKey,
               builder: (context, state) => const SubscriptionScreen(),
+            ),
+            GoRoute(
+              path: 'doshas',
+              parentNavigatorKey: _rootNavigatorKey,
+              builder: (context, state) => const DoshasScreen(),
+            ),
+            GoRoute(
+              path: 'remedies',
+              parentNavigatorKey: _rootNavigatorKey,
+              builder: (context, state) => const RemediesScreen(),
+            ),
+            GoRoute(
+              path: 'spiritual',
+              parentNavigatorKey: _rootNavigatorKey,
+              builder: (context, state) => const SpiritualScreen(),
+            ),
+            GoRoute(
+              path: 'life-pattern',
+              parentNavigatorKey: _rootNavigatorKey,
+              builder: (context, state) => const LifePatternScreen(),
+            ),
+            GoRoute(
+              path: 'past-events',
+              parentNavigatorKey: _rootNavigatorKey,
+              builder: (context, state) => const PastEventsScreen(),
             ),
           ],
         ),

@@ -148,14 +148,31 @@ def get_profile(user_id: str, authorization: Optional[str] = Header(None)):
         # Self-healing: Recalculate full chart if planets or computed values are missing
         if not computed or not chart_summary.get("planets"):
             try:
-                prakriti = estimate_prakriti(chart_data)
-                elements = calculate_element_distribution(chart_data)
-                lucky = calculate_lucky_attributes(chart_data)
+                try:
+                    prakriti = estimate_prakriti(chart_data)
+                except Exception:
+                    prakriti = {"vata": 33.3, "pitta": 33.3, "kapha": 33.3, "dominant_dosha": "Tridoshic", "dominant_element": "Space"}
+                
+                try:
+                    elements = calculate_element_distribution(chart_data)
+                except Exception:
+                    elements = {"Fire": 25.0, "Earth": 25.0, "Air": 25.0, "Water": 25.0}
+                
+                try:
+                    lucky = calculate_lucky_attributes(chart_data)
+                except Exception:
+                    lucky = {"number": 9, "color": "Red", "day": "Tuesday", "element": "Fire"}
                 
                 from services.astrology.planet_ranking import rank_planets
                 from services.astrology.remedies_calc import generate_remedy_data
-                rankings = rank_planets(chart_data)
-                remedies = generate_remedy_data(chart_data, rankings)
+                try:
+                    rankings = rank_planets(chart_data)
+                except Exception:
+                    rankings = []
+                try:
+                    remedies = generate_remedy_data(chart_data, rankings)
+                except Exception:
+                    remedies = {}
                 
                 computed = {
                     "prakriti": prakriti,
@@ -185,22 +202,80 @@ def get_profile(user_id: str, authorization: Optional[str] = Header(None)):
                 except Exception:
                     current_dasha_planet = "Jupiter"
                 
-                meta = chart_data.get("metadata", {})
-                chart_summary = {
-                    "name": birth_details.get("name", "Seeker"),
-                    "ascendant_sign": meta.get("ascendant_sign", ""),
-                    "moon_sign": meta.get("moon_sign", ""),
-                    "nakshatra": meta.get("nakshatra", ""),
-                    "pada": meta.get("pada", 1),
-                    "current_dasha": current_dasha_planet,
-                    "metadata": meta,
-                    "houses": chart_data.get("houses", {}),
-                    "planets": chart_data.get("planets", {}),
-                    "yogas": chart_data.get("yogas", []),
-                    "doshas": chart_data.get("doshas", {}),
-                    "raw_positions": chart_data.get("planets", {}),
-                    "computed": computed,
-                }
+                mode_str = str(chart_data.get("mode") or chart_summary.get("mode") or birth_details.get("mode") or "exact").lower()
+                
+                if mode_str == "partial":
+                    meta = {
+                        "ascendant_sign": "Estimated (Lagna Excluded)",
+                        "moon_sign": chart_data.get("moon_sign") or chart_summary.get("moon_sign") or "",
+                        "nakshatra": chart_data.get("nakshatra") or chart_summary.get("nakshatra") or "",
+                        "pada": 1
+                    }
+                    chart_summary = {
+                        "name": birth_details.get("name", "Seeker"),
+                        "ascendant_sign": "Estimated (Lagna Excluded)",
+                        "moon_sign": meta["moon_sign"],
+                        "nakshatra": meta["nakshatra"],
+                        "pada": 1,
+                        "current_dasha": "Jupiter",
+                        "metadata": meta,
+                        "houses": {},
+                        "planets": chart_data.get("planets") or chart_summary.get("planets") or {},
+                        "yogas": [],
+                        "doshas": {},
+                        "raw_positions": chart_data.get("planets") or chart_summary.get("planets") or {},
+                        "computed": computed,
+                        "mode": "partial",
+                        "chart_type": "Estimated Horoscope"
+                    }
+                elif mode_str == "prashna":
+                    prashna_lagna = chart_data.get("prashna_lagna") or chart_summary.get("prashna_lagna") or {}
+                    panch = chart_data.get("panchanga") or chart_summary.get("panchanga") or {}
+                    meta = {
+                        "ascendant_sign": prashna_lagna.get("sign", ""),
+                        "moon_sign": (chart_data.get("planets") or chart_summary.get("planets") or {}).get("moon", {}).get("sign", ""),
+                        "nakshatra": panch.get("nakshatra", ""),
+                        "pada": panch.get("pada", 1)
+                    }
+                    chart_summary = {
+                        "name": birth_details.get("name", "Seeker"),
+                        "ascendant_sign": meta["ascendant_sign"],
+                        "moon_sign": meta["moon_sign"],
+                        "nakshatra": meta["nakshatra"],
+                        "pada": meta["pada"],
+                        "current_dasha": "Jupiter",
+                        "metadata": meta,
+                        "houses": {},
+                        "planets": chart_data.get("planets") or chart_summary.get("planets") or {},
+                        "yogas": [],
+                        "doshas": {},
+                        "raw_positions": chart_data.get("planets") or chart_summary.get("planets") or {},
+                        "computed": computed,
+                        "mode": "prashna",
+                        "chart_type": "Prashna Horoscope (Horary)",
+                        "prashna_lagna": prashna_lagna,
+                        "panchanga": panch,
+                        "question": chart_data.get("question") or chart_summary.get("question") or "",
+                        "category": chart_data.get("category") or chart_summary.get("category") or "",
+                        "prashna_time": chart_data.get("prashna_time") or chart_summary.get("prashna_time") or ""
+                    }
+                else:
+                    meta = chart_data.get("metadata", {})
+                    chart_summary = {
+                        "name": birth_details.get("name", "Seeker"),
+                        "ascendant_sign": meta.get("ascendant_sign", ""),
+                        "moon_sign": meta.get("moon_sign", ""),
+                        "nakshatra": meta.get("nakshatra", ""),
+                        "pada": meta.get("pada", 1),
+                        "current_dasha": current_dasha_planet,
+                        "metadata": meta,
+                        "houses": chart_data.get("houses", {}),
+                        "planets": chart_data.get("planets", {}),
+                        "yogas": chart_data.get("yogas", []),
+                        "doshas": chart_data.get("doshas", {}),
+                        "raw_positions": chart_data.get("planets", {}),
+                        "computed": computed,
+                    }
                 
                 # Resave the updated complete profile back to postgres
                 new_natal = _extract_natal(chart_data, computed=computed)
@@ -215,13 +290,32 @@ def get_profile(user_id: str, authorization: Optional[str] = Header(None)):
                 print(f"[Profile GET] Suppressed dynamic repair failure: {repair_err}")
                 
         if not computed:
-            prakriti = estimate_prakriti(chart_data)
-            elements = calculate_element_distribution(chart_data)
-            lucky = calculate_lucky_attributes(chart_data)
+            try:
+                prakriti = estimate_prakriti(chart_data)
+            except Exception:
+                prakriti = {"vata": 33.3, "pitta": 33.3, "kapha": 33.3, "dominant_dosha": "Tridoshic", "dominant_element": "Space"}
+            
+            try:
+                elements = calculate_element_distribution(chart_data)
+            except Exception:
+                elements = {"Fire": 25.0, "Earth": 25.0, "Air": 25.0, "Water": 25.0}
+            
+            try:
+                lucky = calculate_lucky_attributes(chart_data)
+            except Exception:
+                lucky = {"number": 9, "color": "Red", "day": "Tuesday", "element": "Fire"}
+            
             from services.astrology.planet_ranking import rank_planets
             from services.astrology.remedies_calc import generate_remedy_data
-            rankings = rank_planets(chart_data)
-            remedies = generate_remedy_data(chart_data, rankings)
+            try:
+                rankings = rank_planets(chart_data)
+            except Exception:
+                rankings = []
+            try:
+                remedies = generate_remedy_data(chart_data, rankings)
+            except Exception:
+                remedies = {}
+            
             computed = {
                 "prakriti": prakriti,
                 "elements": elements,

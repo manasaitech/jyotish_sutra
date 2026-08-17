@@ -1,76 +1,164 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../shared/widgets/premium_card.dart';
-import '../../../profile/presentation/providers/profile_provider.dart';
 import '../../../../theme/colors.dart';
+import '../../../../shared/widgets/premium_card.dart';
+import '../../../../shared/widgets/loading_indicator.dart';
+import '../../../../shared/widgets/structured_report_view.dart';
+import '../../../../shared/widgets/contextual_chat_sheet.dart';
+import '../../../profile/presentation/providers/profile_provider.dart';
+import '../../../chat/presentation/providers/tab_report_provider.dart';
 
-class FinanceScreen extends ConsumerWidget {
+class FinanceScreen extends ConsumerStatefulWidget {
   const FinanceScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FinanceScreen> createState() => _FinanceScreenState();
+}
+
+class _FinanceScreenState extends ConsumerState<FinanceScreen> {
+  String? _loadedProfileId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadReport();
+    });
+  }
+
+  void _loadReport() {
+    final profile = ref.read(profileProvider).activeProfile;
+    if (profile != null) {
+      _loadedProfileId = profile.id;
+      ref.read(tabReportProvider('finance').notifier).loadReport(
+        tab: 'finance',
+        userId: profile.id,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final profileState = ref.watch(profileProvider);
     final profile = profileState.activeProfile;
-    final chart = profile?.chartSummary;
 
-    // Find planets in 2nd and 11th houses (Wealth & Gain Bhava)
-    final List<String> planetsIn2nd = [];
-    final List<String> planetsIn11th = [];
-    if (chart != null) {
-      chart.planets.forEach((name, data) {
-        if (data.house == 2) {
-          planetsIn2nd.add(data.name);
-        } else if (data.house == 11) {
-          planetsIn11th.add(data.name);
-        }
+    // Reload if active profile has changed
+    if (profile != null && _loadedProfileId != profile.id) {
+      _loadedProfileId = profile.id;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadReport();
       });
     }
 
-    String financeText = '';
-    if (planetsIn2nd.isEmpty && planetsIn11th.isEmpty) {
-      financeText = 'No planets occupy your 2nd (Dhana) or 11th (Labha) houses. Your financial growth is steady and guided by transit cycles of the house lords.';
-    } else {
-      final List<String> parts = [];
-      if (planetsIn2nd.isNotEmpty) {
-        parts.add('${planetsIn2nd.join(", ")} in the 2nd house (assets accumulation)');
-      }
-      if (planetsIn11th.isNotEmpty) {
-        parts.add('${planetsIn11th.join(", ")} in the 11th house (revenue and profits)');
-      }
-      financeText = 'Your wealth houses are active: ${parts.join(" and ")}. This highlights multiple avenues for strategic asset building and financial success.';
-    }
+    final tabState = ref.watch(tabReportProvider('finance'));
 
     return Scaffold(
       backgroundColor: AstroColors.lightBackground,
       appBar: AppBar(
-        title: const Text('D2 Hora Wealth'),
+        title: const Text('Finance & Wealth'),
         elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.chat_bubble_outline),
+            onPressed: () => ContextualChatSheet.show(context, 'finance'),
+          ),
+        ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          children: [
-            PremiumCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
+      body: tabState.isLoading
+          ? const CelestialLoader(message: 'Analyzing Wealth Signators...')
+          : tabState.errorMessage != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Error loading finance analysis: ${tabState.errorMessage}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AstroColors.lightTextSecondary),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: _loadReport,
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.account_balance_wallet, color: Colors.amber),
-                      SizedBox(width: 8),
-                      Text('2nd & 11th House Analysis', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                      // Narrative
+                      if (!_hasStructuredData(tabState.structured, 'finance') && tabState.narrative.isNotEmpty) ...[
+                        PremiumCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Row(
+                                children: [
+                                  Icon(Icons.account_balance_wallet, color: Colors.amber),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'Wealth Trajectory Narrative',
+                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              _buildRichText(tabState.narrative),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+
+                      // Structured report sections
+                      StructuredReportView(
+                        structuredData: tabState.structured,
+                        sectionId: 'finance',
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    financeText,
-                    style: const TextStyle(fontSize: 14, height: 1.5, color: AstroColors.lightTextPrimary),
-                  ),
-                ],
-              ),
-            ),
-          ],
+                ),
+    );
+  }
+
+  bool _hasStructuredData(Map<String, dynamic>? structured, String sectionId) {
+    if (structured == null) return false;
+    final report = structured['report'] as Map?;
+    if (report == null) return false;
+    final sections = report['sections'] as List?;
+    if (sections == null || sections.isEmpty) return false;
+    return sections.any((sec) => sec is Map && sec['sectionId'] == sectionId);
+  }
+
+  Widget _buildRichText(String text, {double fontSize = 14, Color? color, bool isItalic = false}) {
+    final parts = text.split('**');
+    final spans = <TextSpan>[];
+    for (int i = 0; i < parts.length; i++) {
+      final part = parts[i];
+      final isBold = i % 2 == 1;
+      spans.add(TextSpan(
+        text: part,
+        style: TextStyle(
+          fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+          fontStyle: isItalic ? FontStyle.italic : FontStyle.normal,
+          color: isBold ? AstroColors.primary : color,
         ),
+      ));
+    }
+    return RichText(
+      text: TextSpan(
+        style: TextStyle(
+          fontSize: fontSize,
+          color: color ?? AstroColors.lightTextPrimary,
+          height: 1.4,
+        ),
+        children: spans,
       ),
     );
   }

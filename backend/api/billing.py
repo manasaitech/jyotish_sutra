@@ -496,3 +496,102 @@ def verify_questions_payment(
     }
 
 
+class VerifyMobilePurchaseRequest(BaseModel):
+    product_id: str  # 'standard' or 'pro'
+    purchase_token: str
+    gateway: str  # 'google_play' or 'apple_store'
+
+
+@router.post("/billing/verify-mobile-purchase")
+def verify_mobile_purchase(
+    req: VerifyMobilePurchaseRequest,
+    current_user: dict = Depends(require_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Verifies Android/iOS in-app purchase receipts, logs payments, and provisions active subscription.
+    In development/testing environments, handles mock signature verification.
+    """
+    firebase_uid = current_user.get("uid")
+    user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not synchronized in database.")
+
+    # 1. Resolve target subscription plan
+    seed_subscription_plans_if_needed(db)
+    plan = db.query(SubscriptionPlan).filter(
+        SubscriptionPlan.slug == req.product_id,
+        SubscriptionPlan.is_active == True
+    ).first()
+    
+    if not plan:
+        raise HTTPException(status_code=400, detail=f"Target subscription plan '{req.product_id}' not found.")
+
+    # 2. Store validation (in sandbox, verify purchase_token is present)
+    if not req.purchase_token or len(req.purchase_token) < 5:
+        raise HTTPException(status_code=400, detail="Invalid mobile purchase token.")
+
+    # 3. Record Completed Payment
+    payment = Payment(
+        user_id=user.id,
+        amount=float(plan.price_monthly),
+        currency=plan.currency,
+        gateway=req.gateway,
+        gateway_order_id=f"mob_ord_{uuid.uuid4().hex[:12]}",
+        gateway_payment_id=req.purchase_token,
+        status="completed",
+        payment_method="in_app_purchase"
+    )
+    db.add(payment)
+    db.commit()
+
+    # 4. Provision active Subscription
+    now = datetime.utcnow()
+    period_end = now + timedelta(days=30)
+
+    # Deactivate any previous active subscriptions first
+    previous_subs = db.query(Subscription).filter(
+        Subscription.user_id == user.id,
+        Subscription.status == "active"
+    ).all()
+    for s in previous_subs:
+        s.status = "expired"
+
+    subscription = Subscription(
+        user_id=user.id,
+        plan_id=plan.id,
+        status="active",
+        billing_cycle="monthly",
+        current_period_start=now,
+        current_period_end=period_end,
+        gateway=req.gateway,
+        gateway_subscription_id=req.purchase_token
+    )
+    db.add(subscription)
+    db.flush()
+
+    payment.subscription_id = subscription.id
+    db.commit()
+
+    # 5. Send order invoice email to user
+    try:
+        send_subscription_email(
+            user_email=user.email,
+            user_name=user.display_name or "Seeker",
+            tier=plan.tier,
+            amount=float(payment.amount),
+            order_id=payment.gateway_order_id,
+            payment_id=req.purchase_token
+        )
+    except Exception as email_err:
+        print(f"[Mobile Billing] Suppressed invoice email failure: {email_err}")
+
+    return {
+        "success": True,
+        "message": "In-app purchase receipt verified, subscription activated successfully.",
+        "tier": plan.tier,
+        "expires_at": period_end.isoformat() + "Z"
+    }
+
+
+

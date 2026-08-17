@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:dio/dio.dart';
-import '../../../theme/colors.dart';
-import '../../../shared/widgets/premium_card.dart';
-import '../../../shared/widgets/premium_button.dart';
-import '../../../shared/widgets/computing_card.dart';
-import '../../../core/models/astrology_models.dart';
-import '../../../core/utils/validation.dart';
-import '../../profile/presentation/providers/profile_provider.dart';
+import '../../../../theme/colors.dart';
+import '../../../../shared/widgets/premium_card.dart';
+import '../../../../shared/widgets/premium_button.dart';
+import '../../../../shared/widgets/computing_card.dart';
+import '../../../../core/models/astrology_models.dart';
+import '../../../../core/utils/validation.dart';
+import '../../../profile/presentation/providers/profile_provider.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});

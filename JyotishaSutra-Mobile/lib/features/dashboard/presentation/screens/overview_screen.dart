@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../theme/colors.dart';
 import '../../../../shared/widgets/premium_card.dart';
+import '../../../../shared/widgets/loading_indicator.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
 
 class OverviewScreen extends ConsumerWidget {
@@ -15,9 +16,7 @@ class OverviewScreen extends ConsumerWidget {
 
     if (profileState.isLoading) {
       return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(color: AstroColors.primary),
-        ),
+        body: CelestialLoader(),
       );
     }
 
@@ -155,7 +154,7 @@ class OverviewScreen extends ConsumerWidget {
                 alignment: Alignment.center,
                 child: CustomPaint(
                   size: const Size(300, 300),
-                  painter: KundliChartPainter(housePlanets),
+                  painter: KundliChartPainter(housePlanets, chart.ascendantSign),
                 ),
               ),
             ),
@@ -221,11 +220,29 @@ class OverviewScreen extends ConsumerWidget {
   }
 }
 
+int _getSignNumber(String signName) {
+  final name = signName.toLowerCase().trim();
+  if (name.contains('aries') || name.contains('mesha') || name.contains('1')) return 1;
+  if (name.contains('taurus') || name.contains('vrishabha') || name.contains('2')) return 2;
+  if (name.contains('gemini') || name.contains('mithuna') || name.contains('3')) return 3;
+  if (name.contains('cancer') || name.contains('karka') || name.contains('4')) return 4;
+  if (name.contains('leo') || name.contains('simha') || name.contains('5')) return 5;
+  if (name.contains('virgo') || name.contains('kanya') || name.contains('6')) return 6;
+  if (name.contains('libra') || name.contains('tula') || name.contains('7')) return 7;
+  if (name.contains('scorpio') || name.contains('vrishchika') || name.contains('8')) return 8;
+  if (name.contains('sagittarius') || name.contains('dhanu') || name.contains('9')) return 9;
+  if (name.contains('capricorn') || name.contains('makara') || name.contains('10')) return 10;
+  if (name.contains('aquarius') || name.contains('kumbha') || name.contains('11')) return 11;
+  if (name.contains('pisces') || name.contains('meena') || name.contains('12')) return 12;
+  return 1;
+}
+
 // 4. Custom Painter for North Indian Style Kundli Chart Layout
 class KundliChartPainter extends CustomPainter {
   final Map<int, List<String>> housePlanets;
+  final String ascendantSign;
 
-  KundliChartPainter(this.housePlanets);
+  KundliChartPainter(this.housePlanets, this.ascendantSign);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -252,62 +269,117 @@ class KundliChartPainter extends CustomPainter {
 
     // Define center offsets for house labels & planets (normalized coords 0..1 multiplied by size)
     final List<Offset> houseCenters = [
-      Offset(width * 0.50, height * 0.30),  // House 1
-      Offset(width * 0.30, height * 0.17),  // House 2
-      Offset(width * 0.17, height * 0.30),  // House 3
-      Offset(width * 0.30, height * 0.50),  // House 4
-      Offset(width * 0.17, height * 0.70),  // House 5
-      Offset(width * 0.30, height * 0.83),  // House 6
-      Offset(width * 0.50, height * 0.70),  // House 7
-      Offset(width * 0.70, height * 0.83),  // House 8
-      Offset(width * 0.83, height * 0.70),  // House 9
-      Offset(width * 0.70, height * 0.50),  // House 10
-      Offset(width * 0.83, height * 0.30),  // House 11
-      Offset(width * 0.70, height * 0.17),  // House 12
+      Offset(width * 0.50, height * 0.32),  // House 1 (center slightly shifted down to fit sign number)
+      Offset(width * 0.30, height * 0.18),  // House 2
+      Offset(width * 0.18, height * 0.30),  // House 3
+      Offset(width * 0.32, height * 0.50),  // House 4
+      Offset(width * 0.18, height * 0.70),  // House 5
+      Offset(width * 0.30, height * 0.82),  // House 6
+      Offset(width * 0.50, height * 0.68),  // House 7
+      Offset(width * 0.70, height * 0.82),  // House 8
+      Offset(width * 0.82, height * 0.70),  // House 9
+      Offset(width * 0.68, height * 0.50),  // House 10
+      Offset(width * 0.82, height * 0.30),  // House 11
+      Offset(width * 0.70, height * 0.18),  // House 12
     ];
+
+    // Define offsets for house Rashi (sign) numbers to prevent overlap
+    final List<Offset> rashiOffsets = [
+      Offset(width * 0.50, height * 0.10),  // House 1 (top center)
+      Offset(width * 0.25, height * 0.10),  // House 2
+      Offset(width * 0.10, height * 0.25),  // House 3
+      Offset(width * 0.10, height * 0.50),  // House 4
+      Offset(width * 0.10, height * 0.75),  // House 5
+      Offset(width * 0.25, height * 0.90),  // House 6
+      Offset(width * 0.50, height * 0.90),  // House 7
+      Offset(width * 0.75, height * 0.90),  // House 8
+      Offset(width * 0.90, height * 0.75),  // House 9
+      Offset(width * 0.90, height * 0.50),  // House 10
+      Offset(width * 0.90, height * 0.25),  // House 11
+      Offset(width * 0.75, height * 0.10),  // House 12
+    ];
+
+    final ascSignNum = _getSignNumber(ascendantSign);
 
     // Paint house indices and planet lists
     for (int h = 1; h <= 12; h++) {
       final center = houseCenters[h - 1];
+      final rashiOffset = rashiOffsets[h - 1];
 
-      // Draw House Index (small text top-right/center)
+      // Calculate Sign Number for this house
+      final signNum = ((ascSignNum - 1 + (h - 1)) % 12) + 1;
+
+      // Draw Rashi Sign Index (small text top-right/center)
       final indexSpan = TextSpan(
         style: TextStyle(
-          color: AstroColors.primary.withOpacity(0.55),
-          fontSize: 10,
+          color: AstroColors.primary.withValues(alpha: 0.75),
+          fontSize: 11,
           fontWeight: FontWeight.bold,
         ),
-        text: '$h',
+        text: '$signNum',
       );
       final indexPainter = TextPainter(
         text: indexSpan,
         textDirection: TextDirection.ltr,
       );
       indexPainter.layout();
-      indexPainter.paint(canvas, Offset(center.dx - 4, center.dy - 22));
+      indexPainter.paint(
+        canvas,
+        Offset(rashiOffset.dx - (indexPainter.width / 2), rashiOffset.dy - (indexPainter.height / 2)),
+      );
 
       // Draw Planets listed in this house
       final planets = housePlanets[h] ?? [];
       if (planets.isNotEmpty) {
-        final planetsText = planets.join(' ');
-        final planetsSpan = TextSpan(
-          style: const TextStyle(
-            color: AstroColors.lightTextPrimary,
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.5,
-          ),
-          text: planetsText,
-        );
-        final planetsPainter = TextPainter(
-          text: planetsSpan,
-          textDirection: TextDirection.ltr,
-        );
-        planetsPainter.layout();
-        planetsPainter.paint(
-          canvas,
-          Offset(center.dx - (planetsPainter.width / 2), center.dy - 6),
-        );
+        final int n = planets.length;
+        const double radius = 13.0;
+        const double spacing = 28.0;
+
+        // Calculate starting X offset to center the row of planet circles
+        final double startX = center.dx - (n - 1) * spacing / 2;
+
+        for (int i = 0; i < n; i++) {
+          final pName = planets[i];
+          final double planetX = startX + i * spacing;
+          final double planetY = center.dy;
+          final Offset planetOffset = Offset(planetX, planetY);
+
+          // 1. Draw soft shadow
+          final shadowPath = Path()..addOval(Rect.fromCircle(center: planetOffset, radius: radius));
+          canvas.drawShadow(shadowPath, Colors.black.withValues(alpha: 0.15), 3, true);
+
+          // 2. Draw white circle fill
+          final circlePaint = Paint()
+            ..color = Colors.white
+            ..style = PaintingStyle.fill;
+          canvas.drawPath(shadowPath, circlePaint);
+
+          // 3. Draw primary accent border
+          final borderPaint = Paint()
+            ..color = AstroColors.primary.withValues(alpha: 0.8)
+            ..strokeWidth = 1.5
+            ..style = PaintingStyle.stroke;
+          canvas.drawPath(shadowPath, borderPaint);
+
+          // 4. Draw planet text abbreviation
+          final textSpan = TextSpan(
+            style: const TextStyle(
+              color: AstroColors.lightTextPrimary,
+              fontSize: 10,
+              fontWeight: FontWeight.w900,
+            ),
+            text: pName,
+          );
+          final textPainter = TextPainter(
+            text: textSpan,
+            textDirection: TextDirection.ltr,
+          );
+          textPainter.layout();
+          textPainter.paint(
+            canvas,
+            Offset(planetX - (textPainter.width / 2), planetY - (textPainter.height / 2)),
+          );
+        }
       }
     }
   }

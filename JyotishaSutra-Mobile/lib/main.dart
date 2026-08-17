@@ -7,9 +7,18 @@ import 'theme/theme.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    await Firebase.initializeApp();
+    await Firebase.initializeApp(
+      options: const FirebaseOptions(
+        apiKey: 'AIzaSyBngPVS1uH69_QbIUVZr_Dpu7jNcngUe7U',
+        authDomain: 'astrosutraai-b524e.firebaseapp.com',
+        projectId: 'astrosutraai-b524e',
+        storageBucket: 'astrosutraai-b524e.firebasestorage.app',
+        messagingSenderId: '29791277131',
+        appId: '1:29791277131:android:e69d76c6bc762b32',
+      ),
+    );
   } catch (e) {
-    print('[Firebase Warning] Initialization failed: $e. Using offline simulator fallback.');
+    print('[Firebase Warning] Initialization failed: $e. Using offline fallback.');
   }
   runApp(
     const ProviderScope(

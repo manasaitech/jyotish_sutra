@@ -21,7 +21,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   }
 
   void _checkRedirect() async {
-    await Future.delayed(const Duration(seconds: 4)); // Enjoy the gorgeous Gochara orbit animation!
+    // 1. Asynchronously retrieve the authentication status from SharedPreferences
+    await ref.read(authProvider.notifier).checkStatus();
+
+    // 2. Enjoy the gorgeous Gochara orbit animation for at least 2.5 seconds
+    await Future.delayed(const Duration(milliseconds: 2500));
     if (!mounted) return;
     
     final authState = ref.read(authProvider);

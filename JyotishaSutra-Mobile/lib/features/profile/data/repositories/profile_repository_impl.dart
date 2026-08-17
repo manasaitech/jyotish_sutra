@@ -27,4 +27,16 @@ class ProfileRepositoryImpl implements ProfileRepository {
       data: details.toJson(),
     );
   }
+
+  @override
+  Future<bool> deleteProfile(String profileId) async {
+    final response = await _apiService.delete('/api/profile/$profileId');
+    final data = response.data;
+    return (data != null && data['deleted'] == true);
+  }
+
+  @override
+  Future<void> recalculateProfile(String profileId) async {
+    await _apiService.post('/api/profile/$profileId/recalculate');
+  }
 }

@@ -1,0 +1,35 @@
+{
+  "project_info": {
+    "project_number": "29791277131",
+    "project_id": "astrosutraai-b524e",
+    "storage_bucket": "astrosutraai-b524e.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:29791277131:android:e69d76c6bc762b32",
+        "android_client_info": {
+          "package_name": "com.example.jyotishasutra_mobile"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "29791277131-webclientid.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBngPVS1uH69_QbIUVZr_Dpu7jNcngUe7U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "status": 1,
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

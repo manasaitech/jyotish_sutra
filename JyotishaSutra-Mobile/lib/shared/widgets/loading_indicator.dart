@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../theme/colors.dart';
+import 'gochara_orbits.dart';
 
 class CelestialLoader extends StatelessWidget {
   final String? message;
@@ -12,24 +13,7 @@ class CelestialLoader extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Stack(
-            alignment: Alignment.center,
-            children: [
-              SizedBox(
-                width: 60,
-                height: 60,
-                child: CircularProgressIndicator(
-                  color: AstroColors.primary,
-                  strokeWidth: 2,
-                ),
-              ),
-              Icon(
-                Icons.star,
-                color: AstroColors.secondary,
-                size: 24,
-              ),
-            ],
-          ),
+          const GocharaOrbits(size: 140),
           if (message != null) ...[
             const SizedBox(height: 16),
             Text(

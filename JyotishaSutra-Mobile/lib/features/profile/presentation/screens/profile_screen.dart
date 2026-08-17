@@ -116,16 +116,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     // 1. Delete from PostgreSQL backend
     final repo = ref.read(profileRepositoryProvider);
     try {
-      await repo.updateProfile(profileId, BirthDetails(
-        name: '',
-        dateOfBirth: '',
-        timeOfBirth: '',
-        latitude: 0.0,
-        longitude: 0.0,
-        timezoneOffset: 0.0,
-        gender: '',
-        relationship: '',
-      ));
+      await repo.deleteProfile(profileId);
     } catch (_) {}
 
     // 2. Remove from SharedPreferences list
