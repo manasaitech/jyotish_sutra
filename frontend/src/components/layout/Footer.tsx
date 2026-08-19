@@ -15,25 +15,28 @@ export default function Footer() {
           >
             JyotishaSutra AI
           </Link>
-          <p className="text-[11px] sm:text-xs tracking-[0.12em] uppercase text-on-surface-variant">
-            © 2026 JyotishaSutra AI. All Rights Reserved. Supported by{' '}
-            <a
-              href="https://manasai.tech"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-primary hover:underline font-bold"
-            >
-              manasai.tech
-            </a>{' '}
-            and{' '}
-            <a
-              href="https://issdelhi.org"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-primary hover:underline font-bold"
-            >
-              issdelhi.org
-            </a>
+          <p className="text-[11px] sm:text-xs tracking-[0.12em] uppercase text-on-surface-variant text-center md:text-left">
+            © 2026 JyotishaSutra AI. All Rights Reserved.
+            <span className="block mt-1">
+              Supported by{' '}
+              <a
+                href="https://manasai.tech"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary hover:underline font-bold"
+              >
+                manasai.tech
+              </a>{' '}
+              and{' '}
+              <a
+                href="https://issdelhi.org"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary hover:underline font-bold"
+              >
+                issdelhi.org
+              </a>
+            </span>
           </p>
         </div>
 
