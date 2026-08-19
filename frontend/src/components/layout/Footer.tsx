@@ -24,27 +24,17 @@ export default function Footer() {
               className="text-primary hover:underline font-bold"
             >
               manasai.tech
+            </a>{' '}
+            and{' '}
+            <a
+              href="https://issdelhi.org"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary hover:underline font-bold"
+            >
+              issdelhi.org
             </a>
           </p>
-          <div className="mt-4 flex items-center gap-4 max-w-lg">
-            <img
-              src="https://issdelhi.org/wp-content/uploads/2025/04/ISS-LOGO-White-2048x1974.webp"
-              alt="ISS Delhi Logo"
-              className="w-18 h-18 object-contain shrink-0"
-            />
-            <div className="text-left">
-              <p className="text-[11px] sm:text-xs font-bold text-primary tracking-wide uppercase">
-                In Collaboration With
-              </p>
-              <p className="text-[11px] sm:text-xs text-on-surface-variant leading-relaxed font-medium">
-                <strong>ISS</strong> (Institute for Science and Spirituality Trust)
-                <br />
-                An IKS Research Centre recognised by the IKS Division,
-                <br />
-                Ministry of Education, Govt of India
-              </p>
-            </div>
-          </div>
         </div>
 
         {/* Quick links */}
