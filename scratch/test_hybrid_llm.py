@@ -29,7 +29,7 @@ def test_hybrid_client():
             user_prompt="Explain the significance of the Moon in the 1st House."
         )
         print("Success! Response received:")
-        print(response)
+        print(response.encode("ascii", errors="replace").decode("ascii"))
     except Exception as e:
         print(f"Error during standard call: {e}")
 
@@ -46,7 +46,7 @@ def test_hybrid_client():
             user_prompt="Explain the significance of Sun in the 1st House."
         )
         print("Success! Fallback response received:")
-        print(response)
+        print(response.encode("ascii", errors="replace").decode("ascii"))
     except Exception as e:
         print(f"Error during fallback call: {e}")
     finally:

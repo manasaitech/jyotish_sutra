@@ -66,7 +66,7 @@ Converts raw user inputs into standardized UTC datetimes and precise geographic 
 
 ### Layer 3: LLM Reasoning Layer
 Serializes structured mathematical chart data into compact, domain-scoped prompt contexts handed to high-performance LLMs.
-- **LLM Factory**: Supports Groq API (`llama-3.3-70b-versatile`, `llama-3.1-8b-instant`, `mixtral-8x7b-32768`) and Anthropic Claude (`claude-3-5-sonnet`).
+- **LLM Factory**: Supports Groq API (`llama-3.3-70b-versatile`, `llama-3.1-8b-instant`, `gemma2-9b-it`, `llama-3.2-3b-preview`) and Anthropic Claude (`claude-3-5-sonnet`).
 - **Rotational Key Management**: Automated multi-key rotation and model fallback on Groq `429 Rate Limit` / TPM thresholds.
 - **RAG Pipeline**: Vector search over Bhagavad Gita Chapter 16 for spiritual wisdom queries.
 
@@ -162,7 +162,7 @@ sequenceDiagram
 ## 6. Technical Optimizations & Performance Safety
 
 1. **Input Context Serialization**: Stripped static house definitions and redundant degree decimals from system prompts, cutting input token overhead by ~70% (from ~3,500 tokens down to ~800 tokens per request).
-2. **Rotational Key & Model Fallback**: Handles Groq `429 Rate Limit` / TPM caps by cycling through primary model (`llama-3.3-70b-versatile`) and fast fallback models (`llama-3.1-8b-instant`, `mixtral-8x7b-32768`).
+2. **Rotational Key & Model Fallback**: Handles Groq `429 Rate Limit` / TPM caps by cycling through primary model (`llama-3.3-70b-versatile`) and fast fallback models (`llama-3.1-8b-instant`, `gemma2-9b-it`, `llama-3.2-3b-preview`).
 3. **Output Token Management**: Set `max_tokens: 750` for multi-section initial tab overviews (preventing mid-sentence truncation) and `max_tokens: 420` for conversational chat turns.
 4. **Granular Profile Isolation**: Cache keys are namespaced per user profile (`userId_tab_target`) to prevent data leakage across profile switches.
 
@@ -179,7 +179,7 @@ sequenceDiagram
 
 ### 2. High Availability & Reliability
 - **System Uptime Target**: 99.9% availability for API backend.
-- **Rate-Limit Resilience**: Automated multi-key rotational fallback across Groq API keys and secondary models (`llama-3.3-70b` → `llama-3.1-8b-instant` → `mixtral-8x7b-32768`) to guarantee zero 429 downtime.
+- **Rate-Limit Resilience**: Automated multi-key rotational fallback across Groq API keys and secondary models (`llama-3.3-70b` → `llama-3.1-8b-instant` → `gemma2-9b-it` → `llama-3.2-3b-preview`) to guarantee zero 429 downtime.
 - **Offline Fallback Guarantee**: Smart offline Vedic interpretation generator acts as a safety net if external LLM providers are unreachable.
 
 ### 3. Data Privacy & Security

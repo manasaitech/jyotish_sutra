@@ -62,7 +62,13 @@ class GroqClient:
         ordered_keys = keys[start_idx:] + keys[:start_idx]
 
         last_error_message = "No API key configured."
-        models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "mixtral-8x7b-32768"]
+        models = [
+            "openai/gpt-oss-120b",
+            "openai/gpt-oss-20b",
+            "groq/compound-mini",
+            "llama-3.3-70b-versatile",
+            "llama-3.1-8b-instant"
+        ]
         bad_keys = set()
 
         for model_name in models:
