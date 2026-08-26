@@ -79,6 +79,18 @@ const seoConfig: Record<string, PageSEO> = {
     ],
   },
 
+  '/blogs': {
+    title: 'Blogs & Insights — JyotishaSutra AI',
+    description:
+      'Read deep insights on Vedic astrology, spirituality, traditional knowledge, and self-understanding from the JyotishaSutra team.',
+    canonical: `${SITE_URL}/blogs`,
+    ogType: 'website',
+    breadcrumbs: [
+      { name: 'Home', url: `${SITE_URL}/` },
+      { name: 'Blogs', url: `${SITE_URL}/blogs` },
+    ],
+  },
+
   // ── Non-indexable routes ──
   '/login': {
     title: 'Sign In — Jyotishasutra AI',

@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%">
+  <!-- Definitions for gradients and drop shadows -->
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FAF8F3" />
+      <stop offset="100%" stop-color="#F2E8D5" />
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#FCFAF6" />
+    </linearGradient>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="16" stdDeviation="24" flood-color="#E67E22" flood-opacity="0.06" />
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#000000" flood-opacity="0.02" />
+    </filter>
+  </defs>
+
+  <style>
+    .title { font-family: 'EB Garamond', Georgia, serif; font-size: 24px; fill: #2D2A26; font-weight: bold; }
+    .subtitle { font-family: 'Inter', sans-serif; font-size: 13px; fill: #6E6558; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; }
+    .tab-text { font-family: 'Inter', sans-serif; font-size: 13px; fill: #6E6558; font-weight: 500; }
+    .tab-text-active { font-family: 'Inter', sans-serif; font-size: 13px; fill: #E67E22; font-weight: 700; }
+    .card-label { font-family: 'Inter', sans-serif; font-size: 11px; fill: #897365; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+    .card-val { font-family: 'Inter', sans-serif; font-size: 13.5px; fill: #2D2A26; font-weight: 600; }
+    .desc { font-family: 'Inter', sans-serif; font-size: 12.5px; fill: #6E6558; line-height: 1.6; }
+  </style>
+
+  <!-- Background -->
+  <rect width="100%" height="100%" fill="url(#bgGrad)" />
+
+  <!-- Outer Dashboard Window Container -->
+  <g filter="url(#shadow)">
+    <rect x="50" y="40" width="700" height="370" rx="16" fill="url(#cardGrad)" stroke="#E9DFC8" stroke-width="1" />
+  </g>
+
+  <!-- Browser Header Dot Motifs -->
+  <circle cx="75" cy="62" r="5" fill="#E67E22" opacity="0.3" />
+  <circle cx="91" cy="62" r="5" fill="#C89B3C" opacity="0.3" />
+  <circle cx="107" cy="62" r="5" fill="#6E6558" opacity="0.2" />
+  
+  <text x="400" y="66" text-anchor="middle" class="subtitle">Relationships analysis</text>
+
+  <!-- Horizontal Divider -->
+  <line x1="50" y1="85" x2="750" y2="85" stroke="#E9DFC8" stroke-width="1" />
+
+  <!-- Side Navigation / Tabs List -->
+  <!-- Tab 1: Spouse -->
+  <rect x="70" y="110" width="110" height="40" rx="8" fill="transparent" />
+  <text x="90" y="134" class="tab-text">Spouse</text>
+  <circle cx="165" cy="130" r="3" fill="#E9DFC8" />
+
+  <!-- Tab 2: Father -->
+  <rect x="190" y="110" width="110" height="40" rx="8" fill="transparent" />
+  <text x="210" y="134" class="tab-text">Father</text>
+  <circle cx="285" cy="130" r="3" fill="#E9DFC8" />
+
+  <!-- Tab 3: Mother -->
+  <rect x="310" y="110" width="110" height="40" rx="8" fill="transparent" />
+  <text x="330" y="134" class="tab-text">Mother</text>
+  <circle cx="405" cy="130" r="3" fill="#E9DFC8" />
+
+  <!-- Tab 4: Siblings -->
+  <rect x="430" y="110" width="110" height="40" rx="8" fill="transparent" />
+  <text x="450" y="134" class="tab-text">Siblings</text>
+  <circle cx="525" cy="130" r="3" fill="#E9DFC8" />
+
+  <!-- Tab 5: Children (Santana) - ACTIVE -->
+  <rect x="550" y="110" width="170" height="40" rx="8" fill="#FFF3E6" stroke="#E67E22" stroke-width="1" />
+  <text x="570" y="134" class="tab-text-active">Children (Santana)</text>
+  <path d="M 700 126 L 705 130 L 700 134" fill="none" stroke="#E67E22" stroke-width="1.5" stroke-linecap="round" />
+
+  <!-- Content Divider -->
+  <line x1="70" y1="168" x2="730" y2="168" stroke="#E9DFC8" stroke-dasharray="4 4" stroke-width="1" />
+
+  <!-- Inner Analysis Grid -->
+  <!-- Left Side: Astrological Chemistry Parameters -->
+  <g transform="translate(70, 190)">
+    <!-- Parameter 1 -->
+    <rect width="280" height="66" rx="10" fill="#FAF8F3" stroke="#E9DFC8" stroke-width="0.8" />
+    <text x="20" y="24" class="card-label">Saptamsha (D-7) Chart</text>
+    <text x="20" y="48" class="card-val">5th House Lord Well Placed</text>
+    <circle cx="255" cy="33" r="8" fill="#E67E22" opacity="0.1" />
+    <path d="M 252 33 L 258 33 M 255 30 L 255 36" stroke="#E67E22" stroke-width="1.2" />
+
+    <!-- Parameter 2 -->
+    <rect y="82" width="280" height="66" rx="10" fill="#FAF8F3" stroke="#E9DFC8" stroke-width="0.8" />
+    <text x="20" y="106" class="card-label">Beeja / Kshetra Sphuta</text>
+    <text x="20" y="130" class="card-val">Conscious Cleansing Indicated</text>
+    <circle cx="255" cy="115" r="8" fill="#C89B3C" opacity="0.1" />
+    <path d="M 251 115 C 251 112, 259 112, 259 115 C 259 118, 251 118, 251 115 Z" stroke="#C89B3C" stroke-width="1.2" fill="none" />
+  </g>
+
+  <!-- Right Side: Explanation and Insight Box -->
+  <g transform="translate(380, 190)">
+    <rect width="350" height="148" rx="12" fill="#FFFFFF" stroke="#E9DFC8" stroke-width="1" />
+    <path d="M 0 20 L -10 30 L 0 40 Z" fill="#FFFFFF" stroke="#E9DFC8" stroke-width="1" />
+    <!-- Overlap to cover border line -->
+    <rect x="0" y="21" width="5" height="18" fill="#FFFFFF" />
+
+    <text x="24" y="32" class="card-label" fill="#E67E22">Intelligence insight</text>
+    <text x="24" y="60" class="title" style="font-size: 16.5px;">Emotional Chemistry &amp; Santana Yoga</text>
+    <text x="24" y="85" class="desc">
+      Vedic astrology maps children as an extension of the couple's
+    </text>
+    <text x="24" y="105" class="desc">
+      combined energy fields. The Santana analysis indicates that timing
+    </text>
+    <text x="24" y="125" class="desc">
+      and spiritual alignment are key catalysts for successful conception.
+    </text>
+  </g>
+
+  <!-- Bottom Astrological Icon Decoration -->
+  <path d="M 725 385 L 735 385 M 730 380 L 730 390" stroke="#E67E22" stroke-width="1" opacity="0.4" />
+  <circle cx="730" cy="385" r="3" stroke="#E67E22" stroke-width="0.8" fill="none" opacity="0.4" />
+</svg>

@@ -61,6 +61,12 @@ export default function Footer() {
             Contact
           </Link>
           <Link
+            to="/blogs"
+            className="text-on-surface-variant hover:text-primary transition-colors text-[11px] sm:text-xs tracking-[0.12em] uppercase no-underline font-semibold"
+          >
+            Blog
+          </Link>
+          <Link
             to="/privacy"
             className="text-on-surface-variant hover:text-primary transition-colors text-[11px] sm:text-xs tracking-[0.12em] uppercase no-underline"
           >

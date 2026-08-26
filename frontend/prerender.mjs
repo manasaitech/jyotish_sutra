@@ -34,6 +34,8 @@ const ROUTES = [
   '/contact',
   '/privacy',
   '/terms',
+  '/blogs',
+  '/blogs/patience-in-begetting-leads-to-transcendence',
 ]
 
 // ── 1. Simple static file server ──

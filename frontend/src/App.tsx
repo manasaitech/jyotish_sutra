@@ -11,6 +11,8 @@ import { AuthProvider, useAuth } from './context/AuthContext'
 import RedeemPage from './pages/RedeemPage'
 import AdminCampaignsPage from './pages/AdminCampaignsPage'
 import RedeemMonitorDemoPage from './pages/RedeemMonitorDemoPage'
+import BlogsPage from './pages/BlogsPage'
+import BlogArticlePage from './pages/BlogArticlePage'
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ||
@@ -139,6 +141,7 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
             </a>
             {navLink('Pricing', '/pricing')}
             {navLink('Contact', '/contact')}
+            {navLink('Blog', '/blogs')}
           </div>
 
           {/* CTA buttons */}
@@ -329,6 +332,22 @@ function AppRoutes() {
         element={
           <PublicLayout>
             <TermsPage onNavigateBack={() => navigate('/')} />
+          </PublicLayout>
+        }
+      />
+      <Route
+        path="/blogs"
+        element={
+          <PublicLayout>
+            <BlogsPage onNavigateBack={() => navigate('/')} />
+          </PublicLayout>
+        }
+      />
+      <Route
+        path="/blogs/:slug"
+        element={
+          <PublicLayout>
+            <BlogArticlePage onNavigateBack={() => navigate('/blogs')} />
           </PublicLayout>
         }
       />

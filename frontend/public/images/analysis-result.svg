@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%">
+  <!-- Definitions for gradients and drop shadows -->
+  <defs>
+    <linearGradient id="bgGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FAF8F3" />
+      <stop offset="100%" stop-color="#F2E8D5" />
+    </linearGradient>
+    <linearGradient id="cardGrad2" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#FCFAF6" />
+    </linearGradient>
+    <filter id="shadow2" x="-5%" y="-5%" width="110%" height="115%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="16" stdDeviation="24" flood-color="#E67E22" flood-opacity="0.06" />
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#000000" flood-opacity="0.02" />
+    </filter>
+  </defs>
+
+  <style>
+    .title2 { font-family: 'EB Garamond', Georgia, serif; font-size: 23px; fill: #2D2A26; font-weight: bold; }
+    .subtitle2 { font-family: 'Inter', sans-serif; font-size: 13px; fill: #6E6558; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; }
+    .card-label2 { font-family: 'Inter', sans-serif; font-size: 10.5px; fill: #897365; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+    .card-val2 { font-family: 'Inter', sans-serif; font-size: 13.5px; fill: #2D2A26; font-weight: 600; }
+    .chart-label { font-family: 'Inter', sans-serif; font-size: 11px; fill: #C89B3C; font-weight: 700; }
+    .time-label { font-family: 'Inter', sans-serif; font-size: 12px; fill: #6E6558; font-weight: 500; }
+    .time-highlight { font-family: 'Inter', sans-serif; font-size: 12px; fill: #E67E22; font-weight: 700; }
+    .desc2 { font-family: 'Inter', sans-serif; font-size: 12.5px; fill: #6E6558; line-height: 1.55; }
+  </style>
+
+  <!-- Background -->
+  <rect width="100%" height="100%" fill="url(#bgGrad2)" />
+
+  <!-- Outer Dashboard Window Container -->
+  <g filter="url(#shadow2)">
+    <rect x="50" y="40" width="700" height="370" rx="16" fill="url(#cardGrad2)" stroke="#E9DFC8" stroke-width="1" />
+  </g>
+
+  <!-- Browser Header Dot Motifs -->
+  <circle cx="75" cy="62" r="5" fill="#E67E22" opacity="0.3" />
+  <circle cx="91" cy="62" r="5" fill="#C89B3C" opacity="0.3" />
+  <circle cx="107" cy="62" r="5" fill="#6E6558" opacity="0.2" />
+  
+  <text x="400" y="66" text-anchor="middle" class="subtitle2">Timing intelligence report</text>
+
+  <!-- Horizontal Divider -->
+  <line x1="50" y1="85" x2="750" y2="85" stroke="#E9DFC8" stroke-width="1" />
+
+  <!-- Main Grid Content -->
+  <!-- Left Side: Interactive Kundli Grid Chart -->
+  <g transform="translate(85, 115)">
+    <!-- Main Square Chart Outer Frame -->
+    <rect width="240" height="240" fill="#FAF8F3" stroke="#C89B3C" stroke-width="1.5" />
+    
+    <!-- Diagonal Lines -->
+    <line x1="0" y1="0" x2="240" y2="240" stroke="#C89B3C" stroke-width="1" />
+    <line x1="0" y1="240" x2="240" y2="0" stroke="#C89B3C" stroke-width="1" />
+    
+    <!-- Diamond Box Lines -->
+    <line x1="120" y1="0" x2="0" y2="120" stroke="#C89B3C" stroke-width="1" />
+    <line x1="0" y1="120" x2="120" y2="240" stroke="#C89B3C" stroke-width="1" />
+    <line x1="120" y1="240" x2="240" y2="120" stroke="#C89B3C" stroke-width="1" />
+    <line x1="240" y1="120" x2="120" y2="0" stroke="#C89B3C" stroke-width="1" />
+
+    <!-- Labels for Houses (Focusing on the 5th House of Children) -->
+    <!-- 1st House (Lagna) -->
+    <text x="120" y="80" text-anchor="middle" class="chart-label" font-size="12">1</text>
+    
+    <!-- 5th House Highlighted -->
+    <polygon points="120,240 60,180 120,120 180,180" fill="#FFF3E6" stroke="#E67E22" stroke-width="1.2" opacity="0.6" />
+    <text x="120" y="190" text-anchor="middle" class="chart-label" fill="#E67E22" font-size="14" font-weight="900">5</text>
+    <text x="120" y="210" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#7A3E0B" font-weight="700">Jup (R)</text>
+
+    <!-- 9th House -->
+    <text x="120" y="50" text-anchor="middle" class="chart-label" font-size="10" opacity="0.5">9</text>
+    
+    <!-- Other planet symbols in houses -->
+    <text x="50" y="70" class="chart-label" font-size="10" opacity="0.6">Sat</text>
+    <text x="190" y="70" class="chart-label" font-size="10" opacity="0.6">Ven</text>
+    <text x="50" y="180" class="chart-label" font-size="10" opacity="0.6">Mer</text>
+
+    <!-- Outer Caption -->
+    <text x="120" y="265" text-anchor="middle" class="card-label2" fill="#897365">Saptamsha (D7) Focus</text>
+  </g>
+
+  <!-- Right Side: Timing Timeline and Verdict Cards -->
+  <g transform="translate(365, 115)">
+    <text x="0" y="20" class="title2">Mahadasha Timeline Insights</text>
+    
+    <!-- Current Timeline Bar -->
+    <g transform="translate(0, 45)">
+      <!-- Line representing time -->
+      <line x1="10" y1="20" x2="310" y2="20" stroke="#E9DFC8" stroke-width="3" stroke-linecap="round" />
+      <line x1="10" y1="20" x2="160" y2="20" stroke="#E67E22" stroke-width="4" stroke-linecap="round" />
+      
+      <!-- Timeline Markers -->
+      <circle cx="10" cy="20" r="6" fill="#6E6558" />
+      <circle cx="160" cy="20" r="7" fill="#E67E22" stroke="#FFFFFF" stroke-width="2" />
+      <circle cx="310" cy="20" r="6" fill="#C89B3C" />
+
+      <text x="10" y="42" text-anchor="middle" class="time-label" style="font-size: 10px;">2024</text>
+      <text x="160" y="42" text-anchor="middle" class="time-highlight" style="font-size: 11px;">Active Phase</text>
+      <text x="310" y="42" text-anchor="middle" class="time-label" style="font-size: 10px;">2028</text>
+    </g>
+
+    <!-- Dasha Verdict Details Box -->
+    <g transform="translate(0, 115)">
+      <rect width="320" height="110" rx="10" fill="#FAF8F3" stroke="#E9DFC8" stroke-width="1" />
+      
+      <!-- Key details -->
+      <text x="18" y="28" class="card-label2">Current Dasha Sequence</text>
+      <text x="18" y="50" class="card-val2" style="font-size: 14px;">Venus Mahadasha · Jupiter Antardasha</text>
+      
+      <line x1="18" y1="62" x2="302" y2="62" stroke="#E9DFC8" stroke-width="0.8" />
+      
+      <!-- Verdict note -->
+      <text x="18" y="80" class="desc2" style="font-size: 11.5px;">✶ Delay indicated by Saturn transit, but the upcoming</text>
+      <text x="18" y="96" class="desc2" style="font-size: 11.5px;">   Antardasha cycle (Q4 2026) offers strong alignment.</text>
+    </g>
+  </g>
+
+  <!-- Bottom Astrological Icon Decoration -->
+  <path d="M 725 385 L 735 385 M 730 380 L 730 390" stroke="#E67E22" stroke-width="1" opacity="0.4" />
+  <circle cx="730" cy="385" r="3" stroke="#E67E22" stroke-width="0.8" fill="none" opacity="0.4" />
+</svg>
