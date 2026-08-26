@@ -23,7 +23,7 @@ export const blogArticles: BlogArticle[] = [
     category: 'Field Story',
     readTime: '4 min read',
     publishDate: 'August 26, 2026',
-    author: 'JyotishaSutra Team',
+    author: 'Rajat Garg',
     subCategory: 'College Outreach Notes',
     seoTitle: 'Patience in Begetting: A JyotishSutra Story',
     seoDescription: 'How timing, Mahadashas, and conscious emotional chemistry shape conception. A Vedic astrology perspective on delay vs. promise of children.',

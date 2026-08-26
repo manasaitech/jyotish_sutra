@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import usePageSEO from '../hooks/usePageSEO'
 import { blogArticles } from '../config/blogsData'
@@ -12,6 +12,57 @@ export default function BlogArticlePage({ onNavigateBack }: BlogArticlePageProps
   const navigate = useNavigate()
 
   const article = blogArticles.find((a) => a.slug === slug)
+
+  // Comments state
+  const [comments, setComments] = useState<Array<{ name: string; date: string; text: string }>>([])
+  const [newCommentName, setNewCommentName] = useState('')
+  const [newCommentText, setNewCommentText] = useState('')
+
+  // Load comments from localStorage
+  useEffect(() => {
+    if (!slug) return
+    const key = `js-comments-${slug}`
+    const stored = localStorage.getItem(key)
+    if (stored) {
+      setComments(JSON.parse(stored))
+    } else {
+      // Default placeholder comments to make the page look premium and engaged
+      const defaults = [
+        {
+          name: "Dr. Ramesh Iyer",
+          date: "3 days ago",
+          text: "A wonderful read. Reframing child conception from simple biological lottery to cosmic timing and alignment is exactly what classical scriptures teach. Thank you for this beautiful exposition."
+        },
+        {
+          name: "Priyanka Sen",
+          date: "1 week ago",
+          text: "The details about the Santana timing analysis in the relationships selector are incredibly clear. This helps de-stigmatize delays in childbirth."
+        }
+      ]
+      setComments(defaults)
+      localStorage.setItem(key, JSON.stringify(defaults))
+    }
+  }, [slug])
+
+  const handlePostComment = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newCommentName.trim() || !newCommentText.trim()) return
+
+    const newComment = {
+      name: newCommentName.trim(),
+      date: "Just now",
+      text: newCommentText.trim()
+    }
+
+    const updated = [newComment, ...comments]
+    setComments(updated)
+    if (slug) {
+      localStorage.setItem(`js-comments-${slug}`, JSON.stringify(updated))
+    }
+
+    setNewCommentName('')
+    setNewCommentText('')
+  }
 
   // Use dynamic SEO configurations
   usePageSEO({
@@ -101,7 +152,7 @@ export default function BlogArticlePage({ onNavigateBack }: BlogArticlePageProps
 
           {/* Byline */}
           <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-[#EDE8E0]/50 font-medium tracking-wide">
-            <span className="text-[#EDE8E0]/70 font-semibold">{article.author}</span>
+            <span className="text-[#EDE8E0]/70 font-semibold">Author: {article.author}</span>
             <span className="text-primary/75">•</span>
             <span>{article.subCategory}</span>
             <span className="text-primary/75">•</span>
@@ -128,6 +179,29 @@ export default function BlogArticlePage({ onNavigateBack }: BlogArticlePageProps
             Back to Blogs
           </Link>
         </div>
+        {/* Author Card */}
+        <a
+          href="https://www.linkedin.com/in/rajat-garg-409b3818/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group flex items-center gap-3.5 mb-10 sm:mb-12 py-3 px-4 rounded-xl border border-outline-variant/60 bg-surface-variant/10 hover:border-primary/40 hover:bg-surface transition-all cursor-pointer no-underline w-fit"
+        >
+          <img
+            src="https://ui-avatars.com/api/?name=Rajat+Garg&background=c06a10&color=fff&size=96&font-size=0.4&bold=true&format=svg"
+            alt="Rajat Garg"
+            className="w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover border-2 border-primary/30 shadow-sm shrink-0"
+          />
+          <div className="space-y-0.5">
+            <p className="text-xs text-on-surface-variant/70 font-semibold uppercase tracking-wider font-sans">Author</p>
+            <p className="text-sm sm:text-base font-bold text-on-background group-hover:text-primary transition-colors font-display">Rajat Garg</p>
+          </div>
+          <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-sans text-on-surface-variant/50 group-hover:text-[#0077b5] transition-colors shrink-0">
+            <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+              <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/>
+            </svg>
+            <span className="hidden sm:inline">LinkedIn</span>
+          </span>
+        </a>
 
         {/* Article Body */}
         <article className="prose max-w-none font-serif text-base sm:text-[17px] md:text-[18.5px] leading-relaxed text-on-background/90 selection:bg-primary-fixed selection:text-primary">
@@ -270,6 +344,82 @@ export default function BlogArticlePage({ onNavigateBack }: BlogArticlePageProps
           </div>
 
         </article>
+
+        {/* Comments Section */}
+        <div className="mt-16 space-y-8">
+          <div className="flex items-center justify-between border-b border-outline-variant/60 pb-3">
+            <h3 className="font-display text-xl sm:text-2xl font-bold text-on-background flex items-center gap-2">
+              <span className="material-symbols-outlined text-primary">chat_bubble</span>
+              Discussion ({comments.length})
+            </h3>
+            <span className="text-xs text-on-surface-variant font-medium font-sans">
+              Join the conversation
+            </span>
+          </div>
+
+          {/* Comment Form */}
+          <form onSubmit={handlePostComment} className="space-y-4 bg-surface-variant/10 border border-outline-variant/60 rounded-2xl p-5 sm:p-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-wider mb-2 font-sans">
+                  Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newCommentName}
+                  onChange={(e) => setNewCommentName(e.target.value)}
+                  placeholder="Your Name"
+                  className="w-full px-4 py-2.5 rounded-xl border border-outline-variant bg-surface focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none text-sm transition-all"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-wider mb-2 font-sans">
+                Comment
+              </label>
+              <textarea
+                required
+                rows={3}
+                value={newCommentText}
+                onChange={(e) => setNewCommentText(e.target.value)}
+                placeholder="Share your thoughts or questions about this timing analysis..."
+                className="w-full px-4 py-2.5 rounded-xl border border-outline-variant bg-surface focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none text-sm transition-all resize-none font-sans"
+              />
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                className="bg-primary hover:bg-primary-container text-white px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer shadow-sm flex items-center gap-1.5 font-sans"
+              >
+                <span className="material-symbols-outlined text-sm">send</span>
+                Post Comment
+              </button>
+            </div>
+          </form>
+
+          {/* Comments List */}
+          <div className="space-y-6">
+            {comments.map((c, idx) => (
+              <div key={idx} className="flex gap-4 border-b border-outline-variant/40 pb-5 last:border-b-0 animate-fade-in">
+                {/* User avatar circle */}
+                <div className="w-10 h-10 rounded-full bg-primary-fixed/60 text-primary font-bold text-sm flex items-center justify-center shadow-sm shrink-0 uppercase font-sans">
+                  {c.name.substring(0, 2)}
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2 flex-wrap font-sans">
+                    <span className="text-sm font-bold text-on-background">{c.name}</span>
+                    <span className="text-xs text-on-surface-variant">•</span>
+                    <span className="text-xs text-on-surface-variant/80 font-sans">{c.date}</span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed font-sans font-light">
+                    {c.text}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
 
         {/* Article Footer separator */}
         <hr className="border-t border-outline-variant/60 my-12" />

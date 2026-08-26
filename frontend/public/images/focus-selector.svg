@@ -92,21 +92,24 @@
 
   <!-- Right Side: Explanation and Insight Box -->
   <g transform="translate(380, 190)">
-    <rect width="350" height="148" rx="12" fill="#FFFFFF" stroke="#E9DFC8" stroke-width="1" />
+    <rect width="350" height="165" rx="12" fill="#FFFFFF" stroke="#E9DFC8" stroke-width="1" />
     <path d="M 0 20 L -10 30 L 0 40 Z" fill="#FFFFFF" stroke="#E9DFC8" stroke-width="1" />
     <!-- Overlap to cover border line -->
     <rect x="0" y="21" width="5" height="18" fill="#FFFFFF" />
 
-    <text x="24" y="32" class="card-label" fill="#E67E22">Intelligence insight</text>
-    <text x="24" y="60" class="title" style="font-size: 16.5px;">Emotional Chemistry &amp; Santana Yoga</text>
-    <text x="24" y="85" class="desc">
+    <text x="24" y="30" class="card-label" fill="#E67E22">Intelligence insight</text>
+    <text x="24" y="55" class="title" style="font-size: 15px;">Emotional Chemistry &amp; Santana Yoga</text>
+    <text x="24" y="80" class="desc" style="font-size: 11.5px;">
       Vedic astrology maps children as an extension of the couple's
     </text>
-    <text x="24" y="105" class="desc">
-      combined energy fields. The Santana analysis indicates that timing
+    <text x="24" y="98" class="desc" style="font-size: 11.5px;">
+      combined energy fields. The Santana analysis indicates that
     </text>
-    <text x="24" y="125" class="desc">
-      and spiritual alignment are key catalysts for successful conception.
+    <text x="24" y="116" class="desc" style="font-size: 11.5px;">
+      timing and spiritual alignment are key catalysts for
+    </text>
+    <text x="24" y="134" class="desc" style="font-size: 11.5px;">
+      successful conception.
     </text>
   </g>
 
