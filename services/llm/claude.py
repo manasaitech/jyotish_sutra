@@ -24,7 +24,6 @@ class AnthropicClient:
             message = self.client.messages.create(
                 model=model_name,
                 max_tokens=max_tokens,
-                temperature=0.7,
                 system=[
                     {
                         "type": "text",
@@ -48,7 +47,6 @@ class AnthropicClient:
                     message = self.client.messages.create(
                         model="claude-3-5-sonnet-20241022",
                         max_tokens=max_tokens,
-                        temperature=0.7,
                         system=[
                             {
                                 "type": "text",
