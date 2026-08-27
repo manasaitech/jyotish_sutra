@@ -390,17 +390,11 @@ export default function TabPanel({
         <div className={
           isFreemiumGated && !initialReading && messages.length === 0 && !loadingInitial
             ? "relative rounded-3xl p-6 sm:p-8 border border-primary/20 shadow-lg overflow-hidden glass min-h-[460px] flex flex-col justify-between"
-            : "celestial-card p-6 sm:p-8 rounded-3xl"
+            : "relative rounded-3xl p-6 sm:p-8 border border-primary/20 shadow-lg overflow-hidden glass"
         }
-        style={
-          isFreemiumGated && !initialReading && messages.length === 0 && !loadingInitial
-            ? { backdropFilter: 'blur(20px)', boxShadow: '0px 15px 35px rgba(230, 126, 34, 0.08)' }
-            : undefined
-        }>
+        style={{ backdropFilter: 'blur(20px)', boxShadow: '0px 15px 35px rgba(230, 126, 34, 0.08)' }}>
           {/* Ambient orange glow for glassmorphism */}
-          {isFreemiumGated && !initialReading && messages.length === 0 && !loadingInitial && (
-            <div className="absolute -bottom-24 left-1/2 -translate-x-1/2 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none z-0" />
-          )}
+          <div className="absolute -bottom-24 left-1/2 -translate-x-1/2 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none z-0" />
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 relative z-10">
             <div className="flex items-center gap-3">

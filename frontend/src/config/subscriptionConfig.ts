@@ -60,7 +60,12 @@ export const TIER_CONFIG: Record<SubscriptionTier, TierConfig> = {
     color: '#E67E22',
     bgGradient: 'var(--gradient-standard)',
     borderColor: '#E67E22',
-    allowedTabs: ['overview', 'career', 'dasha_timeline', 'personality', 'health', 'marriage', 'matching', 'food', 'doshas', 'past_events'],
+    allowedTabs: [
+      'overview', 'career', 'dasha_timeline', 'personality', 'health', 
+      'remedies', 'food', 'finance', 'marriage', 'matching', 
+      'spiritual', 'doshas', 'strategic_insights', 'past_events', 
+      'wounds_trauma', 'gifts_talents', 'soul_growth'
+    ],
     dailyChatLimit: 25,
     maxProfiles: 3,
     allowPrashna: false,
