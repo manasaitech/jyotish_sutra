@@ -298,3 +298,23 @@ h1, h2, h3, .font-display {
   background-color: var(--color-primary-fixed);
   color: var(--color-primary);
 }
+
+/* Guidance Box styling */
+.guidance-box {
+  background-color: rgba(209, 250, 229, 0.4);
+  color: #064e3b;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+.guidance-icon {
+  color: #059669;
+}
+
+[data-theme="dark"] .guidance-box {
+  background-color: rgba(16, 185, 129, 0.1);
+  color: #a7f3d0;
+  border-color: rgba(16, 185, 129, 0.2);
+}
+[data-theme="dark"] .guidance-icon {
+  color: #34d399;
+}
+

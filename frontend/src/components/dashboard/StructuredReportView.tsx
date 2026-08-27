@@ -256,9 +256,9 @@ function SectionPanel({ section }: { section: ReportSection }) {
                 {allActions.map((action, j) => (
                   <div
                     key={j}
-                    className="flex items-start gap-2 p-3 bg-emerald-50/40 text-emerald-950 dark:bg-emerald-900/10 dark:text-emerald-100 rounded-xl border border-emerald-200/50 dark:border-emerald-700/20 text-xs leading-relaxed"
+                    className="flex items-start gap-2 p-3 rounded-xl text-xs leading-relaxed guidance-box"
                   >
-                    <span className="material-symbols-outlined text-emerald-600 dark:text-emerald-400 text-sm mt-0.5">
+                    <span className="material-symbols-outlined text-sm mt-0.5 guidance-icon">
                       done_outline
                     </span>
                     <span>{renderHighlightedText(action)}</span>
