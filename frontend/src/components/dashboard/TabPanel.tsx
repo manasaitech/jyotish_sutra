@@ -24,7 +24,6 @@ import KundliMatchingView from '../matching/KundliMatchingView'
 import DashaTimelineView from '../dasha/DashaTimelineView'
 import StructuredReportView from './StructuredReportView'
 import DoshasTimelineView from '../doshas/DoshasTimelineView'
-import CuriosityPrompts from './CuriosityPrompts'
 import type { StructuredReport } from '../../types/structuredReport'
 import type { UserProfile } from '../../types/profile'
 import { SCIENTIFIC_REFERENCE_LINKS } from '../../config/scientificreference'
@@ -125,16 +124,7 @@ export default function TabPanel({
     const currentKey = getCacheKey()
     const existing = tabCacheMap[currentKey]
 
-    // For freemium-gated tabs, do NOT auto-restore cached readings.
-    // The user must click a curiosity prompt, which triggers fetchTabReading.
-    // The backend will return cached data without incrementing the counter if it was already generated.
-    if (isFreemiumGated) {
-      setInitialReading('')
-      setMessages([])
-      setStructuredData(null)
-      setLoadingInitial(false)
-      return
-    }
+
 
     if (existing?.initialReading) {
       setInitialReading(existing.initialReading)
@@ -337,29 +327,10 @@ export default function TabPanel({
       )
     }
 
-    // ── Freemium Curiosity Prompts Gate ──
-    // For non-overview tabs on free tier: show curiosity prompts instead of detailed content
-    // UNLESS the user has already generated a reading for this tab (initialReading is populated
-    // from a successful API call in this session).
-    if (isFreemiumGated && !initialReading && !loadingInitial) {
-      return (
-        <CuriosityPrompts
-          tab={tab}
-          onSelectPrompt={(prompt) => {
-            // Use the prompt as the query message for the tab reading
-            fetchTabReading(prompt)
-          }}
-          onOpenPricing={onOpenPricing}
-        />
-      )
-    }
-
     return (
       <>
-        {/* SummaryCards: only show for overview tab or paid users */}
-        {!isFreemiumGated && (
-          <SummaryCards tab={tab} chartData={chartData} computed={computed} birthData={birthData} structuredData={structuredData} />
-        )}
+        {/* SummaryCards */}
+        <SummaryCards tab={tab} chartData={chartData} computed={computed} birthData={birthData} structuredData={structuredData} />
 
         {/* Overview Tab Features */}
         {tab === 'overview' && (
@@ -375,31 +346,31 @@ export default function TabPanel({
           </>
         )}
 
-        {/* Marriage Tab Score Card — hidden for freemium gated */}
-        {tab === 'marriage' && !isFreemiumGated && (
+        {/* Marriage Tab Score Card */}
+        {tab === 'marriage' && (
           <RelationshipScoreCard
             target={relationshipTarget}
             chartData={chartData}
           />
         )}
 
-        {/* Career Sub-Tab Dashboards — hidden for freemium gated */}
-        {tab === 'career' && careerSubTab === 'kala_vidya' && !isFreemiumGated && (
+        {/* Career Sub-Tab Dashboards */}
+        {tab === 'career' && careerSubTab === 'kala_vidya' && (
           <KalaVidyaDashboard chartData={chartData} />
         )}
 
-        {/* Personality Tab Temperaments Dashboard — hidden for freemium gated */}
-        {tab === 'personality' && !isFreemiumGated && (
+        {/* Personality Tab Temperaments Dashboard */}
+        {tab === 'personality' && (
           <PersonalityDashboard chartData={chartData} computed={computed} />
         )}
 
-        {/* Remedies Tab Dashboard — hidden for freemium gated */}
-        {tab === 'remedies' && !isFreemiumGated && (
+        {/* Remedies Tab Dashboard */}
+        {tab === 'remedies' && (
           <RemediesDashboard chartData={chartData} computed={computed} birthData={birthData} />
         )}
 
-        {/* Life Pattern Intelligence Tab Dashboard — hidden for freemium gated */}
-        {tab === 'strategic_insights' && !isFreemiumGated && (
+        {/* Life Pattern Intelligence Tab Dashboard */}
+        {tab === 'strategic_insights' && (
           <LifePatternDashboard
             chartData={chartData}
             userId={userId}
@@ -408,8 +379,8 @@ export default function TabPanel({
           />
         )}
 
-        {/* Past Events Tab Dashboard — hidden for freemium gated */}
-        {tab === 'past_events' && !isFreemiumGated && (
+        {/* Past Events Tab Dashboard */}
+        {tab === 'past_events' && (
           <PastEventsDashboard
             chartData={chartData}
             onAskQuestion={(q) => handleSendMessage(q)}
@@ -454,35 +425,56 @@ export default function TabPanel({
               />
             </div>
           ) : !initialReading ? (
-            <div className="py-8 text-center space-y-6 max-w-lg mx-auto animate-fade-in-up">
-              <div className="w-16 h-16 rounded-full bg-primary/10 border border-primary/20 mx-auto flex items-center justify-center text-primary shadow-xs">
-                <span className="material-symbols-outlined text-3xl" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
-              </div>
-              <div className="space-y-2">
-                <h4 className="text-lg sm:text-xl font-bold font-display text-on-background">Unlock Your {displayTitle} Analysis</h4>
-                <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed font-sans font-light">
-                  Receive a detailed Vedic reading analyzing your planetary configurations, house activations, and customized guidance for this domain.
-                </p>
-                {FEATURE_FLAGS.freePredictionLimitEnabled && currentTier === 'free' && (
-                  <p className="text-xs font-semibold text-primary uppercase tracking-wider font-sans mt-3">
-                    Free Predictions Used: {user?.predictionRequestsUsed || 0} / 3
+            isFreemiumGated ? (
+              // Glassmorphic lock card for freemium-gated tabs
+              <div className="py-10 px-6 text-center space-y-6 max-w-lg mx-auto rounded-3xl glass border border-primary/20 shadow-md animate-fade-in-up">
+                <div className="w-16 h-16 rounded-full bg-primary/10 border border-primary/25 mx-auto flex items-center justify-center text-primary shadow-xs">
+                  <span className="material-symbols-outlined text-3xl" style={{ fontVariationSettings: "'FILL' 1" }}>lock</span>
+                </div>
+                <div className="space-y-2.5">
+                  <h4 className="text-lg sm:text-xl font-bold font-display text-on-background">Unlock Your {displayTitle} Analysis</h4>
+                  <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed font-sans font-normal">
+                    Read this analysis by using 1 free query.
                   </p>
+                  <p className="text-xs font-semibold text-primary uppercase tracking-wider font-sans mt-3">
+                    Free Queries Remaining: {Math.max(0, 3 - (user?.predictionRequestsUsed || 0))} / 3
+                  </p>
+                </div>
+                
+                {user?.predictionRequestsUsed && user.predictionRequestsUsed >= 3 ? (
+                  <div className="bg-primary/10 border border-primary/25 rounded-2xl p-5 text-center space-y-3.5 max-w-md mx-auto">
+                    <p className="text-xs sm:text-sm font-semibold text-primary leading-relaxed font-sans">
+                      You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra.
+                    </p>
+                    <button
+                      onClick={onOpenPricing}
+                      className="w-full px-6 py-3 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs transition-all cursor-pointer shadow-md tracking-wider uppercase"
+                    >
+                      Upgrade Plan
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => fetchTabReading()}
+                    className="px-6 py-3.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs sm:text-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-md inline-flex items-center gap-2 tracking-wider uppercase"
+                  >
+                    <span className="material-symbols-outlined text-base">bolt</span>
+                    <span>Generate {displayTitle} Prediction</span>
+                  </button>
                 )}
               </div>
-              
-              {FEATURE_FLAGS.freePredictionLimitEnabled && currentTier === 'free' && (user?.predictionRequestsUsed || 0) >= 3 ? (
-                <div className="bg-primary/10 border border-primary/25 rounded-2xl p-5 text-center space-y-3.5 max-w-md mx-auto">
-                  <p className="text-xs sm:text-sm font-semibold text-primary leading-relaxed font-sans">
-                    You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra.
-                  </p>
-                  <button
-                    onClick={onOpenPricing}
-                    className="w-full px-6 py-3 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs transition-all cursor-pointer shadow-md tracking-wider uppercase"
-                  >
-                    Upgrade Plan
-                  </button>
+            ) : (
+              // Standard card (free/overview/unrestricted)
+              <div className="py-8 text-center space-y-6 max-w-lg mx-auto animate-fade-in-up">
+                <div className="w-16 h-16 rounded-full bg-primary/10 border border-primary/20 mx-auto flex items-center justify-center text-primary shadow-xs">
+                  <span className="material-symbols-outlined text-3xl" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
                 </div>
-              ) : (
+                <div className="space-y-2">
+                  <h4 className="text-lg sm:text-xl font-bold font-display text-on-background">Unlock Your {displayTitle} Analysis</h4>
+                  <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed font-sans font-light">
+                    Receive a detailed Vedic reading analyzing your planetary configurations, house activations, and customized guidance for this domain.
+                  </p>
+                </div>
                 <button
                   onClick={() => fetchTabReading()}
                   className="px-6 py-3.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs sm:text-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-md inline-flex items-center gap-2 tracking-wider uppercase"
@@ -490,8 +482,8 @@ export default function TabPanel({
                   <span className="material-symbols-outlined text-base">bolt</span>
                   <span>Generate {displayTitle} Prediction</span>
                 </button>
-              )}
-            </div>
+              </div>
+            )
           ) : (
             <>
               {/* Render structured report if available, otherwise fall back to markdown */}
