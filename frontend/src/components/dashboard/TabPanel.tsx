@@ -144,6 +144,10 @@ export default function TabPanel({
       setInitialReading('')
       setMessages([])
       setStructuredData(null)
+      // Auto-fetch the overview tab on mount/load since it's free and doesn't consume queries
+      if (tab === 'overview') {
+        fetchTabReading()
+      }
     }
     setLoadingInitial(false)
   }, [cacheKey, tab, relationshipTarget, careerSubTab])
