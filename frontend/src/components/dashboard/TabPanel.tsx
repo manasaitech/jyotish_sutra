@@ -388,8 +388,22 @@ export default function TabPanel({
         )}
 
         {/* Tab AI Initial Reading Card */}
-        <div className="celestial-card p-6 sm:p-8 rounded-3xl">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+        <div className={
+          isFreemiumGated && !initialReading && !loadingInitial
+            ? "relative rounded-3xl p-6 sm:p-8 border border-primary/20 shadow-lg overflow-hidden glass min-h-[460px] flex flex-col justify-between"
+            : "celestial-card p-6 sm:p-8 rounded-3xl"
+        }
+        style={
+          isFreemiumGated && !initialReading && !loadingInitial
+            ? { backdropFilter: 'blur(20px)', boxShadow: '0px 15px 35px rgba(230, 126, 34, 0.08)' }
+            : undefined
+        }>
+          {/* Ambient orange glow for glassmorphism */}
+          {isFreemiumGated && !initialReading && !loadingInitial && (
+            <div className="absolute -bottom-24 left-1/2 -translate-x-1/2 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none z-0" />
+          )}
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 relative z-10">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-primary-fixed rounded-2xl flex items-center justify-center text-primary font-bold shadow-xs shrink-0">
                 <span className="material-symbols-outlined text-2xl" style={{ fontVariationSettings: "'FILL' 1" }}>
@@ -417,7 +431,7 @@ export default function TabPanel({
           </div>
 
           {loadingInitial ? (
-            <div className="py-8">
+            <div className="py-8 relative z-10">
               <AstroLoader
                 fullscreen={false}
                 size="md"
@@ -426,46 +440,76 @@ export default function TabPanel({
             </div>
           ) : !initialReading ? (
             isFreemiumGated ? (
-              // Glassmorphic lock card for freemium-gated tabs
-              <div className="py-10 px-6 text-center space-y-6 max-w-lg mx-auto rounded-3xl glass border border-primary/20 shadow-md animate-fade-in-up">
-                <div className="w-16 h-16 rounded-full bg-primary/10 border border-primary/25 mx-auto flex items-center justify-center text-primary shadow-xs">
-                  <span className="material-symbols-outlined text-3xl" style={{ fontVariationSettings: "'FILL' 1" }}>lock</span>
-                </div>
-                <div className="space-y-2.5">
-                  <h4 className="text-lg sm:text-xl font-bold font-display text-on-background">Unlock Your {displayTitle} Analysis</h4>
-                  <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed font-sans font-normal">
-                    Read this analysis by using 1 free query.
-                  </p>
-                  <p className="text-xs font-semibold text-primary uppercase tracking-wider font-sans mt-3">
-                    Free Queries Remaining: {Math.max(0, 3 - (user?.predictionRequestsUsed || 0))} / 3
-                  </p>
-                </div>
-                
-                {user?.predictionRequestsUsed && user.predictionRequestsUsed >= 3 ? (
-                  <div className="bg-primary/10 border border-primary/25 rounded-2xl p-5 text-center space-y-3.5 max-w-md mx-auto">
-                    <p className="text-xs sm:text-sm font-semibold text-primary leading-relaxed font-sans">
-                      You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra.
-                    </p>
-                    <button
-                      onClick={onOpenPricing}
-                      className="w-full px-6 py-3 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs transition-all cursor-pointer shadow-md tracking-wider uppercase"
-                    >
-                      Upgrade Plan
-                    </button>
+              // Glassmorphic lock card body
+              <div className="relative w-full flex-1 flex flex-col justify-between min-h-[300px] z-10">
+                {/* 1. Blurred Mock Content */}
+                <div className="relative w-full flex-1 flex flex-col md:flex-row gap-6 py-4 select-none pointer-events-none filter blur-[8px] opacity-35">
+                  <div className="flex-1 space-y-4">
+                    <div className="space-y-2">
+                      <div className="h-4 bg-on-background/80 rounded w-1/4" />
+                      <div className="h-3 bg-on-background/60 rounded w-full" />
+                      <div className="h-3 bg-on-background/60 rounded w-5/6" />
+                      <div className="h-3 bg-on-background/60 rounded w-4/5" />
+                    </div>
+                    <div className="space-y-2 pt-2">
+                      <div className="h-4 bg-on-background/80 rounded w-1/3" />
+                      <div className="h-3 bg-on-background/60 rounded w-full" />
+                      <div className="h-3 bg-on-background/60 rounded w-11/12" />
+                    </div>
                   </div>
-                ) : (
-                  <button
-                    onClick={() => fetchTabReading()}
-                    className="px-6 py-3.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs sm:text-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-md inline-flex items-center gap-2 tracking-wider uppercase"
-                  >
-                    <span className="material-symbols-outlined text-base">bolt</span>
-                    <span>Generate {displayTitle} Prediction</span>
-                  </button>
-                )}
+                  <div className="w-full md:w-1/3 space-y-4">
+                    <div className="h-4 bg-on-background/80 rounded w-1/2" />
+                    <div className="space-y-2">
+                      <div className="h-3 bg-on-background/60 rounded w-full" />
+                      <div className="h-3 bg-on-background/60 rounded w-full" />
+                      <div className="h-3 bg-on-background/60 rounded w-full" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Absolute Gated Overlay (centered) */}
+                <div className="absolute inset-0 flex items-center justify-center p-4">
+                  <div className="text-center space-y-5 max-w-md mx-auto">
+                    <div className="w-16 h-16 rounded-full bg-primary/10 border border-primary/25 mx-auto flex items-center justify-center text-primary shadow-xs" style={{ boxShadow: '0 0 15px rgba(230,126,34,0.15)' }}>
+                      <span className="material-symbols-outlined text-3xl" style={{ fontVariationSettings: "'FILL' 1" }}>lock</span>
+                    </div>
+                    <div className="space-y-2.5">
+                      <h4 className="text-lg sm:text-xl font-bold font-display text-on-background">Unlock Your {displayTitle} Analysis</h4>
+                      <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed font-sans font-normal">
+                        Your personalized {displayTitle.toLowerCase()} insights are ready. Use 1 free query to reveal your complete analysis.
+                      </p>
+                      <p className="text-xs font-semibold text-primary uppercase tracking-wider font-sans mt-3">
+                        Free Queries Remaining: {Math.max(0, 3 - (user?.predictionRequestsUsed || 0))} / 3
+                      </p>
+                    </div>
+                    
+                    {user?.predictionRequestsUsed && user.predictionRequestsUsed >= 3 ? (
+                      <div className="bg-primary/10 border border-primary/25 rounded-2xl p-5 text-center space-y-3.5 max-w-md mx-auto pointer-events-auto">
+                        <p className="text-xs sm:text-sm font-semibold text-primary leading-relaxed font-sans">
+                          You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra.
+                        </p>
+                        <button
+                          onClick={onOpenPricing}
+                          className="w-full px-6 py-3 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs transition-all cursor-pointer shadow-md tracking-wider uppercase"
+                        >
+                          Upgrade Plan
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => fetchTabReading()}
+                        className="px-6 py-3.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs sm:text-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-md inline-flex items-center gap-2 tracking-wider uppercase pointer-events-auto"
+                      >
+                        <span className="material-symbols-outlined text-base">bolt</span>
+                        <span>Generate {displayTitle} Prediction</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
             ) : (
               // Standard card (free/overview/unrestricted)
-              <div className="py-8 text-center space-y-6 max-w-lg mx-auto animate-fade-in-up">
+              <div className="py-8 text-center space-y-6 max-w-lg mx-auto animate-fade-in-up relative z-10">
                 <div className="w-16 h-16 rounded-full bg-primary/10 border border-primary/20 mx-auto flex items-center justify-center text-primary shadow-xs">
                   <span className="material-symbols-outlined text-3xl" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
                 </div>
@@ -485,7 +529,7 @@ export default function TabPanel({
               </div>
             )
           ) : (
-            <>
+            <div className="relative z-10">
               {/* Render structured report if available, otherwise fall back to markdown */}
               {structuredData ? (
                 (tab as string) === 'doshas' ? (
@@ -506,7 +550,7 @@ export default function TabPanel({
                 userId={userId}
                 sessionId={sessionId}
               />
-            </>
+            </div>
           )}
         </div>
 
