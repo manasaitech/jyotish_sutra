@@ -92,8 +92,8 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
         )
 
         # ── Entitlement & Free-Query Enforcement ──
-        # Overview tab is always free and never consumes a query.
-        is_overview = req.tab == "overview"
+        # Doshas and Matching tabs are always free and never consume a query.
+        is_exempt = req.tab in ("doshas", "matching")
 
         prediction_count = 0
         db = SessionLocal()
@@ -108,8 +108,8 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
                     current_count = prefs.custom_settings.get("prediction_requests_used", 0)
                     user_tier = get_user_subscription_tier(db, db_user.id)
 
-                    # For non-overview tabs, enforce entitlement
-                    if not is_overview and FREE_PREDICTION_LIMIT_ENABLED and user_tier == "free":
+                    # For non-exempt tabs, enforce entitlement
+                    if not is_exempt and FREE_PREDICTION_LIMIT_ENABLED and user_tier == "free":
                         if current_count >= 3:
                             raise HTTPException(
                                 status_code=403,
@@ -118,13 +118,21 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
 
                     # Determine if this is a new prediction that should consume a query
                     is_new_prediction = False
-                    if is_initial and not is_overview:
+                    if is_initial and not is_exempt:
                         is_new_prediction = True
                         if len(history) > 0:
                             for msg in history:
-                                if msg.get("role") == "assistant" and ("prediction" in msg.get("content", "").lower() or "analysis" in msg.get("content", "").lower()):
-                                    is_new_prediction = False
-                                    break
+                                if msg.get("role") == "assistant":
+                                    msg_tab = msg.get("metadata", {}).get("tab")
+                                    if msg_tab == req.tab:
+                                        is_new_prediction = False
+                                        break
+                                    # Fallback heuristic for legacy messages without tab metadata
+                                    if not msg_tab and ("prediction" in msg.get("content", "").lower() or "analysis" in msg.get("content", "").lower()):
+                                        tab_keyword = req.tab.replace("_", " ")
+                                        if tab_keyword in msg.get("content", "").lower():
+                                            is_new_prediction = False
+                                            break
 
                     if is_new_prediction:
                         current_count += 1
@@ -161,7 +169,7 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
 
         structured_result = None
         latency_ms = None
-        if is_initial and is_structured_enabled(req.tab) and mode == "exact":
+        if is_initial and is_structured_enabled(req.tab) and mode == "exact" and user_tier != "free":
             try:
                 from services.prompts.structured_analysis import run_structured_analysis
                 import time
@@ -186,8 +194,8 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
                 fallback_text = append_trust_note(fallback_text)
 
                 # Save chat turn to session history
-                chat_store.add_message(req.session_id, req.user_id, "user", req.message)
-                chat_store.add_message(req.session_id, req.user_id, "assistant", fallback_text, latency_ms=latency_ms, metadata={"structured": structured_result})
+                chat_store.add_message(req.session_id, req.user_id, "user", req.message, metadata={"tab": req.tab})
+                chat_store.add_message(req.session_id, req.user_id, "assistant", fallback_text, latency_ms=latency_ms, metadata={"structured": structured_result, "tab": req.tab})
 
                 # Log to AI Analytics
                 try:
@@ -260,8 +268,8 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
             print(f"[TabChat] Failed to log prose analytics: {e}")
 
         # Save chat turn to session history
-        chat_store.add_message(req.session_id, req.user_id, "user", req.message)
-        chat_store.add_message(req.session_id, req.user_id, "assistant", response_text, latency_ms=latency_ms)
+        chat_store.add_message(req.session_id, req.user_id, "user", req.message, metadata={"tab": req.tab})
+        chat_store.add_message(req.session_id, req.user_id, "assistant", response_text, latency_ms=latency_ms, metadata={"tab": req.tab})
 
         return {
             "response": response_text,

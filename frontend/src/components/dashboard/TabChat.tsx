@@ -8,11 +8,9 @@ import {
   getCurrentTier,
   getRemainingChats,
   incrementChatCount,
-  getRetailQuestionBalance,
-  decrementRetailQuestionBalance,
-  isTabChatLimitReached
 } from '../../utils/subscriptionManager'
 import { getChatLimitForTier } from '../../config/subscriptionConfig'
+import { useAuth } from '../../context/AuthContext'
 
 export interface Message {
   id?: string
@@ -36,46 +34,46 @@ interface TabChatProps {
 
 const TAB_SUGGESTIONS: Record<string, string[]> = {
   overview: [
-    '🔮 When will the luckiest phase of my life begin?',
-    '👑 What is my single biggest planetary superpower?',
-    '⚡ Which major Dasha shift will transform my life next?',
-    '🪐 Explain my Ascendant & Moon sign dynamic',
+    '🔮 When will my luckiest period start and what major changes will it bring?',
+    '👑 What is the single most powerful planetary placement in my chart?',
+    '⚡ Which active dasha is currently driving my life\'s main focus?',
+    '🪐 What do my Moon sign and Ascendant reveal about my hidden personality?',
   ],
   career: [
-    '🚀 When will I get my big career promotion or major job breakthrough?',
-    '💼 Should I choose a Corporate Career or start my own Business venture?',
-    '🎓 Which of the 64 Classical Kalas is my natural soul talent & study strength?',
-    '🌍 Will I get an international job posting or work opportunities abroad?',
+    '💼 Will I earn more wealth and success through a Job or my own Business?',
+    '🚀 When is the absolute best time for me to switch jobs or ask for a promotion?',
+    '🌟 What specific fields or industries align perfectly with my chart for maximum success?',
+    '🌍 Will I get opportunities to travel or settle abroad for my work?',
   ],
   dasha_timeline: [
-    '📅 When does my next major Mahadasha start and what transformation will it bring?',
-    '🔮 How will my current Antardasha planet affect my career and wealth window?',
-    '⚡ What are the key karmic lessons and opportunities during my active Dasha?',
-    '🚀 Which exact year will bring my biggest life breakthrough according to my Dasha timeline?',
+    '📅 What major life changes will my next Mahadasha trigger?',
+    '⚡ How is the current planetary sub-period (Antardasha) affecting my day-to-day progress?',
+    '🔮 Which specific year in my dasha timeline holds the highest chance for a major breakthrough?',
+    '🌱 What karmic lessons am I meant to learn during this active planetary period?',
   ],
   kala_vidya: [
     '🎓 Which of the 64 Classical Kalas is my natural soul talent?',
-    '🧠 How to double my memory retention (Smriti Shakti) based on 5th lord?',
+    '🧠 How can I double my memory retention based on my 5th lord?',
     '📚 What is my optimal study & exam focus technique?',
     '🌟 Which competitive fields suit my cognitive absorption speed?',
   ],
   marriage: [
-    '💖 When will I meet my soulmate and where will we cross paths?',
-    '💍 Will I have a Love or Arranged marriage?',
-    '🔮 What will be my spouse\'s personality, profession & looks?',
-    '⚠️ Is my Manglik or Bhakoot/Nadi dosha active and how to cancel it?',
+    '💖 Will I marry the person I love, or will my marriage be arranged by family?',
+    '💍 When is the most auspicious timing window for me to get married?',
+    '🔮 What will my future life partner\'s personality, look, and profession be?',
+    '⚠️ Are there any active planetary doshas delaying or affecting my marriage?',
   ],
   spouse: [
-    '💖 When will I meet my soulmate and where will we cross paths?',
-    '💍 Will I have a Love or Arranged marriage?',
-    '🔮 What will be my spouse\'s personality, profession & looks?',
-    '⚠️ Is my Manglik or Bhakoot/Nadi dosha active and how to cancel it?',
+    '💖 Will I marry the person I love, or will my marriage be arranged by family?',
+    '💍 When is the most auspicious timing window for me to get married?',
+    '🔮 What will my future life partner\'s personality, look, and profession be?',
+    '⚠️ Are there any active planetary doshas delaying or affecting my marriage?',
   ],
   father: [
-    '👑 How does my 9th house & Sun affect my relationship with my Father?',
-    '🌟 What karmic blessings or ancestral heritage do I receive from my Father?',
-    '🤝 How can I resolve communication gaps with my Father?',
-    '🌿 What remedies strengthen my Pitr (Father) connection & luck?',
+    '👑 How does my chart shape my relationship and emotional bond with my Father?',
+    '🌟 What karmic lessons or ancestral blessings do I inherit from my Father\'s lineage?',
+    '🤝 How can I resolve communication gaps or friction with my Father?',
+    '🌿 Which simple remedies can strengthen my Father\'s health and support?',
   ],
   mother: [
     '🤍 How is my emotional bond & psychological connection with my Mother?',
@@ -155,6 +153,36 @@ const TAB_SUGGESTIONS: Record<string, string[]> = {
     '📖 Which Bhagavad Gita verse holds the secret key to my current life challenge?',
     '🌊 How to clear karmic debts (Prarabdha Karma) & achieve inner peace?',
   ],
+  matching: [
+    '💖 What does our overall compatibility score mean for our long-term happiness?',
+    '💍 Are there any major planetary doshas (like Nadi or Manglik) affecting us?',
+    '🌟 How can we improve our emotional bonding and communication?',
+    '📅 When is the most supportive and auspicious time for our wedding?',
+  ],
+  doshas: [
+    '🛡️ Which active doshas (like Manglik, Sade Sati, or Pitra) are present in my chart?',
+    '🪐 What is the current impact of Sade Sati on my career and mental peace?',
+    '✨ What are the most effective daily remedies to pacify my active doshas?',
+    '🔮 When will the challenging influence of my active planetary afflictions reduce?',
+  ],
+  wounds_trauma: [
+    '🩹 What deep past-life karmic wounds are still affecting my subconscious mind?',
+    '👨‍👩‍👧‍👦 How is ancestral or family karma manifesting in my current struggles?',
+    '🌊 What planetary positions point to my deepest emotional fears or triggers?',
+    '🌿 What spiritual practices can help me heal and release these karmic wounds?',
+  ],
+  gifts_talents: [
+    '💎 What hidden creative or intellectual talents did I bring from past lives?',
+    '✨ Which professional or artistic skills will feel natural and effortless to me?',
+    '🚀 What unique mental or leadership strengths set me apart from others?',
+    '🌟 Which planetary combinations amplify my natural problem-solving abilities?',
+  ],
+  soul_growth: [
+    '🧘 What major life lessons did my soul choose to learn in this lifetime?',
+    '🕉️ What is my true dharmic purpose and ultimate spiritual path?',
+    '⚡ How does my soul\'s evolution connect with my dasha transitions?',
+    '🌊 Which specific areas of life require my conscious effort to grow spiritually?',
+  ],
 }
 
 export default function TabChat({
@@ -170,14 +198,20 @@ export default function TabChat({
 }: TabChatProps) {
   const [input, setInput] = useState('')
 
+  const { user } = useAuth()
   const currentTier = getCurrentTier()
-  const userMessageCount = messages.filter(m => m.sender === 'user' || m.role === 'user').length
-  const tabLimitReached = isTabChatLimitReached(currentTier, userMessageCount)
-  const retailBalance = getRetailQuestionBalance()
-  const limitReached = tabLimitReached && retailBalance <= 0
+  const hideBadge = tab === 'doshas'
+  const isExemptFromGating = tab === 'doshas' || tab === 'matching'
 
-  const remaining = retailBalance > 0 ? retailBalance : (currentTier === 'free' ? (tabLimitReached ? 0 : 1) : getRemainingChats(currentTier))
-  const totalLimit = currentTier === 'free' ? 1 : getChatLimitForTier(currentTier)
+  const remaining = currentTier === 'free'
+    ? Math.max(0, 3 - (user?.predictionRequestsUsed || 0))
+    : getRemainingChats(currentTier)
+
+  const totalLimit = currentTier === 'free'
+    ? 3
+    : getChatLimitForTier(currentTier)
+
+  const limitReached = !isExemptFromGating && remaining <= 0
 
   const activeTabName = tabName || (tab.charAt(0).toUpperCase() + tab.slice(1))
 
@@ -192,9 +226,7 @@ export default function TabChat({
   const handleSend = () => {
     if (!input.trim() || loading || limitReached) return
     
-    if (currentTier === 'free' && tabLimitReached && retailBalance > 0) {
-      decrementRetailQuestionBalance()
-    } else {
+    if (currentTier !== 'free') {
       incrementChatCount()
     }
 
@@ -210,11 +242,12 @@ export default function TabChat({
   }
 
   const handleSuggestionSelect = (text: string) => {
-    if (limitReached) return
+    if (limitReached) {
+      if (onOpenPricing) onOpenPricing()
+      return
+    }
     
-    if (currentTier === 'free' && tabLimitReached && retailBalance > 0) {
-      decrementRetailQuestionBalance()
-    } else {
+    if (currentTier !== 'free') {
       incrementChatCount()
     }
 
@@ -256,14 +289,16 @@ export default function TabChat({
         </h3>
 
         {/* Daily Chat Usage Badge */}
-        <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold px-2.5 py-1 rounded-full bg-surface-variant/50 border border-outline-variant/60">
-          <span className="material-symbols-outlined text-xs sm:text-sm text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>
-            chat
-          </span>
-          <span className="text-on-surface-variant">
-            {isFinite(totalLimit) ? `${remaining}/${totalLimit} remaining` : 'Unlimited ✨'}
-          </span>
-        </div>
+        {!hideBadge && (
+          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold px-2.5 py-1 rounded-full bg-surface-variant/50 border border-outline-variant/60">
+            <span className="material-symbols-outlined text-xs sm:text-sm text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>
+              chat
+            </span>
+            <span className="text-on-surface-variant">
+              {isFinite(totalLimit) ? `${remaining}/${totalLimit} remaining` : 'Unlimited ✨'}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Message History (Scrollable Panel) */}
@@ -322,14 +357,14 @@ export default function TabChat({
 
       {/* Chat Limit Reached Warning Banner */}
       {limitReached ? (
-        <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 text-center mb-4 animate-fade-in-up">
+        <div className="glass bg-amber-500/[0.06] border border-amber-500/30 rounded-2xl p-4 text-center mb-4 animate-fade-in-up shadow-xs">
           <div className="flex items-center justify-center gap-2 text-amber-700 font-bold text-sm mb-1">
             <span className="material-symbols-outlined text-base">warning</span>
-            {currentTier === 'free' ? 'Tab Chat Limit Reached (1/1 Question)' : `Daily Chat Limit Reached (${totalLimit}/${totalLimit} Messages)`}
+            {currentTier === 'free' ? 'Free Limit Reached (0/3 remaining)' : `Daily Chat Limit Reached (0/${totalLimit} remaining)`}
           </div>
           <p className="text-xs text-on-surface-variant mb-3">
             {currentTier === 'free'
-              ? "You've reached your free 1-question limit for this tab. To continue, you can upgrade to Standard/Pro or select a Pay-Per-Question pack at ₹5.5 per question."
+              ? "You've used all 3 free predictions/queries. Upgrade to continue exploring Jyotisha Sutra."
               : "You've reached your daily AI chat limit for today. Upgrade to Pro for unlimited daily chat messages!"}
           </p>
           {onOpenPricing && (
@@ -365,15 +400,22 @@ export default function TabChat({
               <span className="material-symbols-outlined text-lg sm:text-xl">send</span>
             </button>
           </div>
-
-          {/* Suggestion Chips (Moved Below Chatbox) */}
-          {!loading && (
-            <div className="mt-4">
-              <SuggestionChips suggestions={suggestions} onSelect={handleSuggestionSelect} />
-            </div>
-          )}
         </>
       )}
+
+      {/* Suggestion Chips (Moved Below Chatbox, rendered unconditionally) */}
+      {!loading && (
+        <div className="mt-4">
+          <SuggestionChips suggestions={suggestions} onSelect={handleSuggestionSelect} />
+        </div>
+      )}
+
+      {/* Persistent One-Line Vedic Disclaimer */}
+      <div className="mt-5 text-center border-t border-outline-variant/30 pt-3">
+        <p className="text-[10px] sm:text-xs text-on-surface-variant/60 leading-relaxed font-sans max-w-lg mx-auto">
+          Vedic astrology offers interpretive guidance based on planetary tendencies; your choices and actions ultimately shape your path.
+        </p>
+      </div>
     </div>
   )
 }

@@ -343,4 +343,33 @@ h1, h2, h3, .font-display {
   color: #fde68a;
 }
 
+/* ========================================
+   Vedic Key Findings Highlight Card Styles
+   ======================================== */
+.markdown-container blockquote {
+  background-color: rgba(230, 126, 34, 0.05) !important;
+  border-left: 3.5px solid var(--color-primary, #E67E22) !important;
+  padding: 0.85rem 1.1rem !important;
+  border-radius: 12px !important;
+  margin: 0.8rem 0 !important;
+  box-shadow: 0 2px 8px rgba(230, 126, 34, 0.03) !important;
+}
+
+.markdown-container blockquote p {
+  margin: 0 !important;
+  font-weight: 600 !important;
+  font-size: 1.05rem !important;
+  line-height: 1.6 !important;
+  color: var(--color-on-primary-fixed, #7A3E0B) !important;
+}
+
+[data-theme="dark"] .markdown-container blockquote {
+  background-color: rgba(240, 160, 80, 0.08) !important;
+  border-left-color: var(--color-primary, #F0A050) !important;
+}
+
+[data-theme="dark"] .markdown-container blockquote p {
+  color: var(--color-on-primary-fixed, #F0C080) !important;
+}
+
 

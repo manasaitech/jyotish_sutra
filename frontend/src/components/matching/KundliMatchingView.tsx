@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import type { UserProfile } from '../../types/profile'
+import TabChat, { type Message } from '../dashboard/TabChat'
 
 interface KundliMatchingViewProps {
   profiles: UserProfile[]
@@ -51,6 +52,74 @@ export default function KundliMatchingView({
   const [loading, setLoading] = useState(false)
   const [matchResult, setMatchResult] = useState<any>(null)
   const [aiReport, setAiReport] = useState<string>('')
+
+  // Chat State
+  const [messages, setMessages] = useState<Message[]>([])
+  const [loadingChat, setLoadingChat] = useState(false)
+
+  const handleSendMessage = async (text: string) => {
+    const userMsg: Message = {
+      id: Math.random().toString(),
+      sender: 'user',
+      role: 'user',
+      content: text,
+      text: text,
+    }
+
+    const updatedMessages = [...messages, userMsg]
+    setMessages(updatedMessages)
+    setLoadingChat(true)
+
+    try {
+      const res = await fetch(`${apiBaseUrl}/api/tab-chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          session_id: sessionId,
+          message: text,
+          tab: 'matching',
+          is_initial: false,
+          birth_details: {
+            person_a: {
+              name: personA.fullName,
+              date_str: personA.dateOfBirth,
+              time_str: personA.timeOfBirth,
+              latitude: personA.latitude,
+              longitude: personA.longitude,
+            },
+            person_b: {
+              name: personB.fullName,
+              date_str: personB.dateOfBirth,
+              time_str: personB.timeOfBirth,
+              latitude: personB.latitude,
+              longitude: personB.longitude,
+            }
+          }
+        }),
+      })
+
+      if (!res.ok) throw new Error('Failed to send message')
+      const data = await res.json()
+
+      const assistantMsg: Message = {
+        id: Math.random().toString(),
+        sender: 'assistant',
+        text: data.response,
+      }
+
+      setMessages([...updatedMessages, assistantMsg])
+    } catch (err) {
+      console.error('Chat error:', err)
+      const errorMsg: Message = {
+        id: Math.random().toString(),
+        sender: 'assistant',
+        text: '🙏 I apologize, but I encountered a network error while analyzing your question. Please try again.',
+      }
+      setMessages((prev) => [...prev, errorMsg])
+    } finally {
+      setLoadingChat(false)
+    }
+  }
 
   const handleMatch = async () => {
     setLoading(true)
@@ -460,6 +529,16 @@ export default function KundliMatchingView({
               </div>
             </div>
           )}
+
+          {/* Tab Dedicated Chat Section */}
+          <TabChat
+            tab="matching"
+            tabName="Kundli Matching"
+            sessionId={sessionId}
+            messages={messages}
+            loading={loadingChat}
+            onSendMessage={handleSendMessage}
+          />
         </div>
       )}
     </div>

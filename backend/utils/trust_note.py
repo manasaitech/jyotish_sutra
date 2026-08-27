@@ -16,8 +16,4 @@ def append_trust_note(response_text: str) -> str:
     """
     Ensure the Vedic Guidance & Karma Note is attached to the response if not already present.
     """
-    if not response_text or not isinstance(response_text, str):
-        return response_text
-    if "Vedic Guidance & Karma Note" in response_text or "Vedic Guidance Note" in response_text or "Karma Note" in response_text:
-        return response_text
-    return response_text.rstrip() + VEDIC_TRUST_NOTE
+    return response_text

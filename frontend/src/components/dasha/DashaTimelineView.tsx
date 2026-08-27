@@ -120,6 +120,7 @@ interface Props {
   userId?: string
   birthData?: any
   chartData?: any
+  onOpenPricing?: () => void
 }
 
 export default function DashaTimelineView({ sessionId, userId, birthData, chartData }: Props) {
@@ -522,51 +523,59 @@ export default function DashaTimelineView({ sessionId, userId, birthData, chartD
 
         {/* AI INTERPRETATION CARD (2 Columns) */}
         {ai_interpretation && (
-          <div className="lg:col-span-2 bg-gradient-to-br from-surface to-amber-500/5 rounded-3xl border border-amber-500/30 p-6 sm:p-8 shadow-xs space-y-5">
-            <div className="flex items-center gap-2.5">
-              <span className="material-symbols-outlined text-amber-600 text-2xl">auto_awesome</span>
-              <div>
-                <h3 className="font-bold text-xl text-on-surface font-serif">
-                  AI Interpretation: {ai_interpretation.mahadasha_name} / {ai_interpretation.antardasha_name} Period
-                </h3>
-                <p className="text-xs text-on-surface-variant">Personalized Vedic energy synthesis for active timeline</p>
+          <div 
+            className="lg:col-span-2 rounded-3xl p-6 sm:p-8 border border-primary/20 shadow-lg overflow-hidden glass space-y-5 relative"
+            style={{ backdropFilter: 'blur(20px)', boxShadow: '0px 15px 35px rgba(230, 126, 34, 0.08)' }}
+          >
+            {/* Ambient orange glow */}
+            <div className="absolute -bottom-24 left-1/2 -translate-x-1/2 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none z-0" />
+
+            <div className="relative z-10 space-y-5">
+              <div className="flex items-center gap-2.5">
+                <span className="material-symbols-outlined text-amber-600 text-2xl">auto_awesome</span>
+                <div>
+                  <h3 className="font-bold text-xl text-on-surface font-serif">
+                    AI Interpretation: {ai_interpretation.mahadasha_name} / {ai_interpretation.antardasha_name} Period
+                  </h3>
+                  <p className="text-xs text-on-surface-variant">Personalized Vedic energy synthesis for active timeline</p>
+                </div>
               </div>
-            </div>
 
-            <div className="markdown-container text-sm text-on-surface/90 leading-relaxed font-sans bg-surface/80 p-4 sm:p-5 rounded-2xl border border-outline-variant/40 space-y-2">
-              <ReactMarkdown>{ai_interpretation.summary}</ReactMarkdown>
-            </div>
+              <div className="markdown-container text-sm text-on-surface/90 leading-relaxed font-sans bg-surface/80 p-4 sm:p-5 rounded-2xl border border-outline-variant/40 space-y-2">
+                <ReactMarkdown>{ai_interpretation.summary}</ReactMarkdown>
+              </div>
 
-            {/* FOCUS AREA PILLS */}
-            <div className="space-y-3">
-              <div className="text-xs font-bold text-on-surface uppercase tracking-wider">Key Focus Areas & Impact</div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="p-3 bg-surface rounded-xl border border-outline-variant/50 space-y-1">
-                  <span className="font-bold text-primary flex items-center gap-1">
-                    <span className="material-symbols-outlined text-sm">work</span> Career & Finances
-                  </span>
-                  <p className="text-on-surface-variant">{ai_interpretation.focus_areas.career}</p>
-                </div>
+              {/* FOCUS AREA PILLS */}
+              <div className="space-y-3">
+                <div className="text-xs font-bold text-on-surface uppercase tracking-wider">Key Focus Areas & Impact</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3 bg-surface rounded-xl border border-outline-variant/50 space-y-1">
+                    <span className="font-bold text-primary flex items-center gap-1">
+                      <span className="material-symbols-outlined text-sm">work</span> Career & Finances
+                    </span>
+                    <p className="text-on-surface-variant">{ai_interpretation.focus_areas.career}</p>
+                  </div>
 
-                <div className="p-3 bg-surface rounded-xl border border-outline-variant/50 space-y-1">
-                  <span className="font-bold text-rose-600 flex items-center gap-1">
-                    <span className="material-symbols-outlined text-sm">favorite</span> Relationships & Family
-                  </span>
-                  <p className="text-on-surface-variant">{ai_interpretation.focus_areas.relationships}</p>
-                </div>
+                  <div className="p-3 bg-surface rounded-xl border border-outline-variant/50 space-y-1">
+                    <span className="font-bold text-rose-600 flex items-center gap-1">
+                      <span className="material-symbols-outlined text-sm">favorite</span> Relationships & Family
+                    </span>
+                    <p className="text-on-surface-variant">{ai_interpretation.focus_areas.relationships}</p>
+                  </div>
 
-                <div className="p-3 bg-surface rounded-xl border border-outline-variant/50 space-y-1">
-                  <span className="font-bold text-emerald-600 flex items-center gap-1">
-                    <span className="material-symbols-outlined text-sm">medical_services</span> Health & Energy
-                  </span>
-                  <p className="text-on-surface-variant">{ai_interpretation.focus_areas.health}</p>
-                </div>
+                  <div className="p-3 bg-surface rounded-xl border border-outline-variant/50 space-y-1">
+                    <span className="font-bold text-emerald-600 flex items-center gap-1">
+                      <span className="material-symbols-outlined text-sm">medical_services</span> Health & Energy
+                    </span>
+                    <p className="text-on-surface-variant">{ai_interpretation.focus_areas.health}</p>
+                  </div>
 
-                <div className="p-3 bg-surface rounded-xl border border-outline-variant/50 space-y-1">
-                  <span className="font-bold text-indigo-600 flex items-center gap-1">
-                    <span className="material-symbols-outlined text-sm">self_improvement</span> Spiritual Growth
-                  </span>
-                  <p className="text-on-surface-variant">{ai_interpretation.focus_areas.spiritual}</p>
+                  <div className="p-3 bg-surface rounded-xl border border-outline-variant/50 space-y-1">
+                    <span className="font-bold text-indigo-600 flex items-center gap-1">
+                      <span className="material-symbols-outlined text-sm">self_improvement</span> Spiritual Growth
+                    </span>
+                    <p className="text-on-surface-variant">{ai_interpretation.focus_areas.spiritual}</p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -574,46 +583,54 @@ export default function DashaTimelineView({ sessionId, userId, birthData, chartD
         )}
 
         {/* SECTION 7: UPCOMING DASHA FOCUS CARD (1 Column) */}
-        <div className="bg-surface rounded-3xl border border-outline-variant/60 p-6 sm:p-7 shadow-xs flex flex-col justify-between space-y-5">
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-indigo-600 text-xl">update</span>
-              <h3 className="font-bold text-lg text-on-surface font-serif">Next Mahadasha</h3>
-            </div>
+        <div 
+          className="rounded-3xl p-6 sm:p-7 border border-primary/20 shadow-lg overflow-hidden glass flex flex-col justify-between space-y-5 relative"
+          style={{ backdropFilter: 'blur(20px)', boxShadow: '0px 15px 35px rgba(230, 126, 34, 0.08)' }}
+        >
+          {/* Ambient orange glow */}
+          <div className="absolute -bottom-24 left-1/2 -translate-x-1/2 w-72 h-72 bg-primary/10 rounded-full blur-3xl pointer-events-none z-0" />
 
-            <div className="flex items-center gap-3.5 p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/20">
-              <div
-                className="w-12 h-12 rounded-xl flex items-center justify-center text-white shadow-md"
-                style={{ backgroundColor: next_mahadasha.color }}
-              >
-                <span className="material-symbols-outlined text-2xl">{next_mahadasha.icon}</span>
+          <div className="relative z-10 flex flex-col justify-between h-full space-y-5">
+            <div className="space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-indigo-600 text-xl">update</span>
+                <h3 className="font-bold text-lg text-on-surface font-serif">Next Mahadasha</h3>
               </div>
-              <div>
-                <div className="text-xl font-bold text-on-surface">{next_mahadasha.planet_name} Mahadasha</div>
-                <div className="text-xs text-indigo-700 font-semibold">
-                  Starts: {next_mahadasha.start_date} ({next_mahadasha.duration_years} Years)
+
+              <div className="flex items-center gap-3.5 p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/20">
+                <div
+                  className="w-12 h-12 rounded-xl flex items-center justify-center text-white shadow-md"
+                  style={{ backgroundColor: next_mahadasha.color }}
+                >
+                  <span className="material-symbols-outlined text-2xl">{next_mahadasha.icon}</span>
+                </div>
+                <div>
+                  <div className="text-xl font-bold text-on-surface">{next_mahadasha.planet_name} Mahadasha</div>
+                  <div className="text-xs text-indigo-700 font-semibold">
+                    Starts: {next_mahadasha.start_date} ({next_mahadasha.duration_years} Years)
+                  </div>
+                </div>
+              </div>
+
+              {/* EXPECTED THEMES LIST */}
+              <div className="space-y-2">
+                <div className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Expected Life Themes</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {next_mahadasha.themes.map((theme, idx) => (
+                    <span
+                      key={idx}
+                      className="px-3 py-1 bg-surface-variant/40 border border-outline-variant/50 text-on-surface text-xs font-medium rounded-full"
+                    >
+                      ✨ {theme}
+                    </span>
+                  ))}
                 </div>
               </div>
             </div>
 
-            {/* EXPECTED THEMES LIST */}
-            <div className="space-y-2">
-              <div className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Expected Life Themes</div>
-              <div className="flex flex-wrap gap-1.5">
-                {next_mahadasha.themes.map((theme, idx) => (
-                  <span
-                    key={idx}
-                    className="px-3 py-1 bg-surface-variant/40 border border-outline-variant/50 text-on-surface text-xs font-medium rounded-full"
-                  >
-                    ✨ {theme}
-                  </span>
-                ))}
-              </div>
+            <div className="p-3.5 bg-surface-variant/20 rounded-2xl border border-outline-variant/40 text-xs text-on-surface-variant text-center">
+              Preparation phase: Cultivate alignment before start of {next_mahadasha.planet_name} Dasha.
             </div>
-          </div>
-
-          <div className="p-3.5 bg-surface-variant/20 rounded-2xl border border-outline-variant/40 text-xs text-on-surface-variant text-center">
-            Preparation phase: Cultivate alignment before start of {next_mahadasha.planet_name} Dasha.
           </div>
         </div>
       </div>

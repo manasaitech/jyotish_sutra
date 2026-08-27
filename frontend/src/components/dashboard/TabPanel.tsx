@@ -81,12 +81,11 @@ export default function TabPanel({
 
   const isAllowed = isTabAllowed && isTargetAllowed && isSubTabAllowed
 
-  // Freemium gating: non-overview tabs on free tier show curiosity prompts (except dasha_timeline and matching which remain free as they are)
+  // Freemium gating: non-overview tabs on free tier show curiosity prompts (except matching and doshas which remain free as they are)
   const isFreemiumGated = FEATURE_FLAGS.freePredictionLimitEnabled && 
                           currentTier === 'free' && 
-                          tab !== 'overview' && 
-                          tab !== 'dasha_timeline' && 
-                          tab !== 'matching'
+                          tab !== 'matching' &&
+                          tab !== 'doshas'
 
   // Auto-select first allowed relationship target if current choice is locked for user's tier
   useEffect(() => {
@@ -134,10 +133,6 @@ export default function TabPanel({
       setInitialReading('')
       setMessages([])
       setStructuredData(null)
-      // Auto-fetch the overview tab on mount/load since it's free and doesn't consume queries
-      if (tab === 'overview') {
-        fetchTabReading()
-      }
     }
     setLoadingInitial(false)
   }, [cacheKey, tab, relationshipTarget, careerSubTab])
@@ -302,7 +297,11 @@ export default function TabPanel({
     if (tab === 'past_events') {
       return 'Past Events'
     }
-    return tab.charAt(0).toUpperCase() + tab.slice(1)
+    const config = ALL_TABS.find((t) => t.id === tab)
+    if (config) {
+      return config.label
+    }
+    return tab.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
   }
 
   const displayTitle = getDisplayTitle()
@@ -389,17 +388,17 @@ export default function TabPanel({
 
         {/* Tab AI Initial Reading Card */}
         <div className={
-          isFreemiumGated && !initialReading && !loadingInitial
+          isFreemiumGated && !initialReading && messages.length === 0 && !loadingInitial
             ? "relative rounded-3xl p-6 sm:p-8 border border-primary/20 shadow-lg overflow-hidden glass min-h-[460px] flex flex-col justify-between"
             : "celestial-card p-6 sm:p-8 rounded-3xl"
         }
         style={
-          isFreemiumGated && !initialReading && !loadingInitial
+          isFreemiumGated && !initialReading && messages.length === 0 && !loadingInitial
             ? { backdropFilter: 'blur(20px)', boxShadow: '0px 15px 35px rgba(230, 126, 34, 0.08)' }
             : undefined
         }>
           {/* Ambient orange glow for glassmorphism */}
-          {isFreemiumGated && !initialReading && !loadingInitial && (
+          {isFreemiumGated && !initialReading && messages.length === 0 && !loadingInitial && (
             <div className="absolute -bottom-24 left-1/2 -translate-x-1/2 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none z-0" />
           )}
 
@@ -439,7 +438,7 @@ export default function TabPanel({
               />
             </div>
           ) : !initialReading ? (
-            isFreemiumGated ? (
+            isFreemiumGated && messages.length === 0 ? (
               // Glassmorphic lock card body
               <div className="relative w-full flex-1 flex flex-col justify-between min-h-[300px] z-10">
                 {/* 1. Blurred Mock Content */}
@@ -555,19 +554,17 @@ export default function TabPanel({
         </div>
 
         {/* Tab Dedicated Chat Section */}
-        {initialReading && (
-          <TabChat
-            tab={tab}
-            tabName={displayTitle}
-            sessionId={sessionId}
-            userId={userId}
-            birthData={birthData}
-            messages={messages}
-            loading={loadingChat}
-            onSendMessage={handleSendMessage}
-            onOpenPricing={onOpenPricing}
-          />
-        )}
+        <TabChat
+          tab={tab}
+          tabName={displayTitle}
+          sessionId={sessionId}
+          userId={userId}
+          birthData={birthData}
+          messages={messages}
+          loading={loadingChat}
+          onSendMessage={handleSendMessage}
+          onOpenPricing={onOpenPricing}
+        />
       </>
     )
   }
@@ -581,6 +578,7 @@ export default function TabPanel({
           userId={userId}
           birthData={birthData}
           chartData={chartData}
+          onOpenPricing={onOpenPricing}
         />
       )}
 

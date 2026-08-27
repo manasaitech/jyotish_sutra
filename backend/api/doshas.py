@@ -54,22 +54,6 @@ def get_dosha_timeline(req: DoshaTimelineRequest, authorization: Optional[str] =
                             prefs.custom_settings = {}
                         
                         current_count = prefs.custom_settings.get("prediction_requests_used", 0)
-
-                        # Check entitlement for both cached and new predictions
-                        user_tier = get_user_subscription_tier(db, db_user.id)
-                        if FREE_PREDICTION_LIMIT_ENABLED and user_tier == "free" and current_count >= 3:
-                            raise HTTPException(
-                                status_code=403,
-                                detail="You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra."
-                            )
-
-                        if is_new_prediction:
-                            current_count += 1
-                            prefs.custom_settings["prediction_requests_used"] = current_count
-                            flag_modified(prefs, "custom_settings")
-                            db.commit()
-                            print(f"[Prediction Counter] Incremented count to {current_count} for Doshas for user {db_user.email}")
-                        
                         prediction_count = current_count
             finally:
                 db.close()

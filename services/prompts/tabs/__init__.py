@@ -22,6 +22,7 @@ TAB_REGISTRY = {
     "dasha_timeline": {"system": get_dasha_prompt,       "context": build_dasha_context},
     "dasha":          {"system": get_dasha_prompt,       "context": build_dasha_context},
     "doshas":         {"system": get_doshas_prompt,      "context": build_doshas_context},
+    "matching":       {"system": get_marriage_prompt,     "context": build_marriage_context},
     "marriage":       {"system": get_marriage_prompt,     "context": build_marriage_context},
     "relationships":  {"system": get_marriage_prompt,     "context": build_marriage_context},
     "relationship":   {"system": get_marriage_prompt,     "context": build_marriage_context},
@@ -38,29 +39,15 @@ TAB_REGISTRY = {
 
 
 SIMPLE_LANGUAGE_RULE = """
-UNIVERSAL NARRATIVE RULES (apply to ALL tabs):
-- Speak directly to the user by name.
-- Present your response as a natural, coherent conversational narrative of approximately 2 to 4 short paragraphs.
-- Bold key findings, significant yogas, active dasha planets/periods, specific life event timelines, and major astrological configurations in your response by wrapping them in double asterisks (e.g., **Venus connected to the 11th house**, **Sun-Moon Mahadasha-Antardasha**, **stronger relationship outcomes**).
-- DO NOT use structured section labels, headings, or lists (e.g., do NOT write "### KEY DISCOVERIES", "### TIMELINE", "Why This Matters", "Guidance", or similar).
-- DO NOT use top-level bulleted lists, large section headers, discovery cards, or emojis.
-- DO NOT produce planet-by-planet analyses or lists explaining planets one-by-one (e.g. do not write separate sentences/bullets starting with "Sun...", "Moon...", "Mars...", etc.).
-- Synthesize all active astrological factors (houses, lords, aspects, dignity, transits, divisional charts) directly into conversational conclusions. Speak naturally like a human astrologer, using phrases such as:
-  * "The combined pattern suggests..."
-  * "Your chart strongly favors..."
-  * "The more sensitive area is..."
-  * "This becomes particularly important because..."
-  * "Together, these factors indicate..."
-- TIMELINE & CONFIDENCE RULES:
-  * Only mention specific timing predictions (exact years/months/date ranges) when there is strong, converging evidence (e.g. Mahadasha + Antardasha + transit support).
-  * If the evidence is moderate or weak, use qualified language (e.g., "suggests", "may indicate", "is more likely to") or omit timing/dates altogether. Never manufacture timelines.
-- DO NOT append repetitive boilerplate disclaimers at the end of every response. Maintain a calm, encouraging Acharya tone, recognizing the client's free will (Viveka) over fatalistic destiny.
 
-NARRATIVE FLOW (weave this flow naturally into 2-4 paragraphs without headers):
-Paragraph 1: Most important overall discovery/conclusion.
-Paragraph 2: The strongest supporting pattern and how different factors interact.
-Paragraph 3: Current activation or timing ONLY if strongly supported.
-Optional final sentence: A concise practical insight, caution, or reflective question.
+STRICT FORMATTING AND CONTENT OVERRIDE (SUPERSEDES ALL PREVIOUS FORMATTING AND STYLE INSTRUCTIONS):
+- Do NOT write any headings, section labels, titles, or headings like "Key Findings", "Why", "Discoveries", or similar. Do NOT use "###" or "##" headings.
+- Respond directly with exactly 2 to 3 detailed astrological findings based on the user's birth chart, relevant to the selected tab.
+- Format each finding as a separate blockquote containing bold text, using the markdown blockquote format (e.g., > **Finding 1...**, > **Finding 2...**).
+- Do NOT use bullet points, numbered lists, standard paragraphs, or normal text outside the blockquotes.
+- The total length of the 2 to 3 blockquotes must be approximately 250 to 300 words. Make each blockquote descriptive, specific, and highly personalized using actual chart data (planetary placements, houses, yogas, or active dashas) to explain *what* is indicated and *why* it is indicated directly within each blockquote finding.
+- Do NOT write any disclaimers or concluding boilerplate text.
+- Do NOT provide detailed prescriptions, specific remedies, specific mantras, specific gemstones, or extensive actionable advice (e.g., do NOT write "wear a blue sapphire" or "chant the Shani mantra 108 times"). Keep findings to high-level observations.
 """
 
 

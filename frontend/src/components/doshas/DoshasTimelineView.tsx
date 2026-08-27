@@ -3,9 +3,6 @@ import { authenticatedFetch } from '../../utils/apiClient'
 import DoshaDashboard from '../dashboard/DoshaDashboard'
 import TabChat, { type Message } from '../dashboard/TabChat'
 import AstroLoader from '../layout/AstroLoader'
-import { useAuth } from '../../context/AuthContext'
-import { FEATURE_FLAGS } from '../../config/featureFlags'
-import { getCurrentTier } from '../../utils/subscriptionManager'
 
 interface Props {
   sessionId: string
@@ -24,9 +21,7 @@ export default function DoshasTimelineView({
   apiBaseUrl,
   onOpenPricing,
 }: Props) {
-  const { user, updatePredictionCount } = useAuth()
-  const currentTier = getCurrentTier()
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [report, setReport] = useState<any>(null)
 
@@ -51,20 +46,12 @@ export default function DoshasTimelineView({
       })
 
       if (!res.ok) {
-        if (res.status === 403) {
-          const errData = await res.json().catch(() => ({}))
-          throw new Error(errData.detail || 'Access limit reached.')
-        }
         const errJson = await res.json().catch(() => ({}))
         throw new Error(errJson.detail || 'Failed to fetch Dosha timeline')
       }
 
       const result = await res.json()
-      setReport(result.report)
-      
-      if (result.prediction_requests_used !== undefined && updatePredictionCount) {
-        updatePredictionCount(result.prediction_requests_used)
-      }
+      setReport(result)
     } catch (err: any) {
       setError(err.message || 'An error occurred while loading Dosha timeline')
     } finally {
@@ -72,13 +59,17 @@ export default function DoshasTimelineView({
     }
   }
 
-  // Clear state when sessionId changes
+  // Clear state and fetch when sessionId/userId/birthData/chartData changes
   useEffect(() => {
     setReport(null)
     setError(null)
     setMessages([])
-    setLoading(false)
-  }, [sessionId, userId])
+    if (sessionId && chartData) {
+      fetchDoshaTimeline()
+    } else {
+      setLoading(false)
+    }
+  }, [sessionId, userId, birthData, chartData])
 
   const handleSendMessage = async (text: string) => {
     const userMsg: Message = {
@@ -176,68 +167,16 @@ export default function DoshasTimelineView({
           </div>
         </div>
 
-        {!report ? (
-          FEATURE_FLAGS.freePredictionLimitEnabled && currentTier === 'free' ? (
-            // Glassmorphic lock card for freemium-gated free tier
-            <div className="py-10 px-6 text-center space-y-6 max-w-lg mx-auto rounded-3xl glass border border-primary/20 shadow-md animate-fade-in-up">
-              <div className="w-16 h-16 rounded-full bg-primary/10 border border-primary/25 mx-auto flex items-center justify-center text-primary shadow-xs">
-                <span className="material-symbols-outlined text-3xl" style={{ fontVariationSettings: "'FILL' 1" }}>lock</span>
-              </div>
-              <div className="space-y-2.5">
-                <h4 className="text-lg sm:text-xl font-bold font-display text-on-background">Analyze Your Vedic Doshas</h4>
-                <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed font-sans font-normal">
-                  Read this analysis by using 1 free query.
-                </p>
-                <p className="text-xs font-semibold text-primary uppercase tracking-wider font-sans mt-3">
-                  Free Queries Remaining: {Math.max(0, 3 - (user?.predictionRequestsUsed || 0))} / 3
-                </p>
-              </div>
-              
-              {user?.predictionRequestsUsed && user.predictionRequestsUsed >= 3 ? (
-                <div className="bg-primary/10 border border-primary/25 rounded-2xl p-5 text-center space-y-3.5 max-w-md mx-auto">
-                  <p className="text-xs sm:text-sm font-semibold text-primary leading-relaxed font-sans">
-                    You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra.
-                  </p>
-                  <button
-                    onClick={onOpenPricing}
-                    className="w-full px-6 py-3 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs transition-all cursor-pointer shadow-md tracking-wider uppercase"
-                  >
-                    Upgrade Plan
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={fetchDoshaTimeline}
-                  className="px-6 py-3.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs sm:text-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-md inline-flex items-center gap-2 tracking-wider uppercase"
-                >
-                  <span className="material-symbols-outlined text-base">bolt</span>
-                  <span>Generate Dosha Timeline</span>
-                </button>
-              )}
-            </div>
-          ) : (
-            // Standard card (paid/unrestricted)
-            <div className="py-8 text-center space-y-6 max-w-lg mx-auto animate-fade-in-up">
-              <div className="w-16 h-16 rounded-full bg-primary/10 border border-primary/20 mx-auto flex items-center justify-center text-primary shadow-xs">
-                <span className="material-symbols-outlined text-3xl" style={{ fontVariationSettings: "'FILL' 1" }}>shield</span>
-              </div>
-              <div className="space-y-2">
-                <h4 className="text-lg sm:text-xl font-bold font-display text-on-background">Analyze Your Vedic Doshas</h4>
-                <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed font-sans font-light">
-                  Discover active planetary afflictions, Kaal Sarp Dosha, Sade Sati status, Manglik analysis, and tailored scriptural remedies.
-                </p>
-              </div>
-              <button
-                onClick={fetchDoshaTimeline}
-                className="px-6 py-3.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs sm:text-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-md inline-flex items-center gap-2 tracking-wider uppercase"
-              >
-                <span className="material-symbols-outlined text-base">bolt</span>
-                <span>Generate Dosha Timeline</span>
-              </button>
-            </div>
-          )
-        ) : (
+        {report ? (
           <DoshaDashboard report={report} />
+        ) : (
+          <div className="py-12">
+            <AstroLoader
+              fullscreen={false}
+              size="md"
+              message="Consulting Vedic Ephemeris & Reading Planetary Alignments..."
+            />
+          </div>
         )}
       </div>
 
