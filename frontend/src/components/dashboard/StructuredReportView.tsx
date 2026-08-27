@@ -282,11 +282,11 @@ function SectionPanel({ section }: { section: ReportSection }) {
 
 function DisclaimerCard({ text }: { text: string }) {
   return (
-    <div className="flex items-start gap-3 bg-amber-50/50 dark:bg-amber-900/10 rounded-xl px-4 py-3 border border-amber-200/40 dark:border-amber-700/20">
-      <span className="material-symbols-outlined text-amber-600 dark:text-amber-400 text-base mt-0.5 shrink-0">
+    <div className="flex items-start gap-3 rounded-xl px-4 py-3 disclaimer-card">
+      <span className="material-symbols-outlined text-base mt-0.5 shrink-0 disclaimer-icon">
         info
       </span>
-      <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed italic">
+      <p className="text-[11px] leading-relaxed italic disclaimer-text">
         {text}
       </p>
     </div>
