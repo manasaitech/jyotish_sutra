@@ -18,6 +18,7 @@ export interface AuthUser {
   displayName: string | null
   photoURL: string | null
   token: string | null
+  predictionRequestsUsed?: number
 }
 
 interface AuthContextType {
@@ -31,6 +32,7 @@ interface AuthContextType {
   logout: () => Promise<void>
   getIdToken: () => Promise<string | null>
   updateAccountProfile: (name: string) => Promise<void>
+  updatePredictionCount: (count: number) => void
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -87,9 +89,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const mapUser = async (user: User | null): Promise<AuthUser | null> => {
     if (!user) return null
     const idToken = await user.getIdToken()
-    
+    let syncResult: any = null
     try {
-      const syncResult = await syncWithPostgreSQL(idToken)
+      syncResult = await syncWithPostgreSQL(idToken)
       if (syncResult && syncResult.db_user && syncResult.db_user.subscription_tier) {
         const dbUser = syncResult.db_user
         setCurrentTier(dbUser.subscription_tier)
@@ -122,6 +124,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       displayName: user.displayName || user.email?.split('@')[0] || 'Seeker',
       photoURL: user.photoURL,
       token: idToken,
+      predictionRequestsUsed: syncResult?.db_user?.prediction_requests_used || 0,
     }
   }
 
@@ -275,6 +278,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }
 
+  const updatePredictionCount = (count: number) => {
+    setAuthUser((prev) => prev ? { ...prev, predictionRequestsUsed: count } : null)
+  }
+
   return (
     <AuthContext.Provider
       value={{
@@ -288,6 +295,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         logout,
         getIdToken,
         updateAccountProfile,
+        updatePredictionCount,
       }}
     >
       {children}

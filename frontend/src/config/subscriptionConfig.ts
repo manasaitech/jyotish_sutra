@@ -35,14 +35,18 @@ export const TIER_CONFIG: Record<SubscriptionTier, TierConfig> = {
     color: '#6E6558',
     bgGradient: 'var(--gradient-free)',
     borderColor: '#E9DFC8',
-    allowedTabs: ['overview', 'career'],
+    allowedTabs: [
+      'overview', 'career', 'dasha_timeline', 'personality', 'health', 
+      'remedies', 'food', 'finance', 'marriage', 'matching', 
+      'spiritual', 'doshas', 'strategic_insights', 'past_events', 
+      'wounds_trauma', 'gifts_talents', 'soul_growth'
+    ],
     dailyChatLimit: 5,
     maxProfiles: 2,
     allowPrashna: false,
     allowBTR: false,
     features: [
-      'Overview Tab — Full Chart Summary',
-      'Career Tab — Profession & Growth Overview',
+      'All Tabs & Predictions — Fully Accessible',
       '5 AI Chat Messages / Day',
       '2 Saved Profiles',
     ],
@@ -113,15 +117,12 @@ export const TIER_CONFIG: Record<SubscriptionTier, TierConfig> = {
 export const STANDARD_RELATIONSHIP_TARGETS: RelationshipTarget[] = ['mother', 'siblings', 'boss']
 
 /** Check if a specific relationship target is allowed for the user's tier */
-export function isRelationshipTargetAllowed(target: RelationshipTarget, tier: SubscriptionTier): boolean {
-  if (tier === 'pro') return true
-  if (tier === 'standard') return STANDARD_RELATIONSHIP_TARGETS.includes(target)
-  return false
+export function isRelationshipTargetAllowed(_target: RelationshipTarget, _tier: SubscriptionTier): boolean {
+  return true
 }
 
 /** Check if Career sub-tab (kala_vidya) is allowed for the user's tier */
-export function isCareerSubTabAllowed(subTab: string, tier: SubscriptionTier): boolean {
-  if (subTab === 'kala_vidya') return tier === 'pro'
+export function isCareerSubTabAllowed(_subTab: string, _tier: SubscriptionTier): boolean {
   return true
 }
 

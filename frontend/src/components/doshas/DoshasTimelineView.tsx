@@ -3,6 +3,10 @@ import { authenticatedFetch } from '../../utils/apiClient'
 import DoshaDashboard from '../dashboard/DoshaDashboard'
 import TabChat, { type Message } from '../dashboard/TabChat'
 import AstroLoader from '../layout/AstroLoader'
+import CuriosityPrompts from '../dashboard/CuriosityPrompts'
+import { useAuth } from '../../context/AuthContext'
+import { FEATURE_FLAGS } from '../../config/featureFlags'
+import { getCurrentTier } from '../../utils/subscriptionManager'
 
 interface Props {
   sessionId: string
@@ -21,7 +25,9 @@ export default function DoshasTimelineView({
   apiBaseUrl,
   onOpenPricing,
 }: Props) {
-  const [loading, setLoading] = useState(true)
+  const { user, updatePredictionCount } = useAuth()
+  const currentTier = getCurrentTier()
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [report, setReport] = useState<any>(null)
 
@@ -46,12 +52,20 @@ export default function DoshasTimelineView({
       })
 
       if (!res.ok) {
+        if (res.status === 403) {
+          const errData = await res.json().catch(() => ({}))
+          throw new Error(errData.detail || 'Access limit reached.')
+        }
         const errJson = await res.json().catch(() => ({}))
         throw new Error(errJson.detail || 'Failed to fetch Dosha timeline')
       }
 
       const result = await res.json()
-      setReport(result)
+      setReport(result.report)
+      
+      if (result.prediction_requests_used !== undefined && updatePredictionCount) {
+        updatePredictionCount(result.prediction_requests_used)
+      }
     } catch (err: any) {
       setError(err.message || 'An error occurred while loading Dosha timeline')
     } finally {
@@ -59,9 +73,13 @@ export default function DoshasTimelineView({
     }
   }
 
+  // Clear state when sessionId changes
   useEffect(() => {
-    fetchDoshaTimeline()
-  }, [sessionId, userId, birthData, chartData])
+    setReport(null)
+    setError(null)
+    setMessages([])
+    setLoading(false)
+  }, [sessionId, userId])
 
   const handleSendMessage = async (text: string) => {
     const userMsg: Message = {
@@ -159,21 +177,52 @@ export default function DoshasTimelineView({
           </div>
         </div>
 
-        <DoshaDashboard report={report} />
+        {!report ? (
+          FEATURE_FLAGS.freePredictionLimitEnabled && currentTier === 'free' ? (
+            <CuriosityPrompts
+              tab="doshas"
+              onSelectPrompt={() => fetchDoshaTimeline()}
+              onOpenPricing={onOpenPricing}
+            />
+          ) : (
+          <div className="py-8 text-center space-y-6 max-w-lg mx-auto animate-fade-in-up">
+            <div className="w-16 h-16 rounded-full bg-primary/10 border border-primary/20 mx-auto flex items-center justify-center text-primary shadow-xs">
+              <span className="material-symbols-outlined text-3xl" style={{ fontVariationSettings: "'FILL' 1" }}>shield</span>
+            </div>
+            <div className="space-y-2">
+              <h4 className="text-lg sm:text-xl font-bold font-display text-on-background">Analyze Your Vedic Doshas</h4>
+              <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed font-sans font-light">
+                Discover active planetary afflictions, Kaal Sarp Dosha, Sade Sati status, Manglik analysis, and tailored scriptural remedies.
+              </p>
+            </div>
+            <button
+              onClick={fetchDoshaTimeline}
+              className="px-6 py-3.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs sm:text-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-md inline-flex items-center gap-2 tracking-wider uppercase"
+            >
+              <span className="material-symbols-outlined text-base">bolt</span>
+              <span>Generate Dosha Timeline</span>
+            </button>
+          </div>
+          )
+        ) : (
+          <DoshaDashboard report={report} />
+        )}
       </div>
 
       {/* Tab Dedicated Chat Section */}
-      <TabChat
-        tab="doshas"
-        tabName="Dosha"
-        sessionId={sessionId}
-        userId={userId}
-        birthData={birthData}
-        messages={messages}
-        loading={loadingChat}
-        onSendMessage={handleSendMessage}
-        onOpenPricing={onOpenPricing}
-      />
+      {report && (
+        <TabChat
+          tab="doshas"
+          tabName="Dosha"
+          sessionId={sessionId}
+          userId={userId}
+          birthData={birthData}
+          messages={messages}
+          loading={loadingChat}
+          onSendMessage={handleSendMessage}
+          onOpenPricing={onOpenPricing}
+        />
+      )}
     </div>
   )
 }

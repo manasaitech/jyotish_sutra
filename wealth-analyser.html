@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wealth Analyser — Finance Planner</title>
+  <meta name="description" content="Professional Wealth Analyser for Finance Planners. Enter your financial details and get a personalized wealth summary report instantly." />
+  
+  <!-- Fonts matching the app -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..800;1,400..800&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ─── RESET & TOKENS ──────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      /* Vedic Kesari + Sandalwood palette from JyotishaSutra AI */
+      --primary: #E67E22;
+      --primary-container: #C89B3C;
+      --on-primary: #ffffff;
+      --background: #FAF8F3;
+      --on-background: #2D2A26;
+      --surface: #ffffff;
+      --on-surface: #2D2A26;
+      --surface-variant: #F2E8D5;
+      --on-surface-variant: #6E6558;
+      --outline-variant: #E9DFC8;
+      --primary-fixed: #FFF3E6;
+      --on-primary-fixed: #7A3E0B;
+      
+      --green-1: #2dbe6c;
+      --green-2: #1a9451;
+      --green-light: #e8f8f0;
+      --red: #e85555;
+      --red-light: #fdf0f0;
+      --blue: #4a9eff;
+      --blue-light: #f0f6ff;
+      
+      --radius: 16px;
+      --radius-sm: 10px;
+      --shadow: 0px 10px 30px rgba(230, 126, 34, 0.05);
+      --shadow-premium: 0px 20px 40px rgba(110, 101, 88, 0.1);
+    }
+
+    /* Dark theme support toggled by body class */
+    body.dark {
+      --primary: #F0A050;
+      --primary-container: #D4A04A;
+      --on-primary: #1A1612;
+      --background: #141210;
+      --on-background: #EDE8E0;
+      --surface: #1E1B18;
+      --on-surface: #EDE8E0;
+      --surface-variant: #2A2622;
+      --on-surface-variant: #B0A898;
+      --outline-variant: #3A352E;
+      --primary-fixed: #2A2014;
+      --on-primary-fixed: #F0C080;
+      
+      --green-light: rgba(45, 190, 108, 0.1);
+      --red-light: rgba(232, 85, 85, 0.1);
+      --blue-light: rgba(74, 158, 255, 0.1);
+      --shadow: 0px 10px 30px rgba(0, 0, 0, 0.3);
+      --shadow-premium: 0px 20px 40px rgba(0, 0, 0, 0.4);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--background);
+      color: var(--on-background);
+      min-height: 100vh;
+      line-height: 1.6;
+      overflow-x: hidden;
+      transition: background-color 0.3s, color 0.3s;
+    }
+
+    /* ─── HEADER & DECORATIONS ────────────────────────────────────────────────── */
+    .bg-elements {
+      position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; height: 600px;
+    }
+    .celestial-glow {
+      position: absolute; border-radius: 50%; filter: blur(120px); opacity: 0.4;
+    }
+    .glow-1 { width: 500px; height: 500px; background: radial-gradient(circle, rgba(230, 126, 34, 0.15), transparent); top: -250px; left: -100px; }
+    .glow-2 { width: 400px; height: 400px; background: radial-gradient(circle, rgba(200, 155, 60, 0.12), transparent); top: 100px; right: -150px; }
+
+    .theme-toggle-wrap {
+      display: flex; justify-content: flex-end; padding: 20px 20px 0; max-width: 820px; margin: 0 auto;
+      position: relative; z-index: 10;
+    }
+    .theme-btn {
+      background: var(--surface-variant); border: 1px solid var(--outline-variant);
+      color: var(--on-surface-variant); padding: 8px 16px; border-radius: 50px; cursor: pointer;
+      font-size: 0.82rem; font-weight: 600; display: flex; align-items: center; gap: 8px;
+      transition: all 0.2s;
+    }
+    .theme-btn:hover { background: var(--outline-variant); color: var(--on-background); }
+
+    .container {
+      position: relative; z-index: 1;
+      max-width: 820px; margin: 0 auto; padding: 0 20px 80px;
+    }
+
+    .header {
+      text-align: center; padding: 36px 20px 40px;
+    }
+    .logo-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--primary-fixed); border: 1px solid var(--outline-variant);
+      border-radius: 50px; padding: 6px 16px;
+      margin-bottom: 20px; font-size: 0.8rem; letter-spacing: 1px;
+      font-weight: 600; text-transform: uppercase; color: var(--on-primary-fixed);
+    }
+    .header h1 {
+      font-family: 'EB Garamond', serif;
+      font-size: clamp(2.2rem, 6vw, 3.5rem);
+      font-weight: 600; letter-spacing: -0.5px; line-height: 1.15;
+      color: var(--on-background);
+      margin-bottom: 14px;
+    }
+    .header h1 span {
+      color: var(--primary);
+    }
+    .header p {
+      color: var(--on-surface-variant); font-size: 1.05rem; max-width: 540px; margin: 0 auto 28px;
+    }
+    .pill-row {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+    }
+    .pill {
+      background: var(--surface); border: 1px solid var(--outline-variant);
+      border-radius: 50px; padding: 6px 14px; font-size: 0.82rem; color: var(--on-surface-variant);
+      display: flex; align-items: center; gap: 6px; box-shadow: var(--shadow);
+    }
+    .pill span { color: var(--primary); }
+
+    /* ─── STEP INDICATOR ─────────────────────────────────────────────────────── */
+    .steps-bar {
+      display: flex; align-items: center; justify-content: center;
+      gap: 0; margin: 0 auto 36px; max-width: 440px;
+    }
+    .step-dot {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      flex: 1;
+    }
+    .step-dot .dot {
+      width: 36px; height: 36px; border-radius: 50%;
+      border: 2px solid var(--outline-variant);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.85rem; font-weight: 700; color: var(--on-surface-variant);
+      background: var(--surface); transition: all 0.3s ease;
+    }
+    .step-dot .label { font-size: 0.75rem; font-weight: 600; color: var(--on-surface-variant); white-space: nowrap; }
+    .step-dot.active .dot {
+      border-color: var(--primary); color: var(--primary);
+      background: var(--primary-fixed);
+      box-shadow: 0 0 14px rgba(230, 126, 34, 0.2);
+    }
+    .step-dot.done .dot {
+      background: var(--primary); border-color: var(--primary); color: var(--on-primary);
+    }
+    .step-line {
+      height: 2px; flex: 1; background: var(--outline-variant); margin-bottom: 22px;
+      transition: background 0.3s ease;
+    }
+    .step-line.done { background: var(--primary); }
+
+    /* ─── CARD ────────────────────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--radius);
+      padding: 36px;
+      box-shadow: var(--shadow-premium);
+      position: relative; overflow: hidden;
+    }
+    .card::after {
+      content: ''; position: absolute; top: 0; right: 0; width: 120px; height: 120px;
+      background: radial-gradient(circle, rgba(230, 126, 34, 0.04) 0%, transparent 70%);
+      border-radius: 50%; transform: translate(30%, -30%); pointer-events: none;
+    }
+    .card-title {
+      font-family: 'EB Garamond', serif;
+      font-size: 1.6rem; font-weight: 600; margin-bottom: 6px;
+      display: flex; align-items: center; gap: 10px; color: var(--primary);
+    }
+    .card-title .icon { font-size: 1.4rem; }
+    .card-subtitle { color: var(--on-surface-variant); font-size: 0.92rem; margin-bottom: 28px; }
+
+    /* ─── FORM ELEMENTS ──────────────────────────────────────────────────────── */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
+
+    .field { display: flex; flex-direction: column; gap: 7px; }
+    .field.span-2 { grid-column: span 2; }
+    @media (max-width: 560px) { .field.span-2 { grid-column: span 1; } }
+
+    label {
+      font-size: 0.82rem; font-weight: 600; letter-spacing: 0.5px;
+      color: var(--on-surface-variant); text-transform: uppercase;
+    }
+    label .req { color: var(--primary); margin-left: 2px; }
+
+    input, select, textarea {
+      background: var(--surface);
+      border: 1.5px solid var(--outline-variant);
+      border-radius: var(--radius-sm);
+      color: var(--on-background);
+      font-size: 0.97rem;
+      padding: 12px 14px;
+      outline: none;
+      transition: all 0.25s;
+      width: 100%;
+      font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--primary);
+      background: var(--primary-fixed);
+      box-shadow: 0 0 0 3px rgba(230, 126, 34, 0.12);
+    }
+    select option { background: var(--surface); color: var(--on-background); }
+    textarea { resize: vertical; min-height: 80px; }
+
+    .range-wrap { display: flex; flex-direction: column; gap: 8px; }
+    .range-wrap input[type=range] {
+      -webkit-appearance: none; appearance: none;
+      height: 6px; background: var(--outline-variant); border: none;
+      border-radius: 3px; padding: 0; cursor: pointer;
+    }
+    .range-wrap input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 18px; height: 18px;
+      background: var(--primary); border-radius: 50%;
+      box-shadow: 0 0 8px rgba(230, 126, 34, 0.3);
+    }
+    .range-val {
+      font-size: 0.88rem; color: var(--primary); font-weight: 700;
+      text-align: right;
+    }
+
+    .check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+    .check-item {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--surface); border: 1.5px solid var(--outline-variant);
+      border-radius: 8px; padding: 10px 12px; cursor: pointer;
+      transition: all 0.2s; user-select: none;
+    }
+    .check-item:hover { border-color: var(--primary-container); background: var(--primary-fixed); }
+    .check-item input[type=checkbox] { display: none; }
+    .check-box {
+      width: 18px; height: 18px; border-radius: 4px; flex-shrink: 0;
+      border: 2px solid var(--outline-variant);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.7rem; transition: all 0.2s;
+    }
+    .check-item.selected { border-color: var(--primary); background: var(--primary-fixed); }
+    .check-item.selected .check-box { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+    .check-label { font-size: 0.87rem; }
+
+    .hint { font-size: 0.78rem; color: var(--on-surface-variant); margin-top: 2px; }
+    .error-msg { font-size: 0.78rem; color: var(--red); display: none; }
+    .field.has-error input, .field.has-error select { border-color: var(--red); }
+    .field.has-error .error-msg { display: block; }
+
+    /* ─── BUTTONS ─────────────────────────────────────────────────────────────── */
+    .btn-row { display: flex; gap: 12px; margin-top: 28px; }
+    .btn {
+      padding: 13px 28px; border-radius: var(--radius-sm);
+      font-size: 0.95rem; font-weight: 700; cursor: pointer;
+      border: none; transition: all 0.25s; display: flex; align-items: center; gap: 8px;
+      letter-spacing: 0.3px;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary); flex: 1; justify-content: center;
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(230, 126, 34, 0.25); background: #d35400; }
+    .btn-secondary {
+      background: var(--surface); color: var(--on-surface-variant);
+      border: 1.5px solid var(--outline-variant);
+    }
+    .btn-secondary:hover { background: var(--surface-variant); color: var(--on-background); }
+    .btn-print {
+      background: var(--green-2); color: #fff;
+      border: none;
+    }
+    .btn-print:hover { background: var(--green-1); transform: translateY(-2px); }
+
+    /* ─── SECTION PAGES ───────────────────────────────────────────────────────── */
+    .page { display: none; }
+    .page.active { display: block; animation: fadeSlide 0.4s ease; }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ─── REPORT ──────────────────────────────────────────────────────────────── */
+    .report-header {
+      text-align: center; padding: 44px 36px 36px;
+      background: var(--surface-variant);
+      border-radius: var(--radius); border: 1px solid var(--outline-variant);
+      margin-bottom: 24px; position: relative; overflow: hidden;
+      box-shadow: var(--shadow-premium);
+    }
+    .report-name {
+      font-family: 'EB Garamond', serif;
+      font-size: 2.2rem; font-weight: 600;
+      color: var(--on-background); margin-bottom: 4px;
+    }
+    .report-date { font-size: 0.82rem; color: var(--on-surface-variant); margin-bottom: 18px; }
+    .score-ring-wrap {
+      display: flex; justify-content: center; align-items: center;
+      flex-direction: column; margin: 10px 0 20px;
+    }
+    .score-ring {
+      width: 130px; height: 130px; position: relative;
+    }
+    .score-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .score-ring-val {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+    }
+    .score-num {
+      font-size: 2.4rem; font-weight: 800;
+      color: var(--primary); line-height: 1;
+    }
+    .score-label { font-size: 0.7rem; color: var(--on-surface-variant); letter-spacing: 1px; font-weight: 700; }
+    .score-tag {
+      margin-top: 10px; padding: 5px 16px; border-radius: 50px;
+      font-size: 0.85rem; font-weight: 700; letter-spacing: 0.5px;
+    }
+
+    .kpi-row {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(175px,1fr)); gap: 14px;
+      margin-bottom: 24px;
+    }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--outline-variant);
+      border-radius: 12px; padding: 18px 16px;
+      display: flex; flex-direction: column; gap: 6px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; color: var(--on-surface-variant); font-weight: 700; }
+    .kpi-val {
+      font-size: 1.35rem; font-weight: 800;
+      color: var(--primary);
+    }
+    .kpi-sub { font-size: 0.78rem; color: var(--on-surface-variant); }
+
+    .report-section {
+      background: var(--surface); border: 1px solid var(--outline-variant);
+      border-radius: var(--radius); margin-bottom: 18px; overflow: hidden;
+      box-shadow: var(--shadow-premium);
+    }
+    .report-section-head {
+      padding: 16px 22px; display: flex; align-items: center; gap: 12px;
+      border-bottom: 1px solid var(--outline-variant);
+      background: var(--surface-variant);
+    }
+    .report-section-icon { font-size: 1.3rem; }
+    .report-section-title { font-family: 'EB Garamond', serif; font-weight: 600; font-size: 1.25rem; color: var(--on-background); }
+    .report-section-body { padding: 22px; }
+
+    .insight-list { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+    .insight-item {
+      display: flex; gap: 12px; align-items: flex-start;
+      padding: 12px; border-radius: 8px;
+      background: var(--background);
+      border: 1px solid var(--outline-variant);
+    }
+    .insight-bullet {
+      width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 0.75rem;
+      margin-top: 1px; font-weight: bold;
+    }
+    .bullet-green { background: var(--green-light); color: var(--green-1); }
+    .bullet-gold  { background: var(--primary-fixed); color: var(--primary-container); }
+    .bullet-red   { background: var(--red-light);  color: var(--red); }
+    .bullet-blue  { background: var(--blue-light); color: var(--blue); }
+    .insight-text { font-size: 0.9rem; color: var(--on-background); line-height: 1.55; }
+
+    /* BAR CHART */
+    .bar-chart { display: flex; flex-direction: column; gap: 12px; }
+    .bar-row { display: flex; flex-direction: column; gap: 5px; }
+    .bar-label { display: flex; justify-content: space-between; font-size: 0.82rem; font-weight: 600; color: var(--on-surface-variant); }
+    .bar-label span:last-child { color: var(--primary); font-weight: 700; }
+    .bar-track {
+      height: 8px; background: var(--surface-variant); border-radius: 50px; overflow: hidden;
+      border: 1px solid var(--outline-variant);
+    }
+    .bar-fill {
+      height: 100%; border-radius: 50px;
+      background: linear-gradient(90deg, var(--primary-container), var(--primary));
+      transition: width 1.2s cubic-bezier(0.22,1,0.36,1);
+    }
+
+    /* ─── 10-YEAR PLAN TABLE & ROADMAP ───────────────────────────────────────── */
+    .alloc-card-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px;
+    }
+    .alloc-card {
+      background: var(--surface); border: 1.5px solid var(--outline-variant);
+      border-radius: 8px; padding: 12px; text-align: center;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .alloc-val { font-size: 1.1rem; font-weight: 700; color: var(--primary); }
+    .alloc-lbl { font-size: 0.72rem; color: var(--on-surface-variant); font-weight: 600; text-transform: uppercase; }
+    .alloc-desc { font-size: 0.78rem; font-weight: 600; color: var(--on-background); }
+
+    .plan-table {
+      width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem; margin-top: 10px;
+    }
+    .plan-table th, .plan-table td {
+      padding: 10px 12px; border-bottom: 1px solid var(--outline-variant);
+    }
+    .plan-table th { background: var(--surface-variant); font-weight: 700; color: var(--on-surface-variant); }
+    .plan-table tr:hover { background: rgba(230, 126, 34, 0.03); }
+
+    /* ACTION PLAN */
+    .action-list { display: flex; flex-direction: column; gap: 10px; }
+    .action-item {
+      display: flex; gap: 14px; align-items: flex-start;
+      padding: 14px; border-radius: 10px;
+      border: 1px solid var(--outline-variant);
+      background: var(--background);
+    }
+    .action-num {
+      width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+      background: var(--primary);
+      color: var(--on-primary); font-weight: 800; font-size: 0.85rem;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .action-content { flex: 1; }
+    .action-title { font-weight: 700; font-size: 0.95rem; margin-bottom: 3px; color: var(--on-background); }
+    .action-desc { font-size: 0.83rem; color: var(--on-surface-variant); }
+    .action-priority {
+      font-size: 0.7rem; font-weight: 700; padding: 3px 9px; border-radius: 50px;
+    }
+    .priority-high { background: var(--red-light); color: var(--red); }
+    .priority-med  { background: var(--primary-fixed); color: var(--primary-container); }
+    .priority-low  { background: var(--green-light); color: var(--green-2); }
+
+    .disclaimer {
+      text-align: center; font-size: 0.78rem; color: var(--on-surface-variant);
+      margin-top: 28px; padding: 16px; border-radius: 10px;
+      background: var(--surface-variant); border: 1px dashed var(--outline-variant);
+      line-height: 1.7;
+    }
+
+    /* ─── LOADING ─────────────────────────────────────────────────────────────── */
+    #loadingPage {
+      text-align: center; padding: 80px 20px;
+    }
+    .spinner {
+      width: 70px; height: 70px; margin: 0 auto 24px;
+      position: relative;
+    }
+    .spinner::before, .spinner::after {
+      content: ''; position: absolute; border-radius: 50%;
+    }
+    .spinner::before {
+      inset: 0; border: 3px solid var(--outline-variant);
+      border-top-color: var(--primary);
+      animation: spin 1s linear infinite;
+    }
+    .spinner::after {
+      inset: 10px; border: 3px solid var(--outline-variant);
+      border-bottom-color: var(--primary-container);
+      animation: spin 1.4s linear infinite reverse;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-title { font-size: 1.3rem; font-weight: 700; margin-bottom: 8px; color: var(--on-background); }
+    .loading-steps { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+    .loading-step {
+      font-size: 0.85rem; color: var(--on-surface-variant); display: flex; align-items: center; gap: 8px;
+      opacity: 0; animation: fadeIn 0.4s ease forwards;
+    }
+    .loading-step .dot-anim {
+      width: 8px; height: 8px; background: var(--primary); border-radius: 50%;
+      animation: pulse 1s ease infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.7)} }
+    @keyframes fadeIn { to { opacity: 1; } }
+
+    /* ─── PRINT ───────────────────────────────────────────────────────────────── */
+    @media print {
+      body { background: #fff !important; color: #111 !important; }
+      .bg-elements, .steps-bar, .btn-row, .header, .theme-toggle-wrap { display: none !important; }
+      .card, .report-header, .report-section, .kpi-card { box-shadow: none !important; border: 1px solid #ddd !important; background: #fff !important; }
+      .report-name, .kpi-val, .score-num { color: #111 !important; }
+    }
+
+    /* ─── RESPONSIVE ──────────────────────────────────────────────────────────── */
+    @media (max-width: 640px) {
+      .card { padding: 22px 16px; }
+      .btn-row { flex-direction: column; }
+      .kpi-row { grid-template-columns: 1fr 1fr; }
+      .report-header { padding: 28px 16px 24px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Celestial glowing elements -->
+<div class="bg-elements">
+  <div class="celestial-glow glow-1"></div>
+  <div class="celestial-glow glow-2"></div>
+</div>
+
+<!-- Theme toggle button -->
+<div class="theme-toggle-wrap">
+  <button class="theme-btn" id="themeToggleBtn" onclick="toggleTheme()">
+    <span id="themeToggleIcon">☀️</span> <span id="themeToggleText">Light Theme</span>
+  </button>
+</div>
+
+<div class="container">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="logo-badge">
+      <span>💰</span> JyotishaSutra AI Finance Tools
+    </div>
+    <h1>Wealth <span>Analyser</span></h1>
+    <p>Get a classical and practical financial roadmap aligned with your assets, goals, and risk profile. Delivered instantly.</p>
+    <div class="pill-row">
+      <div class="pill"><span>📋</span> 3-Step Analysis</div>
+      <div class="pill"><span>⚡</span> Real-time Summary</div>
+      <div class="pill"><span>🔒</span> Fully Offline &amp; Private</div>
+      <div class="pill"><span>📄</span> Export to PDF</div>
+    </div>
+  </div>
+
+  <!-- STEP INDICATOR -->
+  <div class="steps-bar" id="stepsBar">
+    <div class="step-dot active" id="s1">
+      <div class="dot">1</div>
+      <div class="label">Personal</div>
+    </div>
+    <div class="step-line" id="l1"></div>
+    <div class="step-dot" id="s2">
+      <div class="dot">2</div>
+      <div class="label">Finances</div>
+    </div>
+    <div class="step-line" id="l2"></div>
+    <div class="step-dot" id="s3">
+      <div class="dot">3</div>
+      <div class="label">Goals</div>
+    </div>
+  </div>
+
+  <!-- PAGE 1 — PERSONAL DETAILS -->
+  <div class="page active" id="page1">
+    <div class="card">
+      <div class="card-title"><span class="icon">👤</span> Personal Details</div>
+      <div class="card-subtitle">Tell us about yourself so we can customize your wealth plan.</div>
+
+      <div class="form-grid">
+        <div class="field" id="f-name">
+          <label>Full Name <span class="req">*</span></label>
+          <input type="text" id="inp-name" placeholder="e.g. Rahul Sharma" autocomplete="name" />
+          <span class="error-msg">Name is required.</span>
+        </div>
+        <div class="field" id="f-age">
+          <label>Age <span class="req">*</span></label>
+          <input type="number" id="inp-age" placeholder="e.g. 35" min="18" max="90" />
+          <span class="error-msg">Enter a valid age (18–90).</span>
+        </div>
+        <div class="field">
+          <label>Gender</label>
+          <select id="inp-gender">
+            <option value="">Prefer not to say</option>
+            <option>Male</option>
+            <option>Female</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Marital Status</label>
+          <select id="inp-marital">
+            <option value="">Select...</option>
+            <option>Single</option>
+            <option>Married</option>
+            <option>Divorced</option>
+            <option>Widowed</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Number of Dependants</label>
+          <input type="number" id="inp-dependants" placeholder="e.g. 2" min="0" max="20" value="0" />
+        </div>
+        <div class="field">
+          <label>City / Region</label>
+          <input type="text" id="inp-city" placeholder="e.g. Mumbai" />
+        </div>
+        <div class="field span-2">
+          <label>Occupation / Profession</label>
+          <select id="inp-occupation">
+            <option value="">Select your occupation...</option>
+            <optgroup label="Employed">
+              <option>Salaried Employee (Private)</option>
+              <option>Government / PSU Employee</option>
+              <option>Senior Manager / Executive</option>
+            </optgroup>
+            <optgroup label="Self-Employed">
+              <option>Business Owner / Entrepreneur</option>
+              <option>Freelancer / Consultant</option>
+              <option>Professional (Doctor/CA/Lawyer)</option>
+            </optgroup>
+            <optgroup label="Other">
+              <option>Retired</option>
+              <option>Homemaker / Dependent</option>
+              <option>Student</option>
+            </optgroup>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="goTo(2)">Continue → Financial Details</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 2 — FINANCIAL DETAILS -->
+  <div class="page" id="page2">
+    <div class="card">
+      <div class="card-title"><span class="icon">💹</span> Financial Details</div>
+      <div class="card-subtitle">Your assets and liabilities help us calculate your true Net Worth.</div>
+
+      <div class="form-grid">
+        <div class="field" id="f-income">
+          <label>Monthly Income (₹) <span class="req">*</span></label>
+          <input type="number" id="inp-income" placeholder="e.g. 75000" min="0" />
+          <span class="error-msg">Please enter your monthly income.</span>
+        </div>
+        <div class="field">
+          <label>Monthly Expenses (₹) <span class="req">*</span></label>
+          <input type="number" id="inp-expenses" placeholder="e.g. 40000" min="0" />
+          <span class="error-msg">Please enter your monthly expenses.</span>
+        </div>
+        <div class="field">
+          <label>Total Savings / Bank Balance (₹)</label>
+          <input type="number" id="inp-savings" placeholder="e.g. 500000" min="0" value="0" />
+        </div>
+        <div class="field">
+          <label>Total Investments (₹)</label>
+          <input type="number" id="inp-investments" placeholder="e.g. 300000" min="0" value="0" />
+        </div>
+        <div class="field">
+          <label>Property / Real Estate Value (₹)</label>
+          <input type="number" id="inp-property" placeholder="e.g. 2000000" min="0" value="0" />
+        </div>
+        <div class="field">
+          <label>Total Liabilities / Loans (₹)</label>
+          <input type="number" id="inp-liabilities" placeholder="e.g. 400000" min="0" value="0" />
+        </div>
+        <div class="field">
+          <label>EMI / Loan Repayments Monthly (₹)</label>
+          <input type="number" id="inp-emi" placeholder="e.g. 15000" min="0" value="0" />
+        </div>
+        <div class="field">
+          <label>Insurance Coverage</label>
+          <select id="inp-insurance">
+            <option value="none">No Insurance</option>
+            <option value="term">Term Life Only</option>
+            <option value="health">Health Only</option>
+            <option value="both">Both Life & Health</option>
+            <option value="full">Full Coverage (Life, Health, Vehicle)</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-top:20px;">
+        <label style="display:block;margin-bottom:12px;">Where do you currently invest? (Select all that apply)</label>
+        <div class="check-grid" id="inv-checkboxes">
+          <label class="check-item" onclick="toggleCheck(this)">
+            <input type="checkbox" value="fd" /><div class="check-box">✓</div><span class="check-label">🏦 FD / RD</span>
+          </label>
+          <label class="check-item" onclick="toggleCheck(this)">
+            <input type="checkbox" value="mf" /><div class="check-box">✓</div><span class="check-label">📊 Mutual Funds</span>
+          </label>
+          <label class="check-item" onclick="toggleCheck(this)">
+            <input type="checkbox" value="stocks" /><div class="check-box">✓</div><span class="check-label">📈 Direct Stocks</span>
+          </label>
+          <label class="check-item" onclick="toggleCheck(this)">
+            <input type="checkbox" value="ppf" /><div class="check-box">✓</div><span class="check-label">🏛️ PPF / EPF</span>
+          </label>
+          <label class="check-item" onclick="toggleCheck(this)">
+            <input type="checkbox" value="gold" /><div class="check-box">✓</div><span class="check-label">🥇 Gold / SGBs</span>
+          </label>
+          <label class="check-item" onclick="toggleCheck(this)">
+            <input type="checkbox" value="realestate" /><div class="check-box">✓</div><span class="check-label">🏠 Real Estate</span>
+          </label>
+          <label class="check-item" onclick="toggleCheck(this)">
+            <input type="checkbox" value="crypto" /><div class="check-box">✓</div><span class="check-label">₿ Crypto</span>
+          </label>
+          <label class="check-item" onclick="toggleCheck(this)">
+            <input type="checkbox" value="none" /><div class="check-box">✓</div><span class="check-label">❌ Not investing</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="goTo(1)">← Back</button>
+        <button class="btn btn-primary" onclick="goTo(3)">Continue → Goals & Risk</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 3 — GOALS & RISK -->
+  <div class="page" id="page3">
+    <div class="card">
+      <div class="card-title"><span class="icon">🎯</span> Goals & Risk Profile</div>
+      <div class="card-subtitle">Select your targets to evaluate goal feasibility and SIP requirement.</div>
+
+      <div class="form-grid">
+        <div class="field span-2">
+          <label>Primary Financial Goal <span class="req">*</span></label>
+          <select id="inp-goal">
+            <option value="">Select your main goal...</option>
+            <option value="retire">Early Retirement</option>
+            <option value="home">Buy a Home</option>
+            <option value="education">Child's Education</option>
+            <option value="wealth">Grow Wealth / FIRE</option>
+            <option value="business">Start / Scale a Business</option>
+            <option value="travel">Travel / Experiences</option>
+            <option value="emergency">Build Emergency Fund</option>
+            <option value="debt">Pay Off Debt</option>
+          </select>
+          <span class="error-msg">Please select a goal.</span>
+        </div>
+        <div class="field">
+          <label>Target Amount (₹)</label>
+          <input type="number" id="inp-target" placeholder="e.g. 10000000" min="0" />
+        </div>
+        <div class="field">
+          <label>Timeframe (Years)</label>
+          <input type="number" id="inp-timeframe" placeholder="e.g. 10" min="1" max="40" />
+        </div>
+        <div class="field span-2">
+          <label>Risk Tolerance</label>
+          <div class="range-wrap">
+            <input type="range" id="inp-risk" min="1" max="10" value="5" oninput="updateRisk(this.value)" />
+            <div class="range-val" id="riskLabel">5 / 10 — Moderate</div>
+          </div>
+          <div class="hint">1 = Very Conservative · 10 = Very Aggressive (High Equity)</div>
+        </div>
+        <div class="field span-2">
+          <label>Current Financial Challenges (optional)</label>
+          <textarea id="inp-challenges" placeholder="e.g. High EMIs, irregular income, want to start investing but unsure where…"></textarea>
+        </div>
+        <div class="field span-2">
+          <label>Additional Notes (optional)</label>
+          <textarea id="inp-notes" placeholder="Any other details you want considered…"></textarea>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="goTo(2)">← Back</button>
+        <button class="btn btn-primary" onclick="generateReport()">⚡ Generate Wealth Report</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOADING PAGE -->
+  <div class="page" id="loadingPage">
+    <div style="text-align:center; padding:80px 20px;">
+      <div class="spinner"></div>
+      <div class="loading-title" style="margin-bottom:20px;">Analysing your financial dharma…</div>
+      <div class="loading-steps" id="loadingSteps"></div>
+    </div>
+  </div>
+
+  <!-- REPORT PAGE -->
+  <div class="page" id="reportPage">
+
+    <!-- Report header with score ring -->
+    <div class="report-header">
+      <div class="report-date" id="rpt-date"></div>
+      <div class="report-name" id="rpt-name"></div>
+      <div style="color:var(--on-surface-variant);font-size:0.88rem;margin-bottom:18px;font-weight:600;" id="rpt-tagline"></div>
+      <div class="score-ring-wrap">
+        <div class="score-ring">
+          <svg viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="44" fill="none" stroke="var(--outline-variant)" stroke-width="8"/>
+            <circle cx="50" cy="50" r="44" fill="none" stroke="var(--primary)" stroke-width="8"
+              stroke-linecap="round" stroke-dasharray="276.46" id="scoreCircle" stroke-dashoffset="276.46"/>
+          </svg>
+          <div class="score-ring-val">
+            <div class="score-num" id="rpt-score">0</div>
+            <div class="score-label">WEALTH SCORE</div>
+          </div>
+        </div>
+        <div class="score-tag" id="rpt-score-tag"></div>
+      </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-row" id="kpiRow"></div>
+
+    <!-- Net Worth Breakdown -->
+    <div class="report-section">
+      <div class="report-section-head">
+        <span class="report-section-icon">🏦</span>
+        <span class="report-section-title">Net Worth Breakdown</span>
+      </div>
+      <div class="report-section-body">
+        <div class="bar-chart" id="networthBars"></div>
+      </div>
+    </div>
+
+    <!-- Cash Flow & Savings Analysis -->
+    <div class="report-section">
+      <div class="report-section-head">
+        <span class="report-section-icon">💸</span>
+        <span class="report-section-title">Cash Flow &amp; Savings Analysis</span>
+      </div>
+      <div class="report-section-body">
+        <ul class="insight-list" id="cashflowInsights"></ul>
+      </div>
+    </div>
+
+    <!-- Risk Profile -->
+    <div class="report-section">
+      <div class="report-section-head">
+        <span class="report-section-icon">⚖️</span>
+        <span class="report-section-title">Risk Profile &amp; Investment Fit</span>
+      </div>
+      <div class="report-section-body" id="riskBody"></div>
+    </div>
+
+    <!-- 10-YEAR STRATEGIC PLAN SECTION -->
+    <div class="report-section">
+      <div class="report-section-head">
+        <span class="report-section-icon">📅</span>
+        <span class="report-section-title">10-Year Wealth &amp; Investment Blueprint</span>
+      </div>
+      <div class="report-section-body">
+        <div style="background:var(--surface-variant); border:1px solid var(--outline-variant); border-radius:10px; padding:18px; margin-bottom:24px;">
+          <h4 style="font-family:'EB Garamond', serif; font-size:1.2rem; color:var(--primary); margin-bottom:12px; font-weight:600;">Recommended Monthly Allocation of Surplus</h4>
+          <div class="alloc-card-grid" id="allocCards"></div>
+        </div>
+
+        <h4 style="font-family:'EB Garamond', serif; font-size:1.2rem; color:var(--primary); margin-bottom:12px; font-weight:600;">10-Year Wealth Projection (assuming 10% annual savings step-up)</h4>
+        <div style="overflow-x:auto;" class="custom-scrollbar">
+          <table class="plan-table">
+            <thead>
+              <tr>
+                <th>Year</th>
+                <th>Monthly Surplus</th>
+                <th>Total Annual Added</th>
+                <th>Investment Growth</th>
+                <th style="text-align:right;">Projected Net Worth</th>
+              </tr>
+            </thead>
+            <tbody id="projectionBody"></tbody>
+          </table>
+        </div>
+
+        <h4 style="font-family:'EB Garamond', serif; font-size:1.2rem; color:var(--primary); margin-top:28px; margin-bottom:14px; font-weight:600;">Year-by-Year Saving &amp; Investment Implementation</h4>
+        <ul class="insight-list" id="planTimelineList"></ul>
+      </div>
+    </div>
+
+    <!-- Goal Analysis -->
+    <div class="report-section">
+      <div class="report-section-head">
+        <span class="report-section-icon">🎯</span>
+        <span class="report-section-title">Goal Feasibility &amp; SIP Calculator</span>
+      </div>
+      <div class="report-section-body">
+        <ul class="insight-list" id="goalInsights"></ul>
+      </div>
+    </div>
+
+    <!-- Strengths & Gaps -->
+    <div class="report-section">
+      <div class="report-section-head">
+        <span class="report-section-icon">🔍</span>
+        <span class="report-section-title">Financial Strengths &amp; Gaps</span>
+      </div>
+      <div class="report-section-body">
+        <ul class="insight-list" id="strengthGaps"></ul>
+      </div>
+    </div>
+
+    <!-- Action Plan -->
+    <div class="report-section">
+      <div class="report-section-head">
+        <span class="report-section-icon">🗺️</span>
+        <span class="report-section-title">Personalised Action Plan</span>
+      </div>
+      <div class="report-section-body">
+        <div class="action-list" id="actionPlan"></div>
+      </div>
+    </div>
+
+    <!-- Buttons -->
+    <div class="btn-row" style="margin-top:28px;">
+      <button class="btn btn-secondary" onclick="goTo(1); resetForm();">🔄 Start New Analysis</button>
+      <button class="btn btn-print" onclick="window.print()">🖨️ Print / Save as PDF</button>
+    </div>
+
+    <div class="disclaimer">
+      ⚠️ <strong>Disclaimer:</strong> This Wealth Analyser report is based on user inputs for educational purposes only.
+      It does not constitute official financial advice or registered SEBI advisory. Please consult a qualified planner before investing.
+    </div>
+
+  </div><!-- end reportPage -->
+
+</div><!-- end container -->
+
+<script>
+// ──────────────────────────────────────────────────────
+// UTILITIES & STATE
+// ──────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const fmtL = n => {
+  const v = Math.abs(Number(n));
+  const sign = n < 0 ? '-' : '';
+  if(v >= 1e7) return sign + '₹' + (v/1e7).toFixed(2) + ' Cr';
+  if(v >= 1e5) return sign + '₹' + (v/1e5).toFixed(2) + ' L';
+  return sign + '₹' + v.toLocaleString('en-IN');
+};
+
+function toggleTheme() {
+  const isDark = document.body.classList.toggle('dark');
+  $('themeToggleIcon').textContent = isDark ? '🌙' : '☀️';
+  $('themeToggleText').textContent = isDark ? 'Dark Theme' : 'Light Theme';
+}
+
+function toggleCheck(el) {
+  el.classList.toggle('selected');
+  el.querySelector('input').checked = el.classList.contains('selected');
+}
+
+function updateRisk(v) {
+  const labels = ['','Very Conservative','Conservative','Mostly Conservative',
+    'Moderate-Conservative','Moderate','Moderate-Aggressive','Aggressive','Mostly Aggressive','Very Aggressive','Ultra Aggressive'];
+  $('riskLabel').textContent = v + ' / 10 — ' + labels[v];
+}
+
+// ──────────────────────────────────────────────────────
+// NAVIGATION & STEPS
+// ──────────────────────────────────────────────────────
+function goTo(step) {
+  if(step === 2 && !validatePage1()) return;
+  if(step === 3 && !validatePage2()) return;
+
+  ['page1','page2','page3','loadingPage','reportPage'].forEach(p => $(p).classList.remove('active'));
+  const map = {1:'page1',2:'page2',3:'page3'};
+  if(map[step]) { $(map[step]).classList.add('active'); }
+
+  for(let i=1;i<=3;i++){
+    const dot = $('s'+i), line = $('l'+i);
+    dot.classList.remove('active','done');
+    if(line) line.classList.remove('done');
+    if(i < step){ dot.classList.add('done'); if(line) line.classList.add('done'); }
+    else if(i === step){ dot.classList.add('active'); }
+  }
+  $('stepsBar').style.display = step > 3 ? 'none' : 'flex';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function validatePage1(){
+  let ok = true;
+  const name = $('inp-name').value.trim();
+  const age  = parseInt($('inp-age').value);
+  setErr('f-name', !name); if(!name) ok=false;
+  setErr('f-age', isNaN(age)||age<18||age>90); if(isNaN(age)||age<18||age>90) ok=false;
+  return ok;
+}
+function validatePage2(){
+  let ok = true;
+  const inc = parseFloat($('inp-income').value);
+  const exp = parseFloat($('inp-expenses').value);
+  setErr('f-income', isNaN(inc)||inc<=0); if(isNaN(inc)||inc<=0) ok=false;
+  return ok;
+}
+function setErr(fieldId, hasErr){
+  const f = $(fieldId);
+  if(!f) return;
+  f.classList.toggle('has-error', hasErr);
+}
+
+// ──────────────────────────────────────────────────────
+// ANALYSIS & REPORT
+// ──────────────────────────────────────────────────────
+function generateReport(){
+  if(!validatePage2()) return;
+  const goal = $('inp-goal').value;
+  setErr('inp-goal', !goal);
+  if(!goal){ $('inp-goal').parentElement.classList.add('has-error'); return; }
+
+  // Show loading
+  goTo(4);
+  const steps = ['Gathering financial data…','Evaluating net worth…','Assessing cash flow dharma…','Profiling risk tolerance…','Calculating target goal SIP…','Generating 10-year wealth projection…','Finalising report…'];
+  const list = $('loadingSteps');
+  list.innerHTML = '';
+  steps.forEach((s,i) => {
+    const el = document.createElement('div');
+    el.className = 'loading-step';
+    el.style.animationDelay = (i*0.45)+'s';
+    el.innerHTML = `<div class="dot-anim"></div> ${s}`;
+    list.appendChild(el);
+  });
+
+  setTimeout(() => {
+    $('loadingPage').classList.remove('active');
+    buildReport();
+    $('reportPage').classList.add('active');
+    window.scrollTo({top:0,behavior:'smooth'});
+    animateScore();
+    animateBars();
+  }, 3400);
+}
+
+function collect(){
+  const checks = [...document.querySelectorAll('#inv-checkboxes .check-item.selected')]
+    .map(el => el.querySelector('input').value);
+  return {
+    name: $('inp-name').value.trim(),
+    age: parseInt($('inp-age').value)||30,
+    gender: $('inp-gender').value,
+    marital: $('inp-marital').value,
+    dependants: parseInt($('inp-dependants').value)||0,
+    city: $('inp-city').value.trim(),
+    occupation: $('inp-occupation').value,
+    income: parseFloat($('inp-income').value)||0,
+    expenses: parseFloat($('inp-expenses').value)||0,
+    savings: parseFloat($('inp-savings').value)||0,
+    investments: parseFloat($('inp-investments').value)||0,
+    property: parseFloat($('inp-property').value)||0,
+    liabilities: parseFloat($('inp-liabilities').value)||0,
+    emi: parseFloat($('inp-emi').value)||0,
+    insurance: $('inp-insurance').value,
+    invTypes: checks,
+    goal: $('inp-goal').value,
+    target: parseFloat($('inp-target').value)||0,
+    timeframe: parseInt($('inp-timeframe').value)||10,
+    risk: parseInt($('inp-risk').value)||5,
+    challenges: $('inp-challenges').value.trim(),
+    notes: $('inp-notes').value.trim(),
+  };
+}
+
+function calcScore(d){
+  let s = 0;
+  const sr = d.income > 0 ? (d.income - d.expenses) / d.income : 0;
+  if(sr >= 0.40) s += 20; else if(sr >= 0.25) s += 14; else if(sr >= 0.10) s += 8; else s += 2;
+
+  const nw = d.savings + d.investments + d.property - d.liabilities;
+  const annualInc = d.income * 12;
+  const nwRatio = annualInc > 0 ? nw / annualInc : 0;
+  if(nwRatio >= 5) s += 20; else if(nwRatio >= 2) s += 14; else if(nwRatio >= 0.5) s += 9; else if(nw > 0) s += 4;
+
+  const dti = d.income > 0 ? d.emi / d.income : 0;
+  if(dti === 0) s += 15; else if(dti <= 0.2) s += 12; else if(dti <= 0.35) s += 7; else s += 2;
+
+  const insMap = {none:0, term:5, health:5, both:10, full:15};
+  s += insMap[d.insurance] || 0;
+
+  const inv = d.invTypes.filter(i=>i!=='none').length;
+  if(inv >= 4) s += 15; else if(inv >= 2) s += 10; else if(inv === 1) s += 5;
+
+  const emergMonths = d.expenses > 0 ? d.savings / d.expenses : 0;
+  if(emergMonths >= 6) s += 15; else if(emergMonths >= 3) s += 10; else if(emergMonths >= 1) s += 5;
+
+  return Math.min(100, Math.round(s));
+}
+
+function scoreTag(s){
+  if(s >= 80) return {tag:'Excellent Dharma 🌟', bg:'var(--green-light)', color:'var(--green-1)'};
+  if(s >= 65) return {tag:'Good Foundation 👍', bg:'var(--primary-fixed)', color:'var(--primary-container)'};
+  if(s >= 45) return {tag:'Attention Required ⚡', bg:'var(--primary-fixed)', color:'var(--primary)'};
+  return {tag:'Action Required Urgent ⚠️', bg:'var(--red-light)', color:'var(--red)'};
+}
+
+function buildReport(){
+  const d = collect();
+  const score = calcScore(d);
+  const st = scoreTag(score);
+  const nw = d.savings + d.investments + d.property - d.liabilities;
+  const monthlySurplus = d.income - d.expenses - d.emi;
+  const savingsRate = d.income > 0 ? ((d.income - d.expenses - d.emi) / d.income * 100) : 0;
+  const dti = d.income > 0 ? (d.emi / d.income * 100) : 0;
+  const emergMonths = d.expenses > 0 ? d.savings / d.expenses : 0;
+
+  // Header Details
+  const now = new Date();
+  $('rpt-date').textContent = 'Plan Generated: ' + now.toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'}) + ' at ' + now.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+  $('rpt-name').textContent = d.name + "'s Wealth Blueprint";
+  $('rpt-tagline').textContent = (d.city ? d.city + ' · ' : '') + (d.occupation || '') + ' · Age ' + d.age;
+  window._scoreTarget = score;
+
+  const tag = $('rpt-score-tag');
+  tag.textContent = st.tag;
+  tag.style.background = st.bg;
+  tag.style.color = st.color;
+
+  // KPIs
+  const kpis = [
+    { label:'Net Worth', val: fmtL(nw), sub: nw < 0 ? 'Liabilities exceed assets' : 'Total assets minus debts' },
+    { label:'Monthly Surplus', val: fmtL(monthlySurplus), sub: monthlySurplus >= 0 ? 'Available for investing' : 'Cash flow deficit' },
+    { label:'Savings Rate', val: savingsRate.toFixed(1) + '%', sub: savingsRate >= 25 ? 'Strong saving discipline' : 'Target: ≥25%' },
+    { label:'Debt-to-Income', val: dti.toFixed(1) + '%', sub: dti <= 30 ? 'Healthy debt limit' : 'High EMI load' },
+    { label:'Emergency Fund', val: emergMonths.toFixed(1) + ' mo', sub: emergMonths >= 6 ? 'Fully covered' : 'Target: 6 months' },
+    { label:'Wealth Score', val: score + '/100', sub: st.tag },
+  ];
+  $('kpiRow').innerHTML = kpis.map(k => `
+    <div class="kpi-card">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-val">${k.val}</div>
+      <div class="kpi-sub">${k.sub}</div>
+    </div>`).join('');
+
+  // Net Worth Chart
+  const totalAssets = d.savings + d.investments + d.property;
+  const bars = [
+    { label:'Savings & Bank Balance', val: d.savings, pct: totalAssets > 0 ? d.savings/totalAssets*100 : 0 },
+    { label:'Total Investments', val: d.investments, pct: totalAssets > 0 ? d.investments/totalAssets*100 : 0 },
+    { label:'Property / Real Estate', val: d.property, pct: totalAssets > 0 ? d.property/totalAssets*100 : 0 },
+    { label:'Total Liabilities (Debt)', val: -d.liabilities, pct: totalAssets > 0 ? Math.min(d.liabilities/totalAssets*100,100) : 0, neg:true },
+  ];
+  $('networthBars').innerHTML = bars.map(b => `
+    <div class="bar-row">
+      <div class="bar-label">
+        <span>${b.label}</span>
+        <span style="color:${b.neg?'var(--red)':'var(--primary)'}">${b.neg?'-':''}${fmtL(Math.abs(b.val))}</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" data-pct="${b.pct}" style="width:0%;background:${b.neg?'linear-gradient(90deg,#e85555,#b83232)':'linear-gradient(90deg,var(--primary-container),var(--primary))'}"></div>
+      </div>
+    </div>`).join('');
+
+  // Cash Flow insights
+  const cfInsights = [];
+  if(monthlySurplus > 0) cfInsights.push({c:'green', icon:'✓', t:`Monthly surplus of <strong>${fmtL(monthlySurplus)}</strong> is available for wealth building.`});
+  else cfInsights.push({c:'red', icon:'✕', t:`You have a monthly deficit of <strong>${fmtL(Math.abs(monthlySurplus))}</strong>. Please review expenses immediately.`});
+
+  if(savingsRate >= 30) cfInsights.push({c:'green', icon:'✓', t:`Excellent savings rate of <strong>${savingsRate.toFixed(1)}%</strong>. Keep compounding!`});
+  else if(savingsRate >= 15) cfInsights.push({c:'gold', icon:'⚡', t:`Savings rate of <strong>${savingsRate.toFixed(1)}%</strong> is average. Plan to step up towards 25–30%.`});
+  else cfInsights.push({c:'red', icon:'⚠', t:`Low savings rate of <strong>${savingsRate.toFixed(1)}%</strong>. Track discretionary spends.`});
+
+  if(dti > 40) cfInsights.push({c:'red', icon:'⚠', t:`High EMI load (<strong>${dti.toFixed(1)}%</strong>). Prioritise debt prepayment.`});
+  else if(dti > 0) cfInsights.push({c:'green', icon:'✓', t:`EMI load of <strong>${dti.toFixed(1)}%</strong> is within healthy range.`});
+  else cfInsights.push({c:'green', icon:'✓', t:`Completely debt-free! Full surplus is available to compound.`});
+
+  if(emergMonths < 3) cfInsights.push({c:'red', icon:'🚨', t:`Low emergency fund (<strong>${emergMonths.toFixed(1)} months</strong>). Build up to 6 months immediately.`});
+  else if(emergMonths >= 6) cfInsights.push({c:'green', icon:'✓', t:`Strong emergency cover of <strong>${emergMonths.toFixed(1)} months</strong>.`});
+  else cfInsights.push({c:'gold', icon:'⚡', t:`Emergency cover is <strong>${emergMonths.toFixed(1)} months</strong>. Target is 6 months.`});
+
+  $('cashflowInsights').innerHTML = cfInsights.map(i => `
+    <li class="insight-item">
+      <div class="insight-bullet bullet-${i.c}">${i.icon}</div>
+      <div class="insight-text">${i.t}</div>
+    </li>`).join('');
+
+  // Risk & Fit
+  const rps = {
+    1:{name:'Ultra Conservative',desc:'FDs, Government Bonds, Liquid Funds, Gold.'},
+    2:{name:'Very Conservative',desc:'Short-duration Debt Funds, PPF, FDs.'},
+    3:{name:'Conservative',desc:'Equity Savings, Conservative Hybrid Funds, FDs.'},
+    4:{name:'Moderate Conservative',desc:'Balanced Advantage Funds, Large Cap Index + Debt.'},
+    5:{name:'Moderate',desc:'Flexi Cap, Large & Mid Cap, Nifty 50 Index Funds.'},
+    6:{name:'Moderate Aggressive',desc:'Diversified Equity, SIPs in Mid Cap & Index Funds.'},
+    7:{name:'Aggressive',desc:'Small & Mid Cap, Sectoral, International Mutual Funds.'},
+    8:{name:'Very Aggressive',desc:'Direct Stocks, Momentum portfolios, Thematic funds.'},
+    9:{name:'Ultra Aggressive',desc:'Concentrated Equity, High-Growth startups, Micro-caps.'},
+    10:{name:'Speculative',desc:'Derivatives, Crypto assets, High-risk trading.'},
+  };
+  const rp = rps[d.risk] || rps[5];
+  const colorRisk = d.risk <= 3 ? 'var(--blue)' : d.risk <= 6 ? 'var(--primary-container)' : 'var(--primary)';
+  $('riskBody').innerHTML = `
+    <ul class="insight-list">
+      <li class="insight-item">
+        <div class="insight-bullet bullet-gold">⚖️</div>
+        <div class="insight-text">Your profile is <strong style="color:${colorRisk}">${rp.name} (${d.risk}/10)</strong>.<br>Ideal fit: <strong>${rp.desc}</strong></div>
+      </li>
+      <li class="insight-item">
+        <div class="insight-bullet bullet-blue">ℹ️</div>
+        <div class="insight-text">
+          ${d.invTypes.length && !d.invTypes.includes('none')
+            ? `Your current asset coverage: <strong>${d.invTypes.join(', ').toUpperCase()}</strong>.`
+            : `You aren't investing yet. A simple SIP is recommended to combat inflation.`}
+        </div>
+      </li>
+    </ul>`;
+
+  // ── 10-YEAR SAVE & INVEST BLUEPRINT CALCULATIONS ──
+  const planReturn = d.risk <= 3 ? 0.08 : d.risk <= 6 ? 0.12 : 0.15; // Estimated return
+  
+  // Asset Allocation Split based on Risk profile
+  let eqPct = 60, dtPct = 30, gdPct = 10;
+  if(d.risk <= 3) { eqPct = 20; dtPct = 70; gdPct = 10; }
+  else if(d.risk >= 7) { eqPct = 80; dtPct = 10; gdPct = 10; }
+
+  const activeSurplus = Math.max(0, monthlySurplus);
+  const eqAmt = activeSurplus * (eqPct/100);
+  const dtAmt = activeSurplus * (dtPct/100);
+  const gdAmt = activeSurplus * (gdPct/100);
+
+  $('allocCards').innerHTML = `
+    <div class="alloc-card">
+      <div class="alloc-val">${eqPct}%</div>
+      <div class="alloc-lbl">Equity SIP</div>
+      <div class="alloc-desc">${fmtL(eqAmt)}/mo</div>
+    </div>
+    <div class="alloc-card">
+      <div class="alloc-val">${dtPct}%</div>
+      <div class="alloc-lbl">Debt &amp; PPF</div>
+      <div class="alloc-desc">${fmtL(dtAmt)}/mo</div>
+    </div>
+    <div class="alloc-card">
+      <div class="alloc-val">${gdPct}%</div>
+      <div class="alloc-lbl">Gold / SGBs</div>
+      <div class="alloc-desc">${fmtL(gdAmt)}/mo</div>
+    </div>
+  `;
+
+  // Build the 10-year projection table rows
+  let projectedNW = Math.max(0, nw); // Avoid negative start representing as positive wealth
+  let currentMonthlySIP = activeSurplus;
+  let tableRows = '';
+  
+  for(let year = 1; year <= 10; year++) {
+    const annualAdded = currentMonthlySIP * 12;
+    const growth = (projectedNW + (annualAdded / 2)) * planReturn; // Growth approximation mid-year
+    projectedNW = projectedNW + annualAdded + growth;
+
+    tableRows += `
+      <tr>
+        <td style="font-weight:700;">Year ${year}</td>
+        <td>${fmtL(currentMonthlySIP)}</td>
+        <td>${fmtL(annualAdded)}</td>
+        <td style="color:var(--green-1)">+${fmtL(growth)}</td>
+        <td style="text-align:right; font-weight:700; color:var(--primary)">${fmtL(projectedNW)}</td>
+      </tr>
+    `;
+
+    // 10% annual step-up in surplus (income growth + savings discipline)
+    currentMonthlySIP = currentMonthlySIP * 1.10;
+  }
+  $('projectionBody').innerHTML = tableRows;
+
+  // 10-Year Phased Timeline List
+  const timeline = [
+    {
+      title: 'Years 1 to 3: Foundation & Debt Clearance',
+      c: 'red',
+      icon: '🛡️',
+      txt: `Focus on building your **Emergency Fund** to cover 6 months of expenses in high-yield bank FDs or Liquid Mutual Funds. If you have liabilities (${fmtL(d.liabilities)}), prioritize paying off any high-interest loans first. Setup automatic monthly SIPs split: <strong>${fmtL(eqAmt)}</strong> in Equity Index/Flexi-cap funds, and <strong>${fmtL(dtAmt)}</strong> in stable debt instruments like PPF/EPF.`
+    },
+    {
+      title: 'Years 4 to 7: Wealth Acceleration & Compounding',
+      c: 'gold',
+      icon: '📈',
+      txt: `Step up your investments by 10% annually. As your income increases, redirect the extra surplus into your equity allocation. Focus on compounding through **Nifty 50 Index Mutual Funds, Mid-cap Funds**, and tax-free retirement assets (PPF/NPS). Maintain a 10% allocation in Gold (Sovereign Gold Bonds) as a hedge against market volatility.`
+    },
+    {
+      title: 'Years 8 to 10: Goal Realisation & Rebalancing',
+      c: 'green',
+      icon: '🎯',
+      txt: `As you approach your 10-year goal target (${d.target > 0 ? fmtL(d.target) : 'financial independence'}), begin systematically transferring your equity mutual fund returns into safe debt instruments (FDs or Arbitrage Funds) using a **Systematic Transfer Plan (STP)**. This protects your compiled gains from any late-stage market downturns.`
+    }
+  ];
+
+  $('planTimelineList').innerHTML = timeline.map(t => `
+    <li class="insight-item">
+      <div class="insight-bullet bullet-${t.c}">${t.icon}</div>
+      <div class="insight-text">
+        <strong>${t.title}</strong><br>
+        <span style="font-size:0.88rem; color:var(--on-surface-variant);">${t.txt}</span>
+      </div>
+    </li>
+  `).join('');
+
+  // Goal & SIP Needed
+  const goalNames = {
+    retire:'Early Retirement', home:'Buy a Home', education:"Child's Education",
+    wealth:'Grow Wealth / FIRE', business:'Start a Business',
+    travel:'Travel / Vacation', emergency:'Emergency Fund', debt:'Pay Off Debt'
+  };
+  const goalName = goalNames[d.goal] || d.goal;
+  const goalSIPNeeded = d.target > 0 && d.timeframe > 0
+    ? fSIP(d.target, annualReturn/12, d.timeframe*12) : 0;
+  const feasible = goalSIPNeeded <= monthlySurplus * 0.8;
+
+  const gi = [];
+  gi.push({c:'blue', icon:'🎯', t:`Primary Goal: <strong>${goalName}</strong>.`});
+  if(d.target > 0) gi.push({c:'gold', icon:'💰', t:`Target Corpus: <strong>${fmtL(d.target)}</strong> in <strong>${d.timeframe} years</strong>.`});
+  if(goalSIPNeeded > 0){
+    gi.push({c: feasible ? 'green':'red', icon: feasible ? '✓':'⚠',
+      t:`Required monthly SIP (assuming ~${(annualReturn*100).toFixed(0)}% return): <strong>${fmtL(goalSIPNeeded)}</strong>. ${feasible ? '<span style="color:var(--green-1)">Highly feasible</span> with your surplus.' : '<span style="color:var(--red)">Exceeds 80% of surplus</span>. Extend goal timeline or step up savings.'}`});
+  }
+  $('goalInsights').innerHTML = gi.map(i => `
+    <li class="insight-item">
+      <div class="insight-bullet bullet-${i.c}">${i.icon}</div>
+      <div class="insight-text">${i.t}</div>
+    </li>`).join('');
+
+  // Strengths & Gaps
+  const sg = [];
+  if(savingsRate >= 25) sg.push({c:'green', icon:'✓', t:'<strong>Healthy savings rate</strong>: You consistently retain surplus.'});
+  if(d.invTypes.filter(i=>i!=='none').length >= 3) sg.push({c:'green', icon:'✓', t:'<strong>Asset diversification</strong>: You hold multiple investment types.'});
+  if(d.insurance === 'both' || d.insurance === 'full') sg.push({c:'green', icon:'✓', t:'<strong>Good protection cover</strong>: Health and Life covers active.'});
+  if(emergMonths >= 6) sg.push({c:'green', icon:'✓', t:'<strong>Adequate emergency cushion</strong>: Over 6 months of backup.'});
+
+  if(d.insurance === 'none') sg.push({c:'red', icon:'⚠', t:'<strong>No Insurance Cover</strong>: Risk of wealth erosion from medical shocks.'});
+  if(emergMonths < 3) sg.push({c:'red', icon:'⚠', t:'<strong>Low emergency cash</strong>: Build liquid funds first.'});
+  if(d.invTypes.includes('none') || d.invTypes.length === 0) sg.push({c:'red', icon:'⚠', t:'<strong>Not investing</strong>: Capital is losing value to inflation.'});
+  
+  if(sg.length === 0) sg.push({c:'gold', icon:'⚡', t:'No core strengths detected yet. Follow the action plan to build momentum.'});
+
+  $('strengthGaps').innerHTML = sg.map(i => `
+    <li class="insight-item">
+      <div class="insight-bullet bullet-${i.c}">${i.icon}</div>
+      <div class="insight-text">${i.t}</div>
+    </li>`).join('');
+
+  // Action Plan
+  const actions = buildActions(d, nw, monthlySurplus, savingsRate, dti, emergMonths, goalSIPNeeded);
+  $('actionPlan').innerHTML = actions.map((a,i) => `
+    <div class="action-item">
+      <div class="action-num">${i+1}</div>
+      <div class="action-content">
+        <div class="action-title">${a.title}</div>
+        <div class="action-desc">${a.desc}</div>
+      </div>
+      <div class="action-priority priority-${a.priority}">${a.priority.toUpperCase()}</div>
+    </div>`).join('');
+}
+
+function fSIP(fv, r, n){
+  if(r === 0) return fv / n;
+  return fv * r / (Math.pow(1+r, n) - 1);
+}
+
+function buildActions(d, nw, surplus, sr, dti, em, sip){
+  const actions = [];
+  if(d.insurance === 'none' || d.insurance === 'term'){
+    actions.push({priority:'high', title:'Get Comprehensive Health Insurance Cover', desc:`A family floater cover of ₹10–20 lakh is essential to prevent medical shocks from eroding your investments.`});
+  }
+  if(d.insurance === 'none' || d.insurance === 'health'){
+    actions.push({priority:'high', title:'Secure Term Life Cover', desc:`Get a cover equal to 10–12× of your annual income (recommended: ₹${fmtL(d.income * 12 * 12)}) to secure your dependants.`});
+  }
+  if(em < 3){
+    actions.push({priority:'high', title:'Build Emergency Fund backup', desc:`Accumulate ₹${fmtL(Math.round((6 - em) * d.expenses))} in high-yield liquid accounts or FD.`});
+  }
+  if(dti > 35){
+    actions.push({priority:'high', title:'Pay off High Interest Debt', desc:`Clear cards/personal loans before starting equity SIPs. Save interest costs.`});
+  }
+  if(!d.invTypes.includes('mf') && !d.invTypes.includes('stocks')){
+    actions.push({priority:'med', title:'Start a monthly SIP in Index Funds', desc:`Begin with a simple SIP of ₹2,000–5,000 in Nifty 50 or Large-cap Mutual Funds to start compounding.`});
+  }
+  if(sip > 0 && sip <= surplus){
+    actions.push({priority:'med', title:`Automate Goal SIP of ${fmtL(Math.round(sip))}/mo`, desc:`Map this SIP to your goal "${d.goal}" with a target of ${d.timeframe} years.`});
+  }
+  actions.push({priority:'low', title:'Portfolio Review & Annual SIP Step-up', desc:`Increase your monthly SIP allocations by 10% each year as your income grows to fast-track financial independence.`});
+
+  return actions.slice(0, 5);
+}
+
+// Animations
+function animateScore(){
+  const target = window._scoreTarget;
+  const num = $('rpt-score');
+  const circle = $('scoreCircle');
+  const circumference = 276.46;
+  let current = 0;
+  const step = target / 60;
+  const timer = setInterval(() => {
+    current = Math.min(current + step, target);
+    num.textContent = Math.round(current);
+    circle.style.strokeDashoffset = circumference - (current / 100) * circumference;
+    if(current >= target) clearInterval(timer);
+  }, 16);
+}
+
+function animateBars(){
+  setTimeout(() => {
+    document.querySelectorAll('.bar-fill').forEach(bar => {
+      bar.style.width = bar.dataset.pct + '%';
+    });
+  }, 200);
+}
+
+function resetForm(){
+  document.querySelectorAll('input[type=text],input[type=number],textarea').forEach(el=>{el.value='';});
+  document.querySelectorAll('select').forEach(el=>{el.selectedIndex=0;});
+  document.querySelectorAll('.check-item.selected').forEach(el=>el.classList.remove('selected'));
+  $('inp-risk').value = 5; updateRisk(5);
+  goTo(1);
+}
+</script>
+</body>
+</html>

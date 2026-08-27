@@ -15,7 +15,11 @@ from services.prompts.tabs import get_tab_system_prompt, build_tab_context
 from services.llm.factory import LLMFactory
 from core.auth import require_current_user
 from db import SessionLocal
-from db.models.identity import User
+from db.models.identity import User, UserPreference
+from sqlalchemy.orm.attributes import flag_modified
+from core.constants import FREE_PREDICTION_LIMIT_ENABLED
+from api.auth import get_user_subscription_tier
+
 
 router = APIRouter()
 
@@ -87,6 +91,52 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
             or len(history) == 0
         )
 
+        # ── Entitlement & Free-Query Enforcement ──
+        # Overview tab is always free and never consumes a query.
+        is_overview = req.tab == "overview"
+
+        prediction_count = 0
+        db = SessionLocal()
+        try:
+            db_user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
+            if db_user:
+                prefs = db.query(UserPreference).filter(UserPreference.user_id == db_user.id).first()
+                if prefs:
+                    if not prefs.custom_settings:
+                        prefs.custom_settings = {}
+                    
+                    current_count = prefs.custom_settings.get("prediction_requests_used", 0)
+                    user_tier = get_user_subscription_tier(db, db_user.id)
+
+                    # For non-overview tabs, enforce entitlement
+                    if not is_overview and FREE_PREDICTION_LIMIT_ENABLED and user_tier == "free":
+                        if current_count >= 3:
+                            raise HTTPException(
+                                status_code=403,
+                                detail="You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra."
+                            )
+
+                    # Determine if this is a new prediction that should consume a query
+                    is_new_prediction = False
+                    if is_initial and not is_overview:
+                        is_new_prediction = True
+                        if len(history) > 0:
+                            for msg in history:
+                                if msg.get("role") == "assistant" and ("prediction" in msg.get("content", "").lower() or "analysis" in msg.get("content", "").lower()):
+                                    is_new_prediction = False
+                                    break
+
+                    if is_new_prediction:
+                        current_count += 1
+                        prefs.custom_settings["prediction_requests_used"] = current_count
+                        flag_modified(prefs, "custom_settings")
+                        db.commit()
+                        print(f"[Prediction Counter] Incremented count to {current_count} for user {db_user.email}")
+                    
+                    prediction_count = current_count
+        finally:
+            db.close()
+
         # Check if the exact user prompt was already asked in this session to prevent duplicate LLM calls
         if len(history) > 0:
             for idx, msg in enumerate(history):
@@ -100,6 +150,7 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
                             "response": cached_msg.get("content"),
                             "structured": cached_struct,
                             "session_count": len(history),
+                            "prediction_requests_used": prediction_count,
                         }
 
         # ── Structured JSON Pipeline (enterprise mode) ──
@@ -149,6 +200,7 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
                     "response": fallback_text,
                     "structured": structured_result,
                     "session_count": len(chat_store.get_history(req.session_id)),
+                    "prediction_requests_used": prediction_count,
                 }
 
         # ── Standard Markdown Prose Pipeline (existing behavior) ──
@@ -214,8 +266,11 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
         return {
             "response": response_text,
             "session_count": len(chat_store.get_history(req.session_id)),
+            "prediction_requests_used": prediction_count,
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

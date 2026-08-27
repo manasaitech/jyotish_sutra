@@ -89,9 +89,19 @@ def verify_token_endpoint(req: TokenVerifyRequest, db: Session = Depends(get_db)
             "status": user.status,
             "last_login_at": user.last_login_at.isoformat() if user.last_login_at else None,
             "subscription_tier": get_user_subscription_tier(db, user.id),
-            "subscription_expires_at": get_user_subscription_expiry(db, user.id)
+            "subscription_expires_at": get_user_subscription_expiry(db, user.id),
+            "prediction_requests_used": get_prediction_requests_used(db, user.id)
         }
     }
+
+def get_prediction_requests_used(db: Session, user_id) -> int:
+    try:
+        prefs = db.query(UserPreference).filter(UserPreference.user_id == user_id).first()
+        if prefs and prefs.custom_settings:
+            return prefs.custom_settings.get("prediction_requests_used", 0)
+    except Exception as e:
+        print(f"[Auth Service] Failed to retrieve prediction count: {e}")
+    return 0
 
 def get_user_subscription_tier(db: Session, user_id) -> str:
     from db.models.billing import Subscription, SubscriptionPlan
@@ -145,7 +155,8 @@ def get_me(
             "status": user.status,
             "last_login_at": user.last_login_at.isoformat() if user.last_login_at else None,
             "subscription_tier": get_user_subscription_tier(db, user.id),
-            "subscription_expires_at": get_user_subscription_expiry(db, user.id)
+            "subscription_expires_at": get_user_subscription_expiry(db, user.id),
+            "prediction_requests_used": get_prediction_requests_used(db, user.id)
         }
     }
 

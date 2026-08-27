@@ -6,6 +6,11 @@ from services.memory.session import session_store
 from services.astrology.chart_resolver import resolve_chart_data
 from backend.astrology.dosha_reasoning import compute_doshas
 from core.auth import verify_firebase_token
+from db import SessionLocal
+from db.models.identity import User, UserPreference
+from sqlalchemy.orm.attributes import flag_modified
+from core.constants import FREE_PREDICTION_LIMIT_ENABLED
+from api.auth import get_user_subscription_tier
 
 router = APIRouter()
 
@@ -31,9 +36,50 @@ def get_dosha_timeline(req: DoshaTimelineRequest, authorization: Optional[str] =
 
         # Check session cache first
         session = session_store.get_session(req.session_id)
+        is_new_prediction = True
         if session and "precomputed_dosha_timeline" in session:
+            is_new_prediction = False
+
+        prediction_count = 0
+        if req.user_id:
+            db = SessionLocal()
+            try:
+                db_user = db.query(User).filter(User.firebase_uid == req.user_id).first()
+                if not db_user:
+                    db_user = db.query(User).filter(User.id == req.user_id).first()
+                if db_user:
+                    prefs = db.query(UserPreference).filter(UserPreference.user_id == db_user.id).first()
+                    if prefs:
+                        if not prefs.custom_settings:
+                            prefs.custom_settings = {}
+                        
+                        current_count = prefs.custom_settings.get("prediction_requests_used", 0)
+
+                        # Check entitlement for both cached and new predictions
+                        user_tier = get_user_subscription_tier(db, db_user.id)
+                        if FREE_PREDICTION_LIMIT_ENABLED and user_tier == "free" and current_count >= 3:
+                            raise HTTPException(
+                                status_code=403,
+                                detail="You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra."
+                            )
+
+                        if is_new_prediction:
+                            current_count += 1
+                            prefs.custom_settings["prediction_requests_used"] = current_count
+                            flag_modified(prefs, "custom_settings")
+                            db.commit()
+                            print(f"[Prediction Counter] Incremented count to {current_count} for Doshas for user {db_user.email}")
+                        
+                        prediction_count = current_count
+            finally:
+                db.close()
+
+        if not is_new_prediction:
             print(f"[DoshaTimeline API] Returning cached/precomputed timeline for session: {req.session_id}")
-            return {"report": session["precomputed_dosha_timeline"]}
+            return {
+                "report": session["precomputed_dosha_timeline"],
+                "prediction_requests_used": prediction_count
+            }
 
         chart_data, birth_details = resolve_chart_data(
             session_id=req.session_id,
@@ -72,7 +118,11 @@ def get_dosha_timeline(req: DoshaTimelineRequest, authorization: Optional[str] =
             session["computed_analyses"] = computed
 
         dosha_data = compute_doshas(chart_data, computed)
-        return {"report": dosha_data}
+        session["precomputed_dosha_timeline"] = dosha_data
+        return {
+            "report": dosha_data,
+            "prediction_requests_used": prediction_count
+        }
 
     except HTTPException:
         raise

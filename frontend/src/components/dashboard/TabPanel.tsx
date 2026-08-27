@@ -24,6 +24,7 @@ import KundliMatchingView from '../matching/KundliMatchingView'
 import DashaTimelineView from '../dasha/DashaTimelineView'
 import StructuredReportView from './StructuredReportView'
 import DoshasTimelineView from '../doshas/DoshasTimelineView'
+import CuriosityPrompts from './CuriosityPrompts'
 import type { StructuredReport } from '../../types/structuredReport'
 import type { UserProfile } from '../../types/profile'
 import { SCIENTIFIC_REFERENCE_LINKS } from '../../config/scientificreference'
@@ -34,6 +35,8 @@ import {
   isCareerSubTabAllowed,
 } from '../../config/subscriptionConfig'
 import { getCurrentTier } from '../../utils/subscriptionManager'
+import { useAuth } from '../../context/AuthContext'
+import { FEATURE_FLAGS } from '../../config/featureFlags'
 
 export interface TabCacheItem {
   initialReading: string
@@ -68,6 +71,7 @@ export default function TabPanel({
   onOpenPricing,
   profiles = [],
 }: TabPanelProps) {
+  const { user, updatePredictionCount } = useAuth()
   const [relationshipTarget, setRelationshipTarget] = useState<RelationshipTarget>('spouse')
   const [careerSubTab, setCareerSubTab] = useState<CareerSubTab>('overview')
 
@@ -77,6 +81,13 @@ export default function TabPanel({
   const isSubTabAllowed = tab !== 'career' || isCareerSubTabAllowed(careerSubTab, currentTier)
 
   const isAllowed = isTabAllowed && isTargetAllowed && isSubTabAllowed
+
+  // Freemium gating: non-overview tabs on free tier show curiosity prompts (except dasha_timeline and matching which remain free as they are)
+  const isFreemiumGated = FEATURE_FLAGS.freePredictionLimitEnabled && 
+                          currentTier === 'free' && 
+                          tab !== 'overview' && 
+                          tab !== 'dasha_timeline' && 
+                          tab !== 'matching'
 
   // Auto-select first allowed relationship target if current choice is locked for user's tier
   useEffect(() => {
@@ -103,30 +114,45 @@ export default function TabPanel({
 
   const [messages, setMessages] = useState<Message[]>(cachedItem?.messages || [])
   const [initialReading, setInitialReading] = useState<string>(cachedItem?.initialReading || '')
-  const [loadingInitial, setLoadingInitial] = useState<boolean>(!cachedItem?.initialReading)
+  const [loadingInitial, setLoadingInitial] = useState<boolean>(false)
   const [loadingChat, setLoadingChat] = useState<boolean>(false)
   const [structuredData, setStructuredData] = useState<StructuredReport | null>(cachedItem?.structuredData || null)
 
   // Sync state if cached item exists or cache key changes
   useEffect(() => {
-    if (!isAllowed || tab === 'matching' || tab === 'doshas') return // Don't fetch standard text for matching or doshas
+    if (!isAllowed || tab === 'matching' || tab === 'doshas') return
 
-    let cancelled = false
     const currentKey = getCacheKey()
     const existing = tabCacheMap[currentKey]
+
+    // For freemium-gated tabs, do NOT auto-restore cached readings.
+    // The user must click a curiosity prompt, which triggers fetchTabReading.
+    // The backend will return cached data without incrementing the counter if it was already generated.
+    if (isFreemiumGated) {
+      setInitialReading('')
+      setMessages([])
+      setStructuredData(null)
+      setLoadingInitial(false)
+      return
+    }
 
     if (existing?.initialReading) {
       setInitialReading(existing.initialReading)
       setMessages(existing.messages || [])
       setStructuredData(existing.structuredData || null)
-      setLoadingInitial(false)
-      return
+    } else {
+      setInitialReading('')
+      setMessages([])
+      setStructuredData(null)
     }
+    setLoadingInitial(false)
+  }, [cacheKey, tab, relationshipTarget, careerSubTab])
 
-    async function fetchTabReading() {
-      setLoadingInitial(true)
-      try {
-        let queryMsg = `Provide a detailed ${tab} analysis for my horoscope.`
+  const fetchTabReading = async (promptOverride?: string) => {
+    setLoadingInitial(true)
+    try {
+      let queryMsg = promptOverride || `Provide a detailed ${tab} analysis for my horoscope.`
+      if (!promptOverride) {
         if (tab === 'marriage') {
           queryMsg = `Provide a detailed ${relationshipTarget} relationship analysis for my horoscope.`
         } else if (tab === 'career' && careerSubTab === 'kala_vidya') {
@@ -136,64 +162,63 @@ export default function TabPanel({
         } else if (tab === 'past_events') {
           queryMsg = 'Provide a comprehensive discovery of past life events from my chart — identify 5-7 concrete events across education, career, relationships, relocation, and property/wealth that are supported by dasha activations and yoga triggers.'
         }
-
-        const res = await authenticatedFetch(`${apiBaseUrl}/api/tab-chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            session_id: sessionId,
-            user_id: userId,
-            message: queryMsg,
-            tab: tab,
-            is_initial: true,
-            relationship_type: relationshipTarget,
-            sub_tab: careerSubTab,
-            birth_details: birthData,
-            chart_data: chartData,
-          }),
-        })
-
-        if (!res.ok) throw new Error('Failed to fetch initial reading')
-        const data = await res.json()
-
-        if (!cancelled) {
-          const text = data.response || getFallbackReading(tab, chartData)
-          setInitialReading(text)
-          setMessages([])
-          setLoadingInitial(false)
-
-          // Extract structured JSON report if available
-          let structDataObj: StructuredReport | null = null
-          if (data.structured && data.structured.report) {
-            structDataObj = data.structured as StructuredReport
-          }
-          setStructuredData(structDataObj)
-
-          if (onUpdateCacheByKey) {
-            onUpdateCacheByKey(currentKey, {
-              initialReading: text,
-              messages: [],
-              structuredData: structDataObj
-            })
-          }
-        }
-      } catch (err) {
-        console.error('Failed to load tab reading:', err)
-        if (!cancelled) {
-          const fallback = getFallbackReading(tab, chartData)
-          setInitialReading(fallback)
-          setMessages([])
-          setLoadingInitial(false)
-        }
       }
-    }
 
-    fetchTabReading()
+      const res = await authenticatedFetch(`${apiBaseUrl}/api/tab-chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          session_id: sessionId,
+          user_id: userId,
+          message: queryMsg,
+          tab: tab,
+          is_initial: true,
+          relationship_type: relationshipTarget,
+          sub_tab: careerSubTab,
+          birth_details: birthData,
+          chart_data: chartData,
+        }),
+      })
 
-    return () => {
-      cancelled = true
+      if (!res.ok) {
+        if (res.status === 403) {
+          const errData = await res.json().catch(() => ({}))
+          throw new Error(errData.detail || 'Access limit reached.')
+        }
+        throw new Error('Failed to fetch initial reading')
+      }
+      const data = await res.json()
+
+      const text = data.response || getFallbackReading(tab, chartData)
+      setInitialReading(text)
+      setMessages([])
+
+      // Update AuthContext if predictionRequestsUsed count was returned
+      if (data.prediction_requests_used !== undefined && updatePredictionCount) {
+        updatePredictionCount(data.prediction_requests_used)
+      }
+
+      // Extract structured JSON report if available
+      let structDataObj: StructuredReport | null = null
+      if (data.structured && data.structured.report) {
+        structDataObj = data.structured as StructuredReport
+      }
+      setStructuredData(structDataObj)
+
+      if (onUpdateCacheByKey) {
+        onUpdateCacheByKey(cacheKey, {
+          initialReading: text,
+          messages: [],
+          structuredData: structDataObj
+        })
+      }
+    } catch (err: any) {
+      console.error('Failed to load tab reading:', err)
+      alert(err.message || 'An error occurred. Please try again.')
+    } finally {
+      setLoadingInitial(false)
     }
-  }, [cacheKey, tab, relationshipTarget, careerSubTab, apiBaseUrl, sessionId, userId])
+  }
 
   const handleSendMessage = async (text: string) => {
     const userMsg: Message = {
@@ -308,10 +333,29 @@ export default function TabPanel({
       )
     }
 
+    // ── Freemium Curiosity Prompts Gate ──
+    // For non-overview tabs on free tier: show curiosity prompts instead of detailed content
+    // UNLESS the user has already generated a reading for this tab (initialReading is populated
+    // from a successful API call in this session).
+    if (isFreemiumGated && !initialReading && !loadingInitial) {
+      return (
+        <CuriosityPrompts
+          tab={tab}
+          onSelectPrompt={(prompt) => {
+            // Use the prompt as the query message for the tab reading
+            fetchTabReading(prompt)
+          }}
+          onOpenPricing={onOpenPricing}
+        />
+      )
+    }
+
     return (
       <>
-        {/* SummaryCards for every tab */}
-        <SummaryCards tab={tab} chartData={chartData} computed={computed} birthData={birthData} structuredData={structuredData} />
+        {/* SummaryCards: only show for overview tab or paid users */}
+        {(!isFreemiumGated || tab === 'overview') && (
+          <SummaryCards tab={tab} chartData={chartData} computed={computed} birthData={birthData} structuredData={structuredData} />
+        )}
 
         {/* Overview Tab Features */}
         {tab === 'overview' && (
@@ -327,31 +371,31 @@ export default function TabPanel({
           </>
         )}
 
-        {/* Marriage Tab Score Card */}
-        {tab === 'marriage' && (
+        {/* Marriage Tab Score Card — hidden for freemium gated */}
+        {tab === 'marriage' && !isFreemiumGated && (
           <RelationshipScoreCard
             target={relationshipTarget}
             chartData={chartData}
           />
         )}
 
-        {/* Career Sub-Tab Dashboards */}
-        {tab === 'career' && careerSubTab === 'kala_vidya' && (
+        {/* Career Sub-Tab Dashboards — hidden for freemium gated */}
+        {tab === 'career' && careerSubTab === 'kala_vidya' && !isFreemiumGated && (
           <KalaVidyaDashboard chartData={chartData} />
         )}
 
-        {/* Personality Tab Temperaments Dashboard */}
-        {tab === 'personality' && (
+        {/* Personality Tab Temperaments Dashboard — hidden for freemium gated */}
+        {tab === 'personality' && !isFreemiumGated && (
           <PersonalityDashboard chartData={chartData} computed={computed} />
         )}
 
-        {/* Remedies Tab Dashboard */}
-        {tab === 'remedies' && (
+        {/* Remedies Tab Dashboard — hidden for freemium gated */}
+        {tab === 'remedies' && !isFreemiumGated && (
           <RemediesDashboard chartData={chartData} computed={computed} birthData={birthData} />
         )}
 
-        {/* Life Pattern Intelligence Tab Dashboard */}
-        {tab === 'strategic_insights' && (
+        {/* Life Pattern Intelligence Tab Dashboard — hidden for freemium gated */}
+        {tab === 'strategic_insights' && !isFreemiumGated && (
           <LifePatternDashboard
             chartData={chartData}
             userId={userId}
@@ -360,8 +404,8 @@ export default function TabPanel({
           />
         )}
 
-        {/* Past Events Tab Dashboard */}
-        {tab === 'past_events' && (
+        {/* Past Events Tab Dashboard — hidden for freemium gated */}
+        {tab === 'past_events' && !isFreemiumGated && (
           <PastEventsDashboard
             chartData={chartData}
             onAskQuestion={(q) => handleSendMessage(q)}
@@ -405,6 +449,45 @@ export default function TabPanel({
                 message="Consulting Vedic Ephemeris & Reading Planetary Alignments..."
               />
             </div>
+          ) : !initialReading ? (
+            <div className="py-8 text-center space-y-6 max-w-lg mx-auto animate-fade-in-up">
+              <div className="w-16 h-16 rounded-full bg-primary/10 border border-primary/20 mx-auto flex items-center justify-center text-primary shadow-xs">
+                <span className="material-symbols-outlined text-3xl" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
+              </div>
+              <div className="space-y-2">
+                <h4 className="text-lg sm:text-xl font-bold font-display text-on-background">Unlock Your {displayTitle} Analysis</h4>
+                <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed font-sans font-light">
+                  Receive a detailed Vedic reading analyzing your planetary configurations, house activations, and customized guidance for this domain.
+                </p>
+                {FEATURE_FLAGS.freePredictionLimitEnabled && currentTier === 'free' && (
+                  <p className="text-xs font-semibold text-primary uppercase tracking-wider font-sans mt-3">
+                    Free Predictions Used: {user?.predictionRequestsUsed || 0} / 3
+                  </p>
+                )}
+              </div>
+              
+              {FEATURE_FLAGS.freePredictionLimitEnabled && currentTier === 'free' && (user?.predictionRequestsUsed || 0) >= 3 ? (
+                <div className="bg-primary/10 border border-primary/25 rounded-2xl p-5 text-center space-y-3.5 max-w-md mx-auto">
+                  <p className="text-xs sm:text-sm font-semibold text-primary leading-relaxed font-sans">
+                    You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra.
+                  </p>
+                  <button
+                    onClick={onOpenPricing}
+                    className="w-full px-6 py-3 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs transition-all cursor-pointer shadow-md tracking-wider uppercase"
+                  >
+                    Upgrade Plan
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => fetchTabReading()}
+                  className="px-6 py-3.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs sm:text-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-md inline-flex items-center gap-2 tracking-wider uppercase"
+                >
+                  <span className="material-symbols-outlined text-base">bolt</span>
+                  <span>Generate {displayTitle} Prediction</span>
+                </button>
+              )}
+            </div>
           ) : (
             <>
               {/* Render structured report if available, otherwise fall back to markdown */}
@@ -432,17 +515,19 @@ export default function TabPanel({
         </div>
 
         {/* Tab Dedicated Chat Section */}
-        <TabChat
-          tab={tab}
-          tabName={displayTitle}
-          sessionId={sessionId}
-          userId={userId}
-          birthData={birthData}
-          messages={messages}
-          loading={loadingChat}
-          onSendMessage={handleSendMessage}
-          onOpenPricing={onOpenPricing}
-        />
+        {initialReading && (
+          <TabChat
+            tab={tab}
+            tabName={displayTitle}
+            sessionId={sessionId}
+            userId={userId}
+            birthData={birthData}
+            messages={messages}
+            loading={loadingChat}
+            onSendMessage={handleSendMessage}
+            onOpenPricing={onOpenPricing}
+          />
+        )}
       </>
     )
   }
@@ -456,6 +541,7 @@ export default function TabPanel({
           userId={userId}
           birthData={birthData}
           chartData={chartData}
+          onOpenPricing={onOpenPricing}
         />
       )}
 

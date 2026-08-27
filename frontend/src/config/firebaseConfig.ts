@@ -5,7 +5,7 @@
  */
 export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyBngPVS1uH69_QbIUVZr_Dpu7jNcngUe7U",
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "astrosutraai-b524e.firebaseapp.com",
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "jyotishasutra.com",
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "astrosutraai-b524e",
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "astrosutraai-b524e.firebasestorage.app",
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "29791277131",

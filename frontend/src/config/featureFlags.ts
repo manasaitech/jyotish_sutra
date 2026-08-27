@@ -22,6 +22,7 @@ export interface FeatureFlags {
   enableGiftsTalentsTab: boolean
   enableSoulGrowthTab: boolean
   enableDownloadPdf: boolean
+  freePredictionLimitEnabled: boolean
 }
 
 export const FEATURE_FLAGS: FeatureFlags = {
@@ -43,6 +44,7 @@ export const FEATURE_FLAGS: FeatureFlags = {
   enableGiftsTalentsTab: true,      // ✅ Enabled Gifts & Talents tab
   enableSoulGrowthTab: true,        // ✅ Enabled Soul Growth tab
   enableDownloadPdf: false,         // ❌ Flagged off for now per user request
+  freePredictionLimitEnabled: true, // Enables enforcement of the 3-request free prediction limit
 }
 
 

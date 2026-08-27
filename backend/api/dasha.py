@@ -122,6 +122,9 @@ def get_dasha_timeline(req: DashaTimelineRequest, authorization: Optional[str] =
             "challenges": ["Mindfulness & Karma Balance", "Patience during planetary transits"],
         }
 
+        # Cache for session reuse
+        session["precomputed_dasha_package"] = dasha_package
+
         return dasha_package
 
     except HTTPException:
@@ -129,3 +132,5 @@ def get_dasha_timeline(req: DashaTimelineRequest, authorization: Optional[str] =
     except Exception as e:
         print(f"[DashaTimeline Error] {e}")
         raise HTTPException(status_code=500, detail=f"Failed to calculate Dasha timeline: {str(e)}")
+
+
