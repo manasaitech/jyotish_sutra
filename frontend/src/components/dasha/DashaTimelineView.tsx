@@ -1,10 +1,5 @@
 import React, { useState, useEffect } from 'react'
 import ReactMarkdown from 'react-markdown'
-import { authenticatedFetch } from '../../utils/apiClient'
-import { useAuth } from '../../context/AuthContext'
-import { FEATURE_FLAGS } from '../../config/featureFlags'
-import { getCurrentTier } from '../../utils/subscriptionManager'
-import CuriosityPrompts from '../dashboard/CuriosityPrompts'
 
 const backendUrl =
   import.meta.env.VITE_BACKEND_URL ||
@@ -125,14 +120,9 @@ interface Props {
   userId?: string
   birthData?: any
   chartData?: any
-  onOpenPricing?: () => void
 }
 
-export default function DashaTimelineView({ sessionId, userId, birthData, chartData, onOpenPricing }: Props) {
-  const { user, updatePredictionCount } = useAuth()
-  const currentTier = getCurrentTier()
-  const isFreemiumGated = FEATURE_FLAGS.freePredictionLimitEnabled && currentTier === 'free'
-
+export default function DashaTimelineView({ sessionId, userId, birthData, chartData }: Props) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [data, setData] = useState<DashaPackage | null>(null)

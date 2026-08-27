@@ -353,7 +353,7 @@ export default function TabPanel({
     return (
       <>
         {/* SummaryCards: only show for overview tab or paid users */}
-        {(!isFreemiumGated || tab === 'overview') && (
+        {!isFreemiumGated && (
           <SummaryCards tab={tab} chartData={chartData} computed={computed} birthData={birthData} structuredData={structuredData} />
         )}
 
@@ -541,7 +541,6 @@ export default function TabPanel({
           userId={userId}
           birthData={birthData}
           chartData={chartData}
-          onOpenPricing={onOpenPricing}
         />
       )}
 

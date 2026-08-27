@@ -25,7 +25,7 @@ export default function DoshasTimelineView({
   apiBaseUrl,
   onOpenPricing,
 }: Props) {
-  const { user, updatePredictionCount } = useAuth()
+  const { updatePredictionCount } = useAuth()
   const currentTier = getCurrentTier()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
