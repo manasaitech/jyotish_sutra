@@ -46,3 +46,6 @@ JyotishaSutra_AI_User_Guide.pdf
 
 # Local curl queries folder
 curl/
+
+# Local Wealth Analyser Desktop App files (Keep local, do not push to github)
+wealth-analyser/
