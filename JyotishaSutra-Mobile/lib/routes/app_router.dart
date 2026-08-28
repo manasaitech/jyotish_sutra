@@ -4,7 +4,8 @@ import 'package:go_router/go_router.dart';
 // Splash & Auth Screens
 import '../features/auth/presentation/screens/splash_screen.dart';
 import '../features/auth/presentation/screens/onboarding_screen.dart';
-import '../features/auth/presentation/screens/google_login_screen.dart';
+import '../features/auth/presentation/screens/login_screen.dart';
+import '../features/auth/presentation/screens/signup_screen.dart';
 
 // Shell Navigation Tab Screens
 import '../features/dashboard/presentation/screens/dashboard_screen.dart';
@@ -54,7 +55,11 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/login',
-      builder: (context, state) => const GoogleLoginScreen(),
+      builder: (context, state) => const LoginScreen(),
+    ),
+    GoRoute(
+      path: '/signup',
+      builder: (context, state) => const SignUpScreen(),
     ),
     
     // Bottom Navigation Shell Route

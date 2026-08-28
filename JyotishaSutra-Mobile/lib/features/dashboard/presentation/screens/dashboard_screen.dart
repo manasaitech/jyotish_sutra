@@ -82,7 +82,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text(
-          'JYOTISHASUTRA AI',
+          'JYOTISHA SUTRA',
           style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1),
         ),
         actions: [

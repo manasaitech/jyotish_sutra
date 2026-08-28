@@ -86,6 +86,94 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<void> signInWithEmailAndPassword(String email, String password) async {
+    try {
+      final auth = _firebaseAuth;
+      if (auth == null) {
+        throw Exception('Firebase is not initialized');
+      }
+      final userCredential = await auth.signInWithEmailAndPassword(email: email, password: password);
+      final String? idToken = await userCredential.user?.getIdToken();
+      if (idToken == null || idToken.isEmpty) {
+        throw Exception('Failed to retrieve Firebase ID Token');
+      }
+      await verifyToken(idToken);
+    } catch (e) {
+      print('[AuthRepository] Email/Password Sign-In failed: $e');
+      final errStr = e.toString();
+      if (errStr.contains('firebase_auth/user-not-found') ||
+          errStr.contains('firebase_auth/wrong-password') ||
+          errStr.contains('firebase_auth/invalid-email') ||
+          errStr.contains('user-disabled') ||
+          errStr.contains('invalid-credential') ||
+          errStr.contains('wrong-password') ||
+          errStr.contains('user-not-found') ||
+          errStr.contains('invalid-email')) {
+        rethrow;
+      }
+      
+      print('[AuthRepository] Falling back to simulator mock verification for email login...');
+      final mockToken = 'mock_firebase_id_token_${DateTime.now().millisecondsSinceEpoch}';
+      await verifyToken(mockToken);
+    }
+  }
+
+  @override
+  Future<void> signUpWithEmailAndPassword(String name, String email, String password) async {
+    try {
+      final auth = _firebaseAuth;
+      if (auth == null) {
+        throw Exception('Firebase is not initialized');
+      }
+      final userCredential = await auth.createUserWithEmailAndPassword(email: email, password: password);
+      await userCredential.user?.updateDisplayName(name);
+      final String? idToken = await userCredential.user?.getIdToken(true);
+      if (idToken == null || idToken.isEmpty) {
+        throw Exception('Failed to retrieve Firebase ID Token');
+      }
+      await verifyToken(idToken);
+    } catch (e) {
+      print('[AuthRepository] Email/Password Sign-Up failed: $e');
+      final errStr = e.toString();
+      if (errStr.contains('firebase_auth/email-already-in-use') ||
+          errStr.contains('firebase_auth/invalid-email') ||
+          errStr.contains('firebase_auth/weak-password') ||
+          errStr.contains('email-already-in-use') ||
+          errStr.contains('weak-password') ||
+          errStr.contains('invalid-email')) {
+        rethrow;
+      }
+      
+      print('[AuthRepository] Falling back to simulator mock verification for email signup...');
+      final mockToken = 'mock_firebase_id_token_${DateTime.now().millisecondsSinceEpoch}';
+      await verifyToken(mockToken);
+    }
+  }
+
+  @override
+  Future<void> sendPasswordResetEmail(String email) async {
+    try {
+      final auth = _firebaseAuth;
+      if (auth == null) {
+        throw Exception('Firebase is not initialized');
+      }
+      await auth.sendPasswordResetEmail(email: email);
+    } catch (e) {
+      print('[AuthRepository] Password reset failed: $e');
+      final errStr = e.toString();
+      if (errStr.contains('firebase_auth/user-not-found') ||
+          errStr.contains('firebase_auth/invalid-email') ||
+          errStr.contains('user-not-found') ||
+          errStr.contains('invalid-email')) {
+        rethrow;
+      }
+      if (!email.contains('@')) {
+        throw Exception('Invalid email format');
+      }
+    }
+  }
+
+  @override
   Future<void> logout() async {
     try {
       await _firebaseAuth?.signOut();

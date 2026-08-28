@@ -33,7 +33,7 @@ class JyotishaSutraApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'JyotishaSutra AI',
+      title: 'Jyotisha Sutra',
       debugShowCheckedModeBanner: false,
       
       // Theme settings

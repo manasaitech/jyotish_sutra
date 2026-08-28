@@ -4,7 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../providers/auth_provider.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
 import '../../../../theme/colors.dart';
-import '../../../../shared/widgets/gochara_orbits.dart';
+import '../../../../shared/widgets/brand_logo.dart';
+import 'auth_background_painter.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -17,14 +18,16 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _checkRedirect();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkRedirect();
+    });
   }
 
   void _checkRedirect() async {
     // 1. Asynchronously retrieve the authentication status from SharedPreferences
     await ref.read(authProvider.notifier).checkStatus();
 
-    // 2. Enjoy the gorgeous Gochara orbit animation for at least 2.5 seconds
+    // 2. Enjoy the gorgeous brand presentation for at least 2.5 seconds
     await Future.delayed(const Duration(milliseconds: 2500));
     if (!mounted) return;
     
@@ -50,31 +53,23 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      backgroundColor: AstroColors.lightBackground,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            GocharaOrbits(size: 220),
-            SizedBox(height: 24),
-            Text(
-              'JYOTISHASUTRA AI',
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 2,
-                color: AstroColors.lightTextPrimary,
+      body: AuthBackground(
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              JyotishaSutraLogo(size: 140),
+              SizedBox(height: 36),
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: AstroColors.primary,
+                ),
               ),
-            ),
-            SizedBox(height: 8),
-            Text(
-              'Cosmic Insights & Vedic Guidance',
-              style: TextStyle(
-                fontSize: 14,
-                color: AstroColors.lightTextSecondary,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

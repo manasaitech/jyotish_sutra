@@ -27,6 +27,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> checkStatus() async {
+    await Future.microtask(() {});
     state = state.copyWith(status: AuthStatus.loading);
     final isAuthed = await _repository.checkAuthStatus();
     if (isAuthed) {
@@ -36,14 +37,76 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  Future<void> login() async {
-    state = state.copyWith(status: AuthStatus.loading);
+  Future<void> login() => loginWithGoogle();
+
+  Future<void> loginWithGoogle() async {
+    state = state.copyWith(status: AuthStatus.loading, errorMessage: null);
     try {
       await _repository.signInWithGoogle();
       state = state.copyWith(status: AuthStatus.authenticated);
     } catch (e) {
-      state = state.copyWith(status: AuthStatus.unauthenticated, errorMessage: e.toString());
+      state = state.copyWith(
+        status: AuthStatus.unauthenticated,
+        errorMessage: _cleanFirebaseErrorMessage(e.toString()),
+      );
     }
+  }
+
+  Future<void> loginWithEmailAndPassword(String email, String password) async {
+    state = state.copyWith(status: AuthStatus.loading, errorMessage: null);
+    try {
+      await _repository.signInWithEmailAndPassword(email, password);
+      state = state.copyWith(status: AuthStatus.authenticated);
+    } catch (e) {
+      state = state.copyWith(
+        status: AuthStatus.unauthenticated,
+        errorMessage: _cleanFirebaseErrorMessage(e.toString()),
+      );
+    }
+  }
+
+  Future<void> signUpWithEmailAndPassword(String name, String email, String password) async {
+    state = state.copyWith(status: AuthStatus.loading, errorMessage: null);
+    try {
+      await _repository.signUpWithEmailAndPassword(name, email, password);
+      state = state.copyWith(status: AuthStatus.authenticated);
+    } catch (e) {
+      state = state.copyWith(
+        status: AuthStatus.unauthenticated,
+        errorMessage: _cleanFirebaseErrorMessage(e.toString()),
+      );
+    }
+  }
+
+  Future<void> sendPasswordResetEmail(String email) async {
+    state = state.copyWith(status: AuthStatus.loading, errorMessage: null);
+    try {
+      await _repository.sendPasswordResetEmail(email);
+      state = state.copyWith(status: AuthStatus.unauthenticated, errorMessage: 'Password reset email sent successfully.');
+    } catch (e) {
+      state = state.copyWith(
+        status: AuthStatus.unauthenticated,
+        errorMessage: _cleanFirebaseErrorMessage(e.toString()),
+      );
+    }
+  }
+
+  String _cleanFirebaseErrorMessage(String rawError) {
+    if (rawError.contains('user-not-found') || rawError.contains('wrong-password') || rawError.contains('invalid-credential')) {
+      return 'Incorrect email or password.';
+    } else if (rawError.contains('invalid-email')) {
+      return 'Please enter a valid email address.';
+    } else if (rawError.contains('email-already-in-use')) {
+      return 'An account already exists for this email.';
+    } else if (rawError.contains('weak-password')) {
+      return 'Password should be at least 6 characters.';
+    } else if (rawError.contains('cancelled')) {
+      return 'Google Sign-In was cancelled.';
+    } else if (rawError.contains('network-request-failed')) {
+      return 'Please check your internet connection and try again.';
+    }
+    final clean = rawError.replaceAll(RegExp(r'^Exception:\s*'), '').replaceAll(RegExp(r'^\[.*\]\s*'), '');
+    return clean.isNotEmpty ? clean : 'Unable to sign in. Please try again.';
   }
 
   Future<void> logout() async {
