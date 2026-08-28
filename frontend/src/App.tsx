@@ -215,8 +215,6 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
         onClose={() => setIsExpertModalOpen(false)}
       />
 
-      />
-
       {/* ══════════════ PAGE CONTENT ══════════════ */}
       <main className="flex-grow">{children}</main>
 

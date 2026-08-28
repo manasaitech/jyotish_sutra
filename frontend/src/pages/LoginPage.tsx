@@ -253,7 +253,6 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                   className="w-full px-4 py-3 sm:py-2.5 bg-surface-variant/20 border border-outline-variant/60 rounded-xl text-base sm:text-sm text-on-surface focus:outline-none focus:border-primary transition-all"
                 />
               </div>
-
               <button
                 type="submit"
                 disabled={loading}
@@ -270,5 +269,6 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
         )}
       </div>
     </div>
+  </div>
   )
 }
