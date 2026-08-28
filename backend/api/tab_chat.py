@@ -336,7 +336,7 @@ def _structured_to_markdown_fallback(structured: dict) -> str:
 
         # ── Handle General Structured Tabs ──
         # 1. KEY DISCOVERIES
-        parts.append("### KEY DISCOVERIES")
+        parts.append("### What to pay attention to")
         discoveries = []
         for section in report.get("sections", []):
             for row in section.get("table", []):
@@ -349,9 +349,9 @@ def _structured_to_markdown_fallback(structured: dict) -> str:
             parts.extend(discoveries[:5])
         else:
             parts.append("- **General Chart Alignment**: No specific discoveries recorded.")
-
+ 
         # 2. WHY THIS MATTERS
-        parts.append("\n### WHY THIS MATTERS")
+        parts.append("\n### Understanding your chart")
         reasons = []
         for section in report.get("sections", []):
             if section.get("summary"):
@@ -363,13 +363,13 @@ def _structured_to_markdown_fallback(structured: dict) -> str:
             parts.append(" ".join(reasons))
         else:
             parts.append("The active combination of house lords and transits shapes this domain's core focus.")
-
+ 
         # 3. CURRENT STATUS
-        parts.append("\n### CURRENT STATUS")
+        parts.append("\n### Current influence")
         parts.append("Active / Influencing current lifecycle")
-
+ 
         # 4. TIMELINE
-        parts.append("\n### TIMELINE")
+        parts.append("\n### Over the next few months")
         timelines = []
         for section in report.get("sections", []):
             for row in section.get("table", []):
@@ -384,14 +384,14 @@ def _structured_to_markdown_fallback(structured: dict) -> str:
         for p in upcoming[:2]:
             if p.get("period"):
                 timelines.append(f"- {p.get('period')}: {p.get('effect')}")
-
+ 
         if timelines:
             parts.extend(timelines[:2])
         else:
             parts.append("- Transition windows active based on Vimshottari dasha schedule")
-
+ 
         # 5. GUIDANCE
-        parts.append("\n### GUIDANCE")
+        parts.append("\n### Practical guidance")
         guidance = []
         for section in report.get("sections", []):
             for row in section.get("table", []):
@@ -406,11 +406,11 @@ def _structured_to_markdown_fallback(structured: dict) -> str:
             parts.extend(guidance[:3])
         else:
             parts.append("- Prioritize self-awareness and alignment with current planetary energies.")
-
+ 
         disclaimer = report.get("disclaimer", "")
         if disclaimer:
             parts.append(f"\n*{disclaimer}*")
-
+ 
         return "\n".join(parts)
     except Exception as e:
         print(f"[Fallback Markdown Error] {e}")
