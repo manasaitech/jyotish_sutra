@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'react-router-dom'
-
+import WebinarBannerStrip from '../components/layout/WebinarBannerStrip'
 import Navbar from '../components/layout/Navbar'
 import TabNavigation, { type TabType, ROUTE_TO_TAB_MAP } from '../components/dashboard/TabNavigation'
 import TabPanel, { type TabCacheItem } from '../components/dashboard/TabPanel'
@@ -74,7 +74,8 @@ export default function DashboardPage({
   const displayName = birthData?.fullName || (birthData as any)?.name || activeProfile?.name || chartData?.name || 'Seeker'
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background flex flex-col">
+      <WebinarBannerStrip />
       {/* Top Navbar with Profile Section Trigger & Subscription Pricing Link */}
       <Navbar
         profiles={profiles}

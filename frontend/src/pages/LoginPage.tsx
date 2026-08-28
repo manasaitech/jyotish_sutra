@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import usePageSEO from '../hooks/usePageSEO'
+import WebinarBannerStrip from '../components/layout/WebinarBannerStrip'
 
 interface LoginPageProps {
   onSuccess?: () => void
@@ -79,20 +80,24 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-3 sm:p-6 py-6 relative overflow-x-hidden font-sans">
-      {/* BACKGROUND CELESTIAL BLURS */}
-      <div className="absolute top-10 left-1/4 w-72 sm:w-96 h-72 sm:h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-10 right-1/4 w-72 sm:w-96 h-72 sm:h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="min-h-screen bg-background flex flex-col font-sans relative overflow-x-hidden">
+      {/* WEBINAR BANNER STRIP */}
+      <WebinarBannerStrip />
 
-      {/* LOGIN CARD */}
-      <div className="w-full max-w-md bg-surface/95 sm:backdrop-blur-xl border border-outline-variant/60 rounded-3xl p-5 sm:p-8 shadow-xl relative z-10 space-y-5 sm:space-y-6 mx-auto my-auto">
-        
-        {/* CLOSE BUTTON (IF MODAL) */}
-        {onClose && (
-          <button
-            onClick={onClose}
-            className="absolute top-3.5 right-3.5 text-on-surface-variant hover:text-on-surface p-2 rounded-full hover:bg-surface-variant/40 transition-colors cursor-pointer"
-          >
+      <div className="flex-1 flex items-center justify-center p-3 sm:p-6 py-6 relative">
+        {/* BACKGROUND CELESTIAL BLURS */}
+        <div className="absolute top-10 left-1/4 w-72 sm:w-96 h-72 sm:h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-10 right-1/4 w-72 sm:w-96 h-72 sm:h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
+
+        {/* LOGIN CARD */}
+        <div className="w-full max-w-md bg-surface/95 sm:backdrop-blur-xl border border-outline-variant/60 rounded-3xl p-5 sm:p-8 shadow-xl relative z-10 space-y-5 sm:space-y-6 mx-auto my-auto">
+          
+          {/* CLOSE BUTTON (IF MODAL) */}
+          {onClose && (
+            <button
+              onClick={onClose}
+              className="absolute top-3.5 right-3.5 text-on-surface-variant hover:text-on-surface p-2 rounded-full hover:bg-surface-variant/40 transition-colors cursor-pointer"
+            >
             <span className="material-symbols-outlined text-xl">close</span>
           </button>
         )}

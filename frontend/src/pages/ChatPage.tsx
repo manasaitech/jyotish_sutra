@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
+import WebinarBannerStrip from '../components/layout/WebinarBannerStrip'
 import BirthDetailsForm, { type BirthData } from '../components/chat/BirthDetailsForm'
 import ComputingCard from '../components/chat/ComputingCard'
 
@@ -377,7 +378,8 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background flex flex-col">
+      <WebinarBannerStrip />
       <Navbar
         profiles={profiles}
         activeProfileId={activeId || undefined}
