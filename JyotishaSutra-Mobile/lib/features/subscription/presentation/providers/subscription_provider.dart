@@ -4,6 +4,7 @@ import '../../domain/repositories/subscription_repository.dart';
 import '../../data/repositories/subscription_repository_impl.dart';
 import '../../../../core/network/network_providers.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
+import '../../../chat/presentation/providers/query_allowance_provider.dart';
 
 class SubscriptionPurchaseState {
   final bool isLoading;
@@ -59,6 +60,9 @@ class SubscriptionNotifier extends StateNotifier<SubscriptionPurchaseState> {
 
       // 4. Force profile reload to update entitlement details across the app
       await _ref.read(profileProvider.notifier).fetchProfile();
+
+      // 5. Refresh query allowance state
+      await _ref.read(queryAllowanceProvider.notifier).fetchAllowance();
 
       state = SubscriptionPurchaseState(
         isLoading: false,

@@ -380,8 +380,7 @@ export default function TabChat({
           )}
         </div>
       ) : (
-        <>
-          {/* Highlighted Input Bar */}
+        <div className="space-y-2">
           <div className="flex items-center gap-1.5 sm:gap-2 bg-amber-500/[0.04] p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border-2 border-amber-500 shadow-md shadow-amber-500/10 focus-within:border-amber-600 focus-within:ring-4 focus-within:ring-amber-500/20 focus-within:shadow-lg focus-within:shadow-amber-500/15 transition-all">
             <input
               type="text"
@@ -400,7 +399,20 @@ export default function TabChat({
               <span className="material-symbols-outlined text-lg sm:text-xl">send</span>
             </button>
           </div>
-        </>
+          {!hideBadge && (
+            <div className="flex justify-end px-1">
+              <span className="text-[11px] font-semibold text-on-surface-variant/80">
+                {isFinite(totalLimit)
+                  ? remaining === 0
+                    ? 'No free queries remaining'
+                    : remaining === 1
+                      ? '1 free query remaining'
+                      : `${remaining} free queries remaining`
+                  : 'Unlimited predictions available ✨'}
+              </span>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Suggestion Chips (Moved Below Chatbox, rendered unconditionally) */}

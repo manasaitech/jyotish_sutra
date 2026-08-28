@@ -242,6 +242,11 @@ export default function TabPanel({
       if (!res.ok) throw new Error('Failed to send message')
       const data = await res.json()
 
+      // Update AuthContext if predictionRequestsUsed count was returned
+      if (data.prediction_requests_used !== undefined && updatePredictionCount) {
+        updatePredictionCount(data.prediction_requests_used)
+      }
+
       const assistantMsg: Message = {
         id: Math.random().toString(),
         sender: 'assistant',

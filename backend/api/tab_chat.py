@@ -91,61 +91,21 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
             or len(history) == 0
         )
 
-        # ── Entitlement & Free-Query Enforcement ──
-        # Doshas and Matching tabs are always free and never consume a query.
-        is_exempt = req.tab in ("doshas", "matching")
-
+        # 1. Fetch current prediction usage and tier from the database
         prediction_count = 0
+        user_tier = "free"
         db = SessionLocal()
         try:
             db_user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
             if db_user:
                 prefs = db.query(UserPreference).filter(UserPreference.user_id == db_user.id).first()
-                if prefs:
-                    if not prefs.custom_settings:
-                        prefs.custom_settings = {}
-                    
-                    current_count = prefs.custom_settings.get("prediction_requests_used", 0)
-                    user_tier = get_user_subscription_tier(db, db_user.id)
-
-                    # For non-exempt tabs, enforce entitlement
-                    if not is_exempt and FREE_PREDICTION_LIMIT_ENABLED and user_tier == "free":
-                        if current_count >= 3:
-                            raise HTTPException(
-                                status_code=403,
-                                detail="You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra."
-                            )
-
-                    # Determine if this is a new prediction that should consume a query
-                    is_new_prediction = False
-                    if is_initial and not is_exempt:
-                        is_new_prediction = True
-                        if len(history) > 0:
-                            for msg in history:
-                                if msg.get("role") == "assistant":
-                                    msg_tab = msg.get("metadata", {}).get("tab")
-                                    if msg_tab == req.tab:
-                                        is_new_prediction = False
-                                        break
-                                    # Fallback heuristic for legacy messages without tab metadata
-                                    if not msg_tab and ("prediction" in msg.get("content", "").lower() or "analysis" in msg.get("content", "").lower()):
-                                        tab_keyword = req.tab.replace("_", " ")
-                                        if tab_keyword in msg.get("content", "").lower():
-                                            is_new_prediction = False
-                                            break
-
-                    if is_new_prediction:
-                        current_count += 1
-                        prefs.custom_settings["prediction_requests_used"] = current_count
-                        flag_modified(prefs, "custom_settings")
-                        db.commit()
-                        print(f"[Prediction Counter] Incremented count to {current_count} for user {db_user.email}")
-                    
-                    prediction_count = current_count
+                if prefs and prefs.custom_settings:
+                    prediction_count = prefs.custom_settings.get("prediction_requests_used", 0)
+                user_tier = get_user_subscription_tier(db, db_user.id)
         finally:
             db.close()
 
-        # Check if the exact user prompt was already asked in this session to prevent duplicate LLM calls
+        # 2. Check if the exact user prompt was already asked in this session to prevent duplicate LLM calls
         if len(history) > 0:
             for idx, msg in enumerate(history):
                 if msg.get("role") == "user" and msg.get("content", "").strip() == req.message.strip():
@@ -160,6 +120,34 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
                             "session_count": len(history),
                             "prediction_requests_used": prediction_count,
                         }
+
+        # 3. Entitlement & Free-Query Enforcement
+        # Doshas and Matching tabs are always free and never consume a query.
+        is_exempt = req.tab in ("doshas", "matching")
+
+        if not is_exempt and FREE_PREDICTION_LIMIT_ENABLED and user_tier == "free":
+            if prediction_count >= 3:
+                raise HTTPException(
+                    status_code=403,
+                    detail="You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra."
+                )
+
+            # Increment and commit query consumption
+            db = SessionLocal()
+            try:
+                db_user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
+                if db_user:
+                    prefs = db.query(UserPreference).filter(UserPreference.user_id == db_user.id).first()
+                    if prefs:
+                        if not prefs.custom_settings:
+                            prefs.custom_settings = {}
+                        prediction_count += 1
+                        prefs.custom_settings["prediction_requests_used"] = prediction_count
+                        flag_modified(prefs, "custom_settings")
+                        db.commit()
+                        print(f"[Prediction Counter] Incremented count to {prediction_count} for user {db_user.email}")
+            finally:
+                db.close()
 
         # ── Structured JSON Pipeline (enterprise mode) ──
         # For structured-enabled tabs on initial reads, attempt the structured analysis pipeline.

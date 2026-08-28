@@ -1,5 +1,5 @@
 abstract class ChatRepository {
-  Future<String> sendChatMessage({
+  Future<Map<String, dynamic>> sendChatMessage({
     required String tab,
     required String message,
     required String userId,

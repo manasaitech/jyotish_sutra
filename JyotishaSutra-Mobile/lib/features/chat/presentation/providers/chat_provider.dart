@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/repositories/chat_repository.dart';
 import '../../data/repositories/chat_repository_impl.dart';
 import '../../../../core/network/network_providers.dart';
+import 'query_allowance_provider.dart';
 
 class ChatMessage {
   final String sender; // 'user' or 'bot'
@@ -37,9 +38,10 @@ class ChatState {
 
 class ChatNotifier extends StateNotifier<ChatState> {
   final ChatRepository _repository;
+  final Ref _ref;
   final String _sessionId = 'session_${DateTime.now().millisecondsSinceEpoch}';
 
-  ChatNotifier(this._repository)
+  ChatNotifier(this._repository, this._ref)
       : super(ChatState(
           isLoading: false,
           messages: [
@@ -53,6 +55,16 @@ class ChatNotifier extends StateNotifier<ChatState> {
   Future<void> sendMessage(String text, {String tab = 'overview'}) async {
     if (text.trim().isEmpty) return;
 
+    // Check remaining queries if not premium before sending the request
+    final allowance = _ref.read(queryAllowanceProvider);
+    if (!allowance.isPremium && allowance.remainingQueries <= 0 && tab != 'doshas' && tab != 'matching') {
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: "You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra.",
+      );
+      return;
+    }
+
     final userMessage = ChatMessage(sender: 'user', text: text);
     state = state.copyWith(
       isLoading: true,
@@ -65,14 +77,23 @@ class ChatNotifier extends StateNotifier<ChatState> {
       final activeProfileId = prefs.getString('active_profile_id') ?? prefs.getString('user_id') ?? 'guest_user';
       final sessionId = _sessionId;
 
-      final response = await _repository.sendChatMessage(
+      final res = await _repository.sendChatMessage(
         tab: tab,
         message: text,
         userId: activeProfileId,
         sessionId: sessionId,
       );
 
-      final botMessage = ChatMessage(sender: 'bot', text: response);
+      final responseText = res['response']?.toString() ?? '';
+      
+      // Update query allowance state
+      if (res['prediction_requests_used'] != null) {
+        final used = res['prediction_requests_used'] as int;
+        final tier = prefs.getString('subscription_tier') ?? 'free';
+        _ref.read(queryAllowanceProvider.notifier).updateAllowance(used, tier);
+      }
+
+      final botMessage = ChatMessage(sender: 'bot', text: responseText);
       state = state.copyWith(
         isLoading: false,
         messages: [...state.messages, botMessage],
@@ -93,5 +114,5 @@ final chatRepositoryProvider = Provider<ChatRepository>((ref) {
 
 final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
   final repo = ref.watch(chatRepositoryProvider);
-  return ChatNotifier(repo);
+  return ChatNotifier(repo, ref);
 });

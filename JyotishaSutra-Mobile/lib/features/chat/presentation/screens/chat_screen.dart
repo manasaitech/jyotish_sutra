@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/chat_provider.dart';
 import '../../../../theme/colors.dart';
 import '../../../../shared/widgets/premium_card.dart';
+import '../../../../shared/widgets/query_countdown_widget.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key});
@@ -114,29 +115,38 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               ),
             ),
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: isDark ? AstroColors.darkSurface : AstroColors.lightSurface,
               border: Border(
                 top: BorderSide(color: isDark ? Colors.white10 : AstroColors.outline),
               ),
             ),
-            child: Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    onSubmitted: (_) => _sendMessage(),
-                    decoration: const InputDecoration(
-                      hintText: 'Type cosmic query...',
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.symmetric(horizontal: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _controller,
+                        onSubmitted: (_) => _sendMessage(),
+                        decoration: const InputDecoration(
+                          hintText: 'Type cosmic query...',
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.symmetric(horizontal: 16),
+                        ),
+                      ),
                     ),
-                  ),
+                    IconButton(
+                      icon: const Icon(Icons.send, color: AstroColors.primary),
+                      onPressed: _sendMessage,
+                    ),
+                  ],
                 ),
-                IconButton(
-                  icon: const Icon(Icons.send, color: AstroColors.primary),
-                  onPressed: _sendMessage,
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 4.0),
+                  child: QueryCountdownWidget(),
                 ),
               ],
             ),

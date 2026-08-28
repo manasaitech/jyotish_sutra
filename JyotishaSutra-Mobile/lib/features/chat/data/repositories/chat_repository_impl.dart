@@ -7,7 +7,7 @@ class ChatRepositoryImpl implements ChatRepository {
   ChatRepositoryImpl(this._apiService);
 
   @override
-  Future<String> sendChatMessage({
+  Future<Map<String, dynamic>> sendChatMessage({
     required String tab,
     required String message,
     required String userId,
@@ -21,10 +21,10 @@ class ChatRepositoryImpl implements ChatRepository {
     });
     
     final data = response.data;
-    if (data == null || data['response'] == null) {
+    if (data == null) {
       throw Exception('Failed to get chat response from server');
     }
-    return data['response'].toString();
+    return Map<String, dynamic>.from(data);
   }
 
   @override

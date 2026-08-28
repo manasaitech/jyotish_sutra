@@ -194,4 +194,18 @@ class AuthRepositoryImpl implements AuthRepository {
     final token = prefs.getString('auth_token');
     return token != null && token.isNotEmpty;
   }
+
+  @override
+  Future<Map<String, dynamic>> fetchCurrentUserDetails() async {
+    final response = await _apiService.get('/api/auth/me');
+    final data = response.data;
+    if (data != null && data['success'] == true) {
+      final dbUser = data['db_user'] ?? {};
+      final tier = dbUser['subscription_tier'] ?? 'free';
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('subscription_tier', tier);
+      return dbUser;
+    }
+    throw Exception('Failed to fetch user details');
+  }
 }

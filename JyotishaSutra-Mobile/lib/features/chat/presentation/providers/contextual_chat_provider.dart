@@ -2,13 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/repositories/chat_repository.dart';
 import 'chat_provider.dart';
+import 'query_allowance_provider.dart';
 
 class ContextualChatNotifier extends StateNotifier<ChatState> {
   final ChatRepository _repository;
+  final Ref _ref;
   final String _tab;
   final String _sessionId;
 
-  ContextualChatNotifier(this._repository, this._tab)
+  ContextualChatNotifier(this._repository, this._ref, this._tab)
       : _sessionId = 'session_${_tab}_${DateTime.now().millisecondsSinceEpoch}',
         super(ChatState(
           isLoading: false,
@@ -42,6 +44,16 @@ class ContextualChatNotifier extends StateNotifier<ChatState> {
   Future<void> sendMessage(String text) async {
     if (text.trim().isEmpty) return;
 
+    // Check remaining queries if not premium before sending the request
+    final allowance = _ref.read(queryAllowanceProvider);
+    if (!allowance.isPremium && allowance.remainingQueries <= 0 && _tab != 'doshas' && _tab != 'matching') {
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: "You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra.",
+      );
+      return;
+    }
+
     final userMessage = ChatMessage(sender: 'user', text: text);
     state = state.copyWith(
       isLoading: true,
@@ -53,14 +65,23 @@ class ContextualChatNotifier extends StateNotifier<ChatState> {
       final prefs = await SharedPreferences.getInstance();
       final activeProfileId = prefs.getString('active_profile_id') ?? prefs.getString('user_id') ?? 'guest_user';
 
-      final response = await _repository.sendChatMessage(
+      final res = await _repository.sendChatMessage(
         tab: _tab,
         message: text,
         userId: activeProfileId,
         sessionId: _sessionId,
       );
 
-      final botMessage = ChatMessage(sender: 'bot', text: response);
+      final responseText = res['response']?.toString() ?? '';
+
+      // Update query allowance state
+      if (res['prediction_requests_used'] != null) {
+        final used = res['prediction_requests_used'] as int;
+        final tier = prefs.getString('subscription_tier') ?? 'free';
+        _ref.read(queryAllowanceProvider.notifier).updateAllowance(used, tier);
+      }
+
+      final botMessage = ChatMessage(sender: 'bot', text: responseText);
       state = state.copyWith(
         isLoading: false,
         messages: [...state.messages, botMessage],
@@ -76,5 +97,5 @@ class ContextualChatNotifier extends StateNotifier<ChatState> {
 
 final contextualChatProvider = StateNotifierProvider.family<ContextualChatNotifier, ChatState, String>((ref, tabId) {
   final repo = ref.watch(chatRepositoryProvider);
-  return ContextualChatNotifier(repo, tabId);
+  return ContextualChatNotifier(repo, ref, tabId);
 });

@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/repositories/chat_repository.dart';
 import 'chat_provider.dart';
+import 'query_allowance_provider.dart';
 
 class TabReportState {
   final bool isLoading;
@@ -32,8 +34,9 @@ class TabReportState {
 
 class TabReportNotifier extends StateNotifier<TabReportState> {
   final ChatRepository _repository;
+  final Ref _ref;
 
-  TabReportNotifier(this._repository) : super(TabReportState(isLoading: false));
+  TabReportNotifier(this._repository, this._ref) : super(TabReportState(isLoading: false));
 
   Future<void> loadReport({
     required String tab,
@@ -41,6 +44,16 @@ class TabReportNotifier extends StateNotifier<TabReportState> {
     String? relationshipType,
     String? subTab,
   }) async {
+    // Check remaining queries if not premium before sending the request
+    final allowance = _ref.read(queryAllowanceProvider);
+    if (!allowance.isPremium && allowance.remainingQueries <= 0 && tab != 'doshas' && tab != 'matching') {
+      state = TabReportState(
+        isLoading: false,
+        errorMessage: "You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra.",
+      );
+      return;
+    }
+
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
       final sessionId = 'tab_${tab}_session_${DateTime.now().millisecondsSinceEpoch}';
@@ -51,6 +64,14 @@ class TabReportNotifier extends StateNotifier<TabReportState> {
         relationshipType: relationshipType,
         subTab: subTab,
       );
+
+      // Update query allowance state
+      if (res['prediction_requests_used'] != null) {
+        final prefs = await SharedPreferences.getInstance();
+        final used = res['prediction_requests_used'] as int;
+        final tier = prefs.getString('subscription_tier') ?? 'free';
+        _ref.read(queryAllowanceProvider.notifier).updateAllowance(used, tier);
+      }
 
       state = TabReportState(
         isLoading: false,
@@ -68,5 +89,5 @@ class TabReportNotifier extends StateNotifier<TabReportState> {
 
 final tabReportProvider = StateNotifierProvider.family<TabReportNotifier, TabReportState, String>((ref, tabId) {
   final repo = ref.watch(chatRepositoryProvider);
-  return TabReportNotifier(repo);
+  return TabReportNotifier(repo, ref);
 });
