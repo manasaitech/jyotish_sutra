@@ -11,6 +11,10 @@ services:
         value: 3.12.0
       - key: ENV
         value: production
+      - key: FEEDBACK_SPREADSHEET_ID
+        value: 1l9j0aRVQMxYVqUvKg5FbI_dwklKVzwbAR5JwtoC_hbA
+      - key: FEEDBACK_SHEET_NAME
+        value: Jyotisha Sutra Feedback
 
   - type: static
     name: jyotishasutra-frontend
