@@ -4,6 +4,7 @@ import uuid
 import requests
 import io
 from datetime import datetime
+from urllib.parse import quote
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form, Request as FastAPIRequest
 from pydantic import BaseModel
 from typing import Optional, Dict, Any
@@ -211,7 +212,8 @@ def get_sheet_id_by_title(spreadsheet_id: str, sheet_title: str, access_token: s
 
 def ensure_sheet_headers_and_formatting(spreadsheet_id: str, sheet_title: str, access_token: str):
     try:
-        url = f"https://sheets.googleapis.com/v1/spreadsheets/{spreadsheet_id}/values/{sheet_title}!A1:M2"
+        encoded_title = quote(sheet_title)
+        url = f"https://sheets.googleapis.com/v1/spreadsheets/{spreadsheet_id}/values/{encoded_title}!A1:M2"
         headers = {"Authorization": f"Bearer {access_token}"}
         res = requests.get(url, headers=headers, timeout=10)
         
@@ -229,7 +231,7 @@ def ensure_sheet_headers_and_formatting(spreadsheet_id: str, sheet_title: str, a
                 is_empty = False
                 
         if is_empty:
-            append_url = f"https://sheets.googleapis.com/v1/spreadsheets/{spreadsheet_id}/values/{sheet_title}!A1:append?valueInputOption=USER_ENTERED"
+            append_url = f"https://sheets.googleapis.com/v1/spreadsheets/{spreadsheet_id}/values/{encoded_title}:append?valueInputOption=USER_ENTERED"
             requests.post(append_url, headers=headers, json={"values": [headers_list]}, timeout=10)
             
             if sheet_id is not None:
@@ -395,8 +397,8 @@ async def submit_app_feedback(
     except Exception as db_err:
         print(f"[Feedback PostgreSQL Backup Error] {db_err}")
 
-    spreadsheet_id = os.environ.get("FEEDBACK_SPREADSHEET_ID")
-    sheet_title = os.environ.get("FEEDBACK_SHEET_NAME", "Jyotisha Sutra Feedback")
+    spreadsheet_id = os.environ.get("FEEDBACK_SPREADSHEET_ID") or "1l9j0aRVQMxYVqUvKg5FbI_dwklKVzwbAR5JwtoC_hbA"
+    sheet_title = os.environ.get("FEEDBACK_SHEET_NAME") or "Jyotisha Sutra Feedback"
     
     if spreadsheet_id:
         try:
@@ -406,7 +408,8 @@ async def submit_app_feedback(
             
             ensure_sheet_headers_and_formatting(spreadsheet_id, sheet_title, access_token)
             
-            append_url = f"https://sheets.googleapis.com/v1/spreadsheets/{spreadsheet_id}/values/{sheet_title}!A1:append?valueInputOption=USER_ENTERED"
+            encoded_title = quote(sheet_title)
+            append_url = f"https://sheets.googleapis.com/v1/spreadsheets/{spreadsheet_id}/values/{encoded_title}:append?valueInputOption=USER_ENTERED"
             headers = {
                 "Authorization": f"Bearer {access_token}",
                 "Content-Type": "application/json"
