@@ -4,6 +4,7 @@ Tab-scoped Chat Endpoint.
 Handles domain-specific chat by selecting the appropriate system prompt
 and context builder based on the active tab.
 """
+import re
 from fastapi import APIRouter, HTTPException, Depends
 from models.request import TabChatRequest
 from models.response import ChatResponse

@@ -1,5 +1,17 @@
 # Render Blueprint specification for JyotishaSutra AI
 services:
+  - type: web
+    name: kundli-gpt-clone-back
+    env: python
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.0
+      - key: ENV
+        value: production
+
   - type: static
     name: jyotishasutra-frontend
     env: static
@@ -9,3 +21,4 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
+

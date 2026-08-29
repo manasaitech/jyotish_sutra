@@ -197,7 +197,7 @@ def get_sheet_id_by_title(spreadsheet_id: str, sheet_title: str, access_token: s
     try:
         url = f"https://sheets.googleapis.com/v1/spreadsheets/{spreadsheet_id}"
         headers = {"Authorization": f"Bearer {access_token}"}
-        res = requests.get(url, headers=headers)
+        res = requests.get(url, headers=headers, timeout=10)
         if res.ok:
             data = res.json()
             for sheet in data.get("sheets", []):
@@ -213,7 +213,7 @@ def ensure_sheet_headers_and_formatting(spreadsheet_id: str, sheet_title: str, a
     try:
         url = f"https://sheets.googleapis.com/v1/spreadsheets/{spreadsheet_id}/values/{sheet_title}!A1:M2"
         headers = {"Authorization": f"Bearer {access_token}"}
-        res = requests.get(url, headers=headers)
+        res = requests.get(url, headers=headers, timeout=10)
         
         headers_list = [
             "Timestamp", "Username", "Email", "User ID", "Category", 
@@ -230,7 +230,7 @@ def ensure_sheet_headers_and_formatting(spreadsheet_id: str, sheet_title: str, a
                 
         if is_empty:
             append_url = f"https://sheets.googleapis.com/v1/spreadsheets/{spreadsheet_id}/values/{sheet_title}!A1:append?valueInputOption=USER_ENTERED"
-            requests.post(append_url, headers=headers, json={"values": [headers_list]})
+            requests.post(append_url, headers=headers, json={"values": [headers_list]}, timeout=10)
             
             if sheet_id is not None:
                 batch_url = f"https://sheets.googleapis.com/v1/spreadsheets/{spreadsheet_id}:batchUpdate"
@@ -261,7 +261,7 @@ def ensure_sheet_headers_and_formatting(spreadsheet_id: str, sheet_title: str, a
                         }
                     ]
                 }
-                requests.post(batch_url, headers=headers, json=payload)
+                requests.post(batch_url, headers=headers, json=payload, timeout=10)
     except Exception as e:
         print(f"[Google Sheets Formatter Warning] {e}")
 
@@ -426,7 +426,7 @@ async def submit_app_feedback(
                 "New",
                 ""
             ]
-            res = requests.post(append_url, headers=headers, json={"values": [row_data]})
+            res = requests.post(append_url, headers=headers, json={"values": [row_data]}, timeout=10)
             if not res.ok:
                 raise Exception(f"Google Sheets API response error: {res.text}")
         except Exception as sheet_err:

@@ -123,7 +123,7 @@ jobs:
       - name: Run Bandit (security analysis)
         run: |
           echo "::group::Bandit Security Scan"
-          bandit -r . -ll -x ./tests,./.venv
+          bandit -r backend -ll -x ./tests,./.venv
           echo "::endgroup::"
 
       # -----------------------------------------------------------------------

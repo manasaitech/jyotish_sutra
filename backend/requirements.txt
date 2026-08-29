@@ -17,3 +17,4 @@ asyncpg>=0.29
 psycopg2-binary>=2.9
 razorpay>=1.4.0
 qrcode>=7.4.2
+Pillow>=10.0.0
