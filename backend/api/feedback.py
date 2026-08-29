@@ -196,7 +196,7 @@ def get_google_sheets_credentials():
 
 def get_sheet_id_by_title(spreadsheet_id: str, sheet_title: str, access_token: str) -> Optional[int]:
     try:
-        url = f"https://sheets.googleapis.com/v1/spreadsheets/{spreadsheet_id}"
+        url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}"
         headers = {"Authorization": f"Bearer {access_token}"}
         res = requests.get(url, headers=headers, timeout=10)
         if res.ok:
@@ -212,9 +212,8 @@ def get_sheet_id_by_title(spreadsheet_id: str, sheet_title: str, access_token: s
 
 def ensure_sheet_headers_and_formatting(spreadsheet_id: str, sheet_title: str, access_token: str):
     try:
-        encoded_title = quote(sheet_title)
-        url = f"https://sheets.googleapis.com/v1/spreadsheets/{spreadsheet_id}/values/{encoded_title}!A1:M2"
         headers = {"Authorization": f"Bearer {access_token}"}
+        url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}/values/A1:M1"
         res = requests.get(url, headers=headers, timeout=10)
         
         headers_list = [
@@ -222,20 +221,19 @@ def ensure_sheet_headers_and_formatting(spreadsheet_id: str, sheet_title: str, a
             "Feedback", "Tab", "Route", "Screenshot", "Browser", "Device", "Status", "Admin Notes"
         ]
         
-        sheet_id = get_sheet_id_by_title(spreadsheet_id, sheet_title, access_token)
-        
         is_empty = True
         if res.ok:
             data = res.json()
-            if "values" in data and len(data["values"]) > 0:
+            if "values" in data and len(data.get("values", [])) > 0:
                 is_empty = False
                 
         if is_empty:
-            append_url = f"https://sheets.googleapis.com/v1/spreadsheets/{spreadsheet_id}/values/{encoded_title}:append?valueInputOption=USER_ENTERED"
+            append_url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}/values/A1:append?valueInputOption=USER_ENTERED"
             requests.post(append_url, headers=headers, json={"values": [headers_list]}, timeout=10)
             
+            sheet_id = get_sheet_id_by_title(spreadsheet_id, sheet_title, access_token)
             if sheet_id is not None:
-                batch_url = f"https://sheets.googleapis.com/v1/spreadsheets/{spreadsheet_id}:batchUpdate"
+                batch_url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}:batchUpdate"
                 payload = {
                     "requests": [
                         {
@@ -266,6 +264,7 @@ def ensure_sheet_headers_and_formatting(spreadsheet_id: str, sheet_title: str, a
                 requests.post(batch_url, headers=headers, json=payload, timeout=10)
     except Exception as e:
         print(f"[Google Sheets Formatter Warning] {e}")
+
 
 
 def _ensure_app_feedback_table_exists():
@@ -408,8 +407,7 @@ async def submit_app_feedback(
             
             ensure_sheet_headers_and_formatting(spreadsheet_id, sheet_title, access_token)
             
-            encoded_title = quote(sheet_title)
-            append_url = f"https://sheets.googleapis.com/v1/spreadsheets/{spreadsheet_id}/values/{encoded_title}:append?valueInputOption=USER_ENTERED"
+            append_url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}/values/A1:append?valueInputOption=USER_ENTERED"
             headers = {
                 "Authorization": f"Bearer {access_token}",
                 "Content-Type": "application/json"
@@ -431,6 +429,7 @@ async def submit_app_feedback(
             ]
             res = requests.post(append_url, headers=headers, json={"values": [row_data]}, timeout=10)
             if not res.ok:
+                print(f"[Feedback Sheets Error Response] {res.status_code}: {res.text}")
                 raise Exception(f"Google Sheets API response error: {res.text}")
         except Exception as sheet_err:
             print(f"[Feedback Sheets Error] Failed to write to Google Sheets: {sheet_err}")
