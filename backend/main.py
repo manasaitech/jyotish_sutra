@@ -86,11 +86,18 @@ app.include_router(contact_router, prefix="/api", tags=["Contact Us"])
 app.include_router(feedback_router, prefix="/api", tags=["Prediction Feedback"])
 app.include_router(campaign_router, prefix="/api", tags=["Campaigns & Promotions"])
 
+from fastapi.staticfiles import StaticFiles
+# Mount static directory for uploaded screenshots fallback
+os.makedirs("static/feedback_screenshots", exist_ok=True)
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
 @app.on_event("startup")
 def on_startup():
     try:
-        from api.feedback import _ensure_feedback_table_exists
+        from api.feedback import _ensure_feedback_table_exists, _ensure_app_feedback_table_exists
         _ensure_feedback_table_exists()
+        _ensure_app_feedback_table_exists()
     except Exception as e:
         print(f"[Startup DB] Note: {e}")
 

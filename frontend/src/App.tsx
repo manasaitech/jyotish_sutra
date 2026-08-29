@@ -13,6 +13,7 @@ import AdminCampaignsPage from './pages/AdminCampaignsPage'
 import RedeemMonitorDemoPage from './pages/RedeemMonitorDemoPage'
 import BlogsPage from './pages/BlogsPage'
 import BlogArticlePage from './pages/BlogArticlePage'
+import FeedbackWidget from './components/feedback/FeedbackWidget'
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ||
@@ -247,7 +248,8 @@ function AppRoutes() {
   }
 
   return (
-    <Routes>
+    <>
+      <Routes>
       {/* Authenticated dashboard — no public layout */}
       <Route
         path="/dashboard"
@@ -359,6 +361,8 @@ function AppRoutes() {
       {/* Catch-all: show beautiful cosmic Not Found page */}
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
+    <FeedbackWidget />
+    </>
   )
 }
 
