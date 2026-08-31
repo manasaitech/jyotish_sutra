@@ -40,8 +40,14 @@ app = FastAPI(
 frontend_url_env = os.environ.get("FRONTEND_URL")
 
 origins = [
+    "https://jyotishasutra.com",
+    "https://jyotishasutra.com/",
+    "https://www.jyotishasutra.com",
+    "https://www.jyotishasutra.com/",
     "https://jyotishasutraai.onrender.com",
     "https://jyotishasutraai.onrender.com/",
+    "https://jyotishasutrabackend.onrender.com",
+    "https://jyotishasutrabackend.onrender.com/",
     "https://astrosutraai.onrender.com",
     "https://astrosutraai.onrender.com/",
     "https://kundli-gpt-clone.onrender.com",

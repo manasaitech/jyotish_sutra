@@ -1,7 +1,7 @@
 # Render Blueprint specification for JyotishaSutra AI
 services:
   - type: web
-    name: kundli-gpt-clone-back
+    name: jyotishasutrabackend
     env: python
     region: singapore
     buildCommand: pip install -r requirements.txt

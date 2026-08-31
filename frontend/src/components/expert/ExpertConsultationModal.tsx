@@ -83,7 +83,7 @@ export default function ExpertConsultationModal({
         import.meta.env.VITE_BACKEND_URL ||
         (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
           ? 'http://localhost:8000'
-          : 'https://kundli-gpt-clone-back.onrender.com')
+          : 'https://jyotishasutrabackend.onrender.com')
 
       // 1. Create Razorpay order on backend
       const orderRes = await fetch(`${backendUrl}/api/billing/create-consultation-order`, {

@@ -58,7 +58,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         import.meta.env.VITE_BACKEND_URL ||
         (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
           ? 'http://localhost:8000'
-          : 'https://kundli-gpt-clone-back.onrender.com')
+          : 'https://jyotishasutrabackend.onrender.com')
       const res = await fetch(`${backendUrl}/api/auth/verify`, {
         method: 'POST',
         headers: {
