@@ -7,6 +7,20 @@ const API_BASE_URL =
     ? 'http://localhost:8000'
     : 'https://jyotishasutrabackend.onrender.com')
 
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if ((window as any).Razorpay) {
+      resolve(true)
+      return
+    }
+    const script = document.createElement('script')
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+    script.onload = () => resolve(true)
+    script.onerror = () => resolve(false)
+    document.body.appendChild(script)
+  })
+}
+
 interface WebinarRegistrationModalProps {
   isOpen: boolean
   onClose: () => void
@@ -16,15 +30,11 @@ export default function WebinarRegistrationModal({
   isOpen,
   onClose,
 }: WebinarRegistrationModalProps) {
-  const [step, setStep] = useState<'details' | 'payment' | 'processing' | 'success'>('details')
+  const [step, setStep] = useState<'details' | 'processing' | 'success'>('details')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
-  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'card'>('upi')
-  const [upiId, setUpiId] = useState('')
-  const [cardNumber, setCardNumber] = useState('')
-  const [cardExpiry, setCardExpiry] = useState('')
-  const [cardCvv, setCardCvv] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [ticketNumber, setTicketNumber] = useState('')
 
   useEffect(() => {
@@ -34,10 +44,7 @@ export default function WebinarRegistrationModal({
       setName('')
       setEmail('')
       setPhone('')
-      setUpiId('')
-      setCardNumber('')
-      setCardExpiry('')
-      setCardCvv('')
+      setIsSubmitting(false)
     } else {
       document.body.style.overflow = 'unset'
     }
@@ -48,59 +55,107 @@ export default function WebinarRegistrationModal({
 
   if (!isOpen) return null
 
-  const handleDetailsSubmit = (e: React.FormEvent) => {
+  const handleStartPayment = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim() || !email.trim() || !phone.trim()) {
-      alert('Please fill in all details.')
-      return
-    }
-    setStep('payment')
-  }
-
-  const handleSimulatePayment = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (paymentMethod === 'upi' && !upiId.trim()) {
-      alert('Please enter your UPI ID.')
-      return
-    }
-    if (paymentMethod === 'card' && (!cardNumber.trim() || !cardExpiry.trim() || !cardCvv.trim())) {
-      alert('Please fill in your card details.')
+      alert('Please fill in all contact details.')
       return
     }
 
-    setStep('processing')
-    const generatedTicket = 'JS-WEB-' + Math.floor(100000 + Math.random() * 900000)
-    setTicketNumber(generatedTicket)
+    setIsSubmitting(true)
 
     try {
-      // Record payment & register user in Google Sheet via backend API
-      const res = await fetch(`${API_BASE_URL}/api/webinar/register`, {
+      // 1. Load Razorpay Checkout SDK
+      const scriptLoaded = await loadRazorpayScript()
+      if (!scriptLoaded) {
+        alert('Failed to load Razorpay SDK. Please check your internet connection.')
+        setIsSubmitting(false)
+        return
+      }
+
+      // 2. Create Razorpay Order via backend
+      const orderRes = await fetch(`${API_BASE_URL}/api/webinar/create-order`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim(),
           phone: phone.trim(),
-          payment_method: paymentMethod,
-          ticket_number: generatedTicket,
           amount: 1.0,
-          status: 'SUCCESS',
         }),
       })
 
-      if (!res.ok) {
-        console.warn('Backend webinar registration warning:', res.statusText)
+      if (!orderRes.ok) {
+        const errData = await orderRes.json().catch(() => ({}))
+        throw new Error(errData.detail || 'Failed to create payment order')
       }
-    } catch (err) {
-      console.error('Failed to submit webinar registration to backend:', err)
-    }
 
-    // Delay slightly for smooth transition
-    setTimeout(() => {
-      setStep('success')
-    }, 1200)
+      const orderData = await orderRes.json()
+
+      // 3. Configure Official Razorpay Checkout Options
+      const options = {
+        key: orderData.key_id,
+        amount: orderData.amount,
+        currency: orderData.currency,
+        name: 'JyotishaSutra AI',
+        description: 'Vedic Astrology Masterclass Webinar Pass (₹1)',
+        order_id: orderData.order_id,
+        prefill: {
+          name: name.trim(),
+          email: email.trim(),
+          contact: phone.trim(),
+        },
+        theme: {
+          color: '#6366f1',
+        },
+        modal: {
+          ondismiss: function () {
+            setIsSubmitting(false)
+          },
+        },
+        handler: async function (response: any) {
+          setStep('processing')
+          try {
+            // 4. Verify Razorpay Payment Signature and log record to Google Sheet
+            const verifyRes = await fetch(`${API_BASE_URL}/api/webinar/verify-payment`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_signature: response.razorpay_signature,
+                name: name.trim(),
+                email: email.trim(),
+                phone: phone.trim(),
+                amount: 1.0,
+              }),
+            })
+
+            if (!verifyRes.ok) {
+              const verifyErr = await verifyRes.json().catch(() => ({}))
+              throw new Error(verifyErr.detail || 'Payment verification failed.')
+            }
+
+            const verifyData = await verifyRes.json()
+            setTicketNumber(verifyData.ticket_number)
+            setStep('success')
+          } catch (verifyError: any) {
+            console.error('Webinar payment verification error:', verifyError)
+            alert(`Payment verification issue: ${verifyError.message}`)
+            setStep('details')
+          } finally {
+            setIsSubmitting(false)
+          }
+        },
+      }
+
+      const rzp = new (window as any).Razorpay(options)
+      rzp.open()
+    } catch (err: any) {
+      console.error('Webinar payment submission error:', err)
+      alert(`Payment failed: ${err.message}`)
+      setIsSubmitting(false)
+    }
   }
 
   const modalContent = (
@@ -140,10 +195,13 @@ export default function WebinarRegistrationModal({
           
           {/* STEP 1: ENTER REGISTRATION DETAILS */}
           {step === 'details' && (
-            <form onSubmit={handleDetailsSubmit} className="space-y-5">
-              <div className="text-center pb-2 border-b border-outline-variant/40">
+            <form onSubmit={handleStartPayment} className="space-y-5">
+              <div className="text-center pb-2 border-b border-outline-variant/40 flex justify-between items-center px-1">
                 <span className="text-xs font-bold text-primary bg-primary-fixed px-3 py-1 rounded-full border border-primary/20">
-                  Step 1: Contact Details
+                  Contact Details &amp; Registration
+                </span>
+                <span className="text-xs font-extrabold text-amber-500 bg-amber-500/10 px-2.5 py-0.5 rounded-md border border-amber-500/20">
+                  Pass: ₹1.00
                 </span>
               </div>
 
@@ -194,174 +252,48 @@ export default function WebinarRegistrationModal({
               <div className="pt-2">
                 <button
                   type="submit"
-                  className="w-full py-3.5 rounded-xl bg-primary hover:bg-primary-container text-white font-bold text-sm uppercase tracking-wider transition-all cursor-pointer shadow-md flex items-center justify-center gap-2"
+                  disabled={isSubmitting}
+                  className="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-slate-950 font-extrabold text-sm uppercase tracking-wider transition-all cursor-pointer shadow-md flex items-center justify-center gap-2"
                 >
-                  Proceed to Payment (₹1)
-                  <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                  {isSubmitting ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin"></div>
+                      Connecting to Razorpay...
+                    </>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined text-sm font-extrabold" style={{ fontVariationSettings: "'FILL' 1" }}>
+                        lock
+                      </span>
+                      Pay ₹1 via Razorpay (UPI, GPay, Cards)
+                    </>
+                  )}
                 </button>
               </div>
               
-              <p className="text-[11px] text-center text-on-surface-variant/70 leading-normal font-sans">
-                By proceeding, you will receive a secure pass and calendar invite via email.
-              </p>
-            </form>
-          )}
-
-          {/* STEP 2: SIMULATED PAYMENT SCREEN */}
-          {step === 'payment' && (
-            <form onSubmit={handleSimulatePayment} className="space-y-5">
-              <div className="text-center pb-2 border-b border-outline-variant/40">
-                <span className="text-xs font-bold text-primary bg-primary-fixed px-3 py-1 rounded-full border border-primary/20">
-                  Step 2: Secured Checkout
-                </span>
-              </div>
-
-              <div className="bg-primary-fixed/40 border border-primary/20 rounded-xl p-4 flex justify-between items-center">
-                <div>
-                  <p className="text-[10px] uppercase font-bold text-on-surface-variant/80 tracking-wider">Webinar Registration Pass</p>
-                  <p className="text-sm font-bold text-on-background mt-0.5">Attendee: {name}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-xs font-bold text-primary">Total Amount</p>
-                  <p className="text-xl font-display font-bold text-primary">₹1.00</p>
-                </div>
-              </div>
-
-              {/* Payment Method Selector */}
-              <div className="grid grid-cols-2 gap-4">
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('upi')}
-                  className={`py-3 rounded-xl border font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-all ${
-                    paymentMethod === 'upi'
-                      ? 'border-primary bg-primary-fixed text-primary'
-                      : 'border-outline-variant hover:bg-surface-variant/20 text-on-surface-variant'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-base">qr_code_2</span>
-                  UPI / GPay
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('card')}
-                  className={`py-3 rounded-xl border font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-all ${
-                    paymentMethod === 'card'
-                      ? 'border-primary bg-primary-fixed text-primary'
-                      : 'border-outline-variant hover:bg-surface-variant/20 text-on-surface-variant'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-base">credit_card</span>
-                  Card Payment
-                </button>
-              </div>
-
-              {/* UPI Form */}
-              {paymentMethod === 'upi' && (
-                <div className="space-y-4 animate-fade-in">
-                  <div>
-                    <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">
-                      Enter UPI ID (VPA)
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={upiId}
-                      onChange={(e) => setUpiId(e.target.value)}
-                      placeholder="e.g. mobile@ybl or name@okaxis"
-                      className="w-full px-4 py-3 rounded-xl border border-outline-variant bg-surface focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm transition-all"
-                    />
-                  </div>
-                  <div className="bg-surface-variant/20 border border-outline-variant/60 rounded-xl p-3 text-center">
-                    <p className="text-[11px] text-on-surface-variant leading-relaxed font-sans">
-                      Mock payment: type any UPI ID (e.g. <code className="bg-primary-fixed text-primary font-bold px-1 rounded">test@upi</code>) and click complete to simulate success.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Card Form */}
-              {paymentMethod === 'card' && (
-                <div className="space-y-4 animate-fade-in">
-                  <div>
-                    <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">
-                      Card Number
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={cardNumber}
-                      onChange={(e) => setCardNumber(e.target.value)}
-                      placeholder="4111 2222 3333 4444"
-                      className="w-full px-4 py-3 rounded-xl border border-outline-variant bg-surface focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm transition-all"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">
-                        Expiry Date
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={cardExpiry}
-                        onChange={(e) => setCardExpiry(e.target.value)}
-                        placeholder="MM/YY"
-                        className="w-full px-4 py-3 rounded-xl border border-outline-variant bg-surface focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm transition-all"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">
-                        CVV / CVN
-                      </label>
-                      <input
-                        type="password"
-                        required
-                        value={cardCvv}
-                        onChange={(e) => setCardCvv(e.target.value)}
-                        placeholder="123"
-                        maxLength={4}
-                        className="w-full px-4 py-3 rounded-xl border border-outline-variant bg-surface focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm transition-all"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="pt-2 flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => setStep('details')}
-                  className="px-4 py-3.5 rounded-xl border border-outline-variant hover:bg-surface-variant/20 text-on-surface-variant font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
-                >
-                  Back
-                </button>
-                <button
-                  type="submit"
-                  className="flex-grow py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm uppercase tracking-wider transition-all cursor-pointer shadow-md flex items-center justify-center gap-2"
-                >
-                  <span className="material-symbols-outlined text-sm font-extrabold" style={{ fontVariationSettings: "'FILL' 1" }}>
-                    lock
-                  </span>
-                  Pay ₹1 Securely
-                </button>
+              <div className="bg-surface-variant/20 border border-outline-variant/60 rounded-xl p-3 text-center">
+                <p className="text-[11px] text-on-surface-variant leading-relaxed font-sans flex items-center justify-center gap-1.5">
+                  <span className="material-symbols-outlined text-xs text-amber-500">verified_user</span>
+                  Official payment gateway by <strong>Razorpay</strong>. Instant pass issue.
+                </p>
               </div>
             </form>
           )}
 
-          {/* STEP 3: PROCESSING MOCK PAYMENT */}
+          {/* STEP 2: PROCESSING PAYMENT */}
           {step === 'processing' && (
             <div className="py-12 flex flex-col items-center justify-center text-center space-y-6">
               <div className="w-16 h-16 border-4 border-outline-variant border-t-primary rounded-full animate-spin"></div>
               <div>
-                <h4 className="font-display text-xl font-bold text-on-background">Verifying Payment Details</h4>
+                <h4 className="font-display text-xl font-bold text-on-background">Verifying Razorpay Payment</h4>
                 <p className="text-on-surface-variant text-sm mt-2 max-w-xs leading-relaxed font-sans">
-                  Connecting with banking gateway &amp; recording registration. Please do not refresh or close this window...
+                  Authenticating transaction signature and updating Google Sheet record. Please wait...
                 </p>
               </div>
             </div>
           )}
 
-          {/* STEP 4: REGISTRATION SUCCESS & TICKET GENERATION */}
+          {/* STEP 3: REGISTRATION SUCCESS & TICKET GENERATION */}
           {step === 'success' && (
             <div className="space-y-6 py-2">
               <div className="flex flex-col items-center justify-center text-center space-y-3">
@@ -370,7 +302,7 @@ export default function WebinarRegistrationModal({
                 </div>
                 <h4 className="font-display text-2xl font-bold text-emerald-600 dark:text-emerald-500">Booking Confirmed!</h4>
                 <p className="text-on-surface-variant text-xs max-w-sm leading-relaxed font-sans">
-                  Your payment of ₹1 was processed successfully. A webinar confirmation email with calendar link has been sent to <strong className="font-semibold text-on-background">{email}</strong>.
+                  Your payment of ₹1 was verified successfully. A webinar confirmation email with calendar link has been sent to <strong className="font-semibold text-on-background">{email}</strong>.
                 </p>
               </div>
 

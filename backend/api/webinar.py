@@ -1,9 +1,11 @@
 import os
+import uuid
 import datetime
 from typing import Optional
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel
 from utils.google_sheets import append_row_to_sheet
+from api.billing import get_razorpay_client
 
 router = APIRouter()
 
@@ -22,32 +24,84 @@ WEBINAR_HEADERS = [
 ]
 
 
-class WebinarRegistrationRequest(BaseModel):
+class CreateWebinarOrderRequest(BaseModel):
     name: str
     email: str
     phone: str
-    payment_method: str = "upi"  # 'upi' or 'card'
-    ticket_number: Optional[str] = None
     amount: float = 1.00
-    status: str = "SUCCESS"
 
 
-@router.post("/webinar/register")
-def register_webinar_payment(payload: WebinarRegistrationRequest):
+class VerifyWebinarPaymentRequest(BaseModel):
+    razorpay_payment_id: str
+    razorpay_order_id: str
+    razorpay_signature: str
+    name: str
+    email: str
+    phone: str
+    amount: float = 1.00
+
+
+@router.post("/webinar/create-order")
+def create_webinar_order(req: CreateWebinarOrderRequest):
     """
-    Records webinar registration & payment into the Google Sheet.
-    Webinar Price: ₹1.
+    Creates an official Razorpay order for webinar registration pass (₹1).
     """
-    name = payload.name.strip()
-    email = payload.email.strip()
-    phone = payload.phone.strip()
+    client, key_id = get_razorpay_client()
+    
+    amount_inr = req.amount if req.amount > 0 else 1.00
+    amount_paise = int(round(amount_inr * 100))
+
+    try:
+        order = client.order.create({
+            "amount": amount_paise,
+            "currency": "INR",
+            "receipt": f"webinar_{uuid.uuid4().hex[:10]}",
+            "notes": {
+                "type": "webinar_registration",
+                "customer_name": req.name.strip(),
+                "customer_email": req.email.strip(),
+                "customer_phone": req.phone.strip()
+            }
+        })
+        return {
+            "order_id": order["id"],
+            "amount": amount_paise,
+            "currency": "INR",
+            "key_id": key_id
+        }
+    except Exception as err:
+        print(f"[Create Webinar Order Error] {err}")
+        raise HTTPException(status_code=500, detail=f"Razorpay order creation failed: {str(err)}")
+
+
+@router.post("/webinar/verify-payment")
+def verify_webinar_payment(req: VerifyWebinarPaymentRequest):
+    """
+    Verifies Razorpay payment signature, logs registration to Google Sheet, and emails ticket pass.
+    """
+    client, _ = get_razorpay_client()
+
+    # 1. Verify Razorpay Payment Signature
+    try:
+        client.utility.verify_payment_signature({
+            "razorpay_order_id": req.razorpay_order_id,
+            "razorpay_payment_id": req.razorpay_payment_id,
+            "razorpay_signature": req.razorpay_signature
+        })
+    except Exception as sig_err:
+        print(f"[Webinar Payment Signature Error] {sig_err}")
+        raise HTTPException(status_code=400, detail="Payment verification failed: Invalid Razorpay signature.")
+
+    name = req.name.strip()
+    email = req.email.strip()
+    phone = req.phone.strip()
     
     if not name or not email or not phone:
         raise HTTPException(status_code=400, detail="Name, Email, and Phone number are required.")
 
-    ticket_number = payload.ticket_number or f"JS-WEB-{int(datetime.datetime.now().timestamp())}"
+    ticket_number = f"JS-WEB-{int(datetime.datetime.now().timestamp())}"
     
-    # Generate timestamp in IST
+    # 2. Format timestamp in IST
     utc_now = datetime.datetime.utcnow()
     ist_time = utc_now + datetime.timedelta(hours=5, minutes=30)
     timestamp_str = ist_time.strftime("%Y-%m-%d %H:%M:%S IST")
@@ -58,12 +112,12 @@ def register_webinar_payment(payload: WebinarRegistrationRequest):
         name,
         email,
         phone,
-        payload.payment_method.upper(),
-        f"₹{payload.amount:.2f}",
-        payload.status
+        "RAZORPAY",
+        f"₹{req.amount:.2f}",
+        "SUCCESS"
     ]
 
-    # Append to Google Sheet
+    # 3. Append record to Google Sheet
     sheet_updated = append_row_to_sheet(
         spreadsheet_id=DEFAULT_SPREADSHEET_ID,
         sheet_title=WEBINAR_SHEET_TITLE,
@@ -71,14 +125,14 @@ def register_webinar_payment(payload: WebinarRegistrationRequest):
         headers_list=WEBINAR_HEADERS
     )
 
-    # Optional email notification
+    # 4. Dispatch Email Pass Notification
     try:
         from utils.email import send_webinar_email
         send_webinar_email(
             customer_name=name,
             customer_email=email,
             ticket_number=ticket_number,
-            amount=payload.amount
+            amount=req.amount
         )
     except Exception as e:
         print(f"[Webinar Email Notification Note] {e}")
@@ -86,9 +140,10 @@ def register_webinar_payment(payload: WebinarRegistrationRequest):
     return {
         "status": "success",
         "ticket_number": ticket_number,
+        "payment_id": req.razorpay_payment_id,
         "sheet_updated": sheet_updated,
-        "spreadsheet_url": f"https://docs.google.com/spreadsheets/d/{DEFAULT_SPREADSHEET_ID}/edit#gid=287650055",
-        "message": "Webinar payment recorded and pass issued successfully!"
+        "spreadsheet_url": f"https://docs.google.com/spreadsheets/d/{DEFAULT_SPREADSHEET_ID}/edit#gid=832819867",
+        "message": "Webinar payment verified, registration recorded in Google Sheet, and pass issued!"
     }
 
 
@@ -99,5 +154,5 @@ def get_webinar_info():
         "title": "Vedic Astrology Masterclass",
         "price_inr": 1,
         "currency": "INR",
-        "spreadsheet_url": f"https://docs.google.com/spreadsheets/d/{DEFAULT_SPREADSHEET_ID}/edit#gid=287650055"
+        "spreadsheet_url": f"https://docs.google.com/spreadsheets/d/{DEFAULT_SPREADSHEET_ID}/edit#gid=832819867"
     }
