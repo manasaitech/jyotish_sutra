@@ -285,10 +285,7 @@ export default function WebinarRegistrationModal({
             <div className="py-12 flex flex-col items-center justify-center text-center space-y-6">
               <div className="w-16 h-16 border-4 border-outline-variant border-t-primary rounded-full animate-spin"></div>
               <div>
-                <h4 className="font-display text-xl font-bold text-on-background">Verifying Razorpay Payment</h4>
-                <p className="text-on-surface-variant text-sm mt-2 max-w-xs leading-relaxed font-sans">
-                  Authenticating transaction signature and updating Google Sheet record. Please wait...
-                </p>
+                <h4 className="font-display text-xl font-bold text-on-background">Confirming Payment...</h4>
               </div>
             </div>
           )}
