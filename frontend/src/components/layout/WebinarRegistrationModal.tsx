@@ -1,6 +1,12 @@
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL ||
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    ? 'http://localhost:8000'
+    : 'https://jyotishasutrabackend.onrender.com')
+
 interface WebinarRegistrationModalProps {
   isOpen: boolean
   onClose: () => void
@@ -51,7 +57,7 @@ export default function WebinarRegistrationModal({
     setStep('payment')
   }
 
-  const handleSimulatePayment = (e: React.FormEvent) => {
+  const handleSimulatePayment = async (e: React.FormEvent) => {
     e.preventDefault()
     if (paymentMethod === 'upi' && !upiId.trim()) {
       alert('Please enter your UPI ID.')
@@ -63,13 +69,38 @@ export default function WebinarRegistrationModal({
     }
 
     setStep('processing')
-    
-    // Simulate payment processing for 1.8 seconds
+    const generatedTicket = 'JS-WEB-' + Math.floor(100000 + Math.random() * 900000)
+    setTicketNumber(generatedTicket)
+
+    try {
+      // Record payment & register user in Google Sheet via backend API
+      const res = await fetch(`${API_BASE_URL}/api/webinar/register`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          payment_method: paymentMethod,
+          ticket_number: generatedTicket,
+          amount: 1.0,
+          status: 'SUCCESS',
+        }),
+      })
+
+      if (!res.ok) {
+        console.warn('Backend webinar registration warning:', res.statusText)
+      }
+    } catch (err) {
+      console.error('Failed to submit webinar registration to backend:', err)
+    }
+
+    // Delay slightly for smooth transition
     setTimeout(() => {
-      const generatedTicket = 'JS-WEB-' + Math.floor(100000 + Math.random() * 900000)
-      setTicketNumber(generatedTicket)
       setStep('success')
-    }, 1800)
+    }, 1200)
   }
 
   const modalContent = (
@@ -165,7 +196,7 @@ export default function WebinarRegistrationModal({
                   type="submit"
                   className="w-full py-3.5 rounded-xl bg-primary hover:bg-primary-container text-white font-bold text-sm uppercase tracking-wider transition-all cursor-pointer shadow-md flex items-center justify-center gap-2"
                 >
-                  Proceed to Payment (₹99)
+                  Proceed to Payment (₹1)
                   <span className="material-symbols-outlined text-sm">arrow_forward</span>
                 </button>
               </div>
@@ -192,7 +223,7 @@ export default function WebinarRegistrationModal({
                 </div>
                 <div className="text-right">
                   <p className="text-xs font-bold text-primary">Total Amount</p>
-                  <p className="text-xl font-display font-bold text-primary">₹99.00</p>
+                  <p className="text-xl font-display font-bold text-primary">₹1.00</p>
                 </div>
               </div>
 
@@ -311,7 +342,7 @@ export default function WebinarRegistrationModal({
                   <span className="material-symbols-outlined text-sm font-extrabold" style={{ fontVariationSettings: "'FILL' 1" }}>
                     lock
                   </span>
-                  Pay ₹99 Securely
+                  Pay ₹1 Securely
                 </button>
               </div>
             </form>
@@ -324,7 +355,7 @@ export default function WebinarRegistrationModal({
               <div>
                 <h4 className="font-display text-xl font-bold text-on-background">Verifying Payment Details</h4>
                 <p className="text-on-surface-variant text-sm mt-2 max-w-xs leading-relaxed font-sans">
-                  Connecting with banking gateway. Please do not refresh or close this window...
+                  Connecting with banking gateway &amp; recording registration. Please do not refresh or close this window...
                 </p>
               </div>
             </div>
@@ -339,7 +370,7 @@ export default function WebinarRegistrationModal({
                 </div>
                 <h4 className="font-display text-2xl font-bold text-emerald-600 dark:text-emerald-500">Booking Confirmed!</h4>
                 <p className="text-on-surface-variant text-xs max-w-sm leading-relaxed font-sans">
-                  Your payment of ₹99 was processed successfully. A webinar confirmation email with calendar link has been sent to <strong className="font-semibold text-on-background">{email}</strong>.
+                  Your payment of ₹1 was processed successfully. A webinar confirmation email with calendar link has been sent to <strong className="font-semibold text-on-background">{email}</strong>.
                 </p>
               </div>
 

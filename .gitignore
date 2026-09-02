@@ -49,3 +49,7 @@ curl/
 
 # Local Wealth Analyser Desktop App files (Keep local, do not push to github)
 wealth-analyser/
+
+# Scratch test scripts
+scratch/
+

@@ -308,3 +308,39 @@ def send_consultation_emails(
     # Send alert email to Guruji & Support (anmoldixit091@gmail.com)
     _send_single_email(admin_email, f"🙏 New Consultation Paid (₹{amount}) — {customer_name} ({booking_id})", admin_html)
 
+
+def send_webinar_email(customer_name: str, customer_email: str, ticket_number: str, amount: float = 11.0):
+    """Sends a webinar registration pass email to attendee and alert to admin."""
+    admin_email = os.environ.get("ADMIN_EMAIL", "anmoldixit091@gmail.com")
+    
+    html_content = f"""
+    <!DOCTYPE html>
+    <html>
+    <body style="font-family: Arial, sans-serif; background-color: #FAF8F3; padding: 20px; color: #2D2721;">
+        <div style="max-width: 600px; margin: 0 auto; background: #FFFDF9; border: 2px solid #E9DFC8; border-radius: 20px; overflow: hidden;">
+            <div style="background: linear-gradient(135deg, #2D1B10, #3C2518); color: #FFF; padding: 25px; text-align: center;">
+                <h1 style="margin: 0; font-size: 24px; color: #F59E0B;">JyotishaSutra AI</h1>
+                <p style="margin: 5px 0 0 0; color: #F5E6C8; font-weight: bold;">Vedic Astrology Masterclass Webinar Pass</p>
+            </div>
+            <div style="padding: 25px; line-height: 1.6;">
+                <h2 style="color: #2D1B10;">Namaste {customer_name},</h2>
+                <p>Your payment of <strong>&#8377;{amount:.2f}</strong> has been received successfully!</p>
+                <div style="background: #FDF9F0; border: 1px solid #E9DFC8; border-radius: 12px; padding: 15px; margin: 20px 0;">
+                    <p style="margin: 0;"><strong>Pass Code:</strong> <span style="font-family: monospace; font-size: 16px; color: #D97706; font-weight: bold;">{ticket_number}</span></p>
+                    <p style="margin: 5px 0 0 0;"><strong>Date &amp; Time:</strong> Sunday, Sept 6, 2026 at 11:00 AM - 1:00 PM IST</p>
+                    <p style="margin: 5px 0 0 0;"><strong>Zoom Join Link:</strong> <a href="https://zoom.us/join" style="color: #D97706;">zoom.us/join</a></p>
+                </div>
+                <p>We look forward to guiding your cosmic journey during the live masterclass!</p>
+                <p style="color: #888; font-size: 12px; margin-top: 25px;">— JyotishaSutra AI Team</p>
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+    
+    if customer_email and "@" in customer_email:
+        _send_single_email(customer_email, f"Your Webinar Pass ({ticket_number}) - Vedic Astrology Masterclass", html_content)
+    
+    _send_single_email(admin_email, f"New Webinar Registration (INR {amount}) - {customer_name} ({ticket_number})", html_content)
+
+
