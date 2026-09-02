@@ -131,7 +131,10 @@ def verify_webinar_payment(req: VerifyWebinarPaymentRequest):
         send_webinar_email(
             customer_name=name,
             customer_email=email,
+            customer_phone=phone,
             ticket_number=ticket_number,
+            payment_id=req.razorpay_payment_id,
+            order_id=req.razorpay_order_id,
             amount=req.amount
         )
     except Exception as e:

@@ -17,6 +17,16 @@ services:
         value: Jyotisha Sutra Feedback
       - key: WEBINAR_SPREADSHEET_ID
         value: 1jZ8gF_YShkqFKsiMBFF250DqF8-GIosI4moM_gDJTvo
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "465"
+      - key: SMTP_USER
+        value: jyotishasutra@gmail.com
+      - key: SMTP_PASSWORD
+        value: "elkk jepj ewok przm"
+      - key: SMTP_FROM
+        value: jyotishasutra@gmail.com
 
   - type: static
     name: jyotishasutra-frontend

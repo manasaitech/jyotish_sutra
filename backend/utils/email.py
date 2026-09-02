@@ -309,29 +309,214 @@ def send_consultation_emails(
     _send_single_email(admin_email, f"🙏 New Consultation Paid (₹{amount}) — {customer_name} ({booking_id})", admin_html)
 
 
-def send_webinar_email(customer_name: str, customer_email: str, ticket_number: str, amount: float = 11.0):
-    """Sends a webinar registration pass email to attendee and alert to admin."""
+def send_webinar_email(
+    customer_name: str,
+    customer_email: str,
+    customer_phone: str,
+    ticket_number: str,
+    payment_id: str = "N/A",
+    order_id: str = "N/A",
+    amount: float = 1.0
+):
+    """Sends a premium webinar pass & payment invoice receipt email to attendee and alert to admin."""
     admin_email = os.environ.get("ADMIN_EMAIL", "anmoldixit091@gmail.com")
     
     html_content = f"""
     <!DOCTYPE html>
     <html>
-    <body style="font-family: Arial, sans-serif; background-color: #FAF8F3; padding: 20px; color: #2D2721;">
-        <div style="max-width: 600px; margin: 0 auto; background: #FFFDF9; border: 2px solid #E9DFC8; border-radius: 20px; overflow: hidden;">
-            <div style="background: linear-gradient(135deg, #2D1B10, #3C2518); color: #FFF; padding: 25px; text-align: center;">
-                <h1 style="margin: 0; font-size: 24px; color: #F59E0B;">JyotishaSutra AI</h1>
-                <p style="margin: 5px 0 0 0; color: #F5E6C8; font-weight: bold;">Vedic Astrology Masterclass Webinar Pass</p>
+    <head>
+        <meta charset="utf-8">
+        <title>Webinar Pass & Payment Invoice</title>
+        <style>
+            body {{
+                font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+                background-color: #FAF8F3;
+                color: #2D2721;
+                margin: 0;
+                padding: 0;
+            }}
+            .container {{
+                max-width: 600px;
+                margin: 30px auto;
+                background-color: #FFFFFF;
+                border-radius: 20px;
+                overflow: hidden;
+                box-shadow: 0 8px 30px rgba(45, 27, 16, 0.1);
+                border: 1px solid #E9DFC8;
+            }}
+            .header {{
+                background: linear-gradient(135deg, #180D29, #231539);
+                padding: 35px 20px;
+                text-align: center;
+                border-bottom: 3px solid #D97706;
+                color: #FFFFFF;
+            }}
+            .header h1 {{
+                margin: 0;
+                font-size: 24px;
+                color: #F59E0B;
+                letter-spacing: 1px;
+            }}
+            .pass-badge {{
+                display: inline-block;
+                background-color: rgba(245, 158, 11, 0.15);
+                border: 1px solid rgba(245, 158, 11, 0.4);
+                color: #FBBF24;
+                padding: 4px 14px;
+                border-radius: 20px;
+                font-size: 11px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 1.5px;
+                margin-top: 8px;
+            }}
+            .content {{
+                padding: 35px 28px;
+                line-height: 1.6;
+            }}
+            .ticket-card {{
+                background: linear-gradient(135deg, #FDF9F0, #FAF4E6);
+                border: 2px dashed #D97706;
+                border-radius: 16px;
+                padding: 20px;
+                margin: 24px 0;
+            }}
+            .ticket-code {{
+                font-family: 'Courier New', Courier, monospace;
+                font-size: 18px;
+                font-weight: bold;
+                color: #D97706;
+                background: #FFFFFF;
+                padding: 4px 12px;
+                border-radius: 8px;
+                border: 1px solid #E9DFC8;
+                display: inline-block;
+            }}
+            .invoice-table {{
+                width: 100%;
+                border-collapse: collapse;
+                margin: 20px 0;
+                font-size: 14px;
+            }}
+            .invoice-table td {{
+                padding: 10px 0;
+                border-bottom: 1px solid #F3EAD6;
+            }}
+            .invoice-table td.label {{
+                color: #7C6F5E;
+                font-weight: 600;
+            }}
+            .invoice-table td.value {{
+                text-align: right;
+                font-weight: 700;
+                color: #2D2721;
+            }}
+            .total-row td {{
+                border-top: 2px solid #D97706;
+                font-size: 16px !important;
+                padding-top: 14px !important;
+            }}
+            .status-paid {{
+                color: #059669;
+                background-color: #ECFDF5;
+                border: 1px solid #A7F3D0;
+                padding: 2px 8px;
+                border-radius: 6px;
+                font-size: 12px;
+                font-weight: 700;
+            }}
+            .btn {{
+                display: inline-block;
+                background: linear-gradient(135deg, #D97706, #B45309);
+                color: #FFFFFF !important;
+                text-decoration: none;
+                padding: 14px 28px;
+                border-radius: 12px;
+                font-weight: 700;
+                margin-top: 15px;
+                box-shadow: 0 4px 15px rgba(217, 119, 6, 0.3);
+            }}
+            .footer {{
+                background-color: #FAF8F5;
+                padding: 20px;
+                text-align: center;
+                font-size: 12px;
+                color: #7C6F5E;
+                border-top: 1px solid #E9DFC8;
+            }}
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="header">
+                <img src="https://jyotishasutraai.onrender.com/logo.png" alt="JyotishaSutra AI Logo" style="width: 50px; height: 50px; border-radius: 10px; margin-bottom: 10px; object-fit: contain;">
+                <h1>JYOTISHASUTRA AI</h1>
+                <div class="pass-badge">Official Webinar Pass &amp; Payment Invoice</div>
             </div>
-            <div style="padding: 25px; line-height: 1.6;">
-                <h2 style="color: #2D1B10;">Namaste {customer_name},</h2>
-                <p>Your payment of <strong>&#8377;{amount:.2f}</strong> has been received successfully!</p>
-                <div style="background: #FDF9F0; border: 1px solid #E9DFC8; border-radius: 12px; padding: 15px; margin: 20px 0;">
-                    <p style="margin: 0;"><strong>Pass Code:</strong> <span style="font-family: monospace; font-size: 16px; color: #D97706; font-weight: bold;">{ticket_number}</span></p>
-                    <p style="margin: 5px 0 0 0;"><strong>Date &amp; Time:</strong> Sunday, Sept 6, 2026 at 11:00 AM - 1:00 PM IST</p>
-                    <p style="margin: 5px 0 0 0;"><strong>Zoom Join Link:</strong> <a href="https://zoom.us/join" style="color: #D97706;">zoom.us/join</a></p>
+            
+            <div class="content">
+                <h2 style="margin-top: 0; color: #2D1B10; font-size: 20px;">Namaste {customer_name},</h2>
+                <p style="color: #4A3E31;">Thank you for registering for the <strong>Vedic Astrology Masterclass Live Webinar</strong>. Your payment has been processed successfully.</p>
+                
+                <!-- Official Digital Pass Box -->
+                <div class="ticket-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                        <span style="font-size: 13px; font-weight: bold; color: #2D1B10; text-transform: uppercase;">Pass Code</span>
+                        <span class="ticket-code">{ticket_number}</span>
+                    </div>
+                    <table style="width: 100%; font-size: 13px; color: #4A3E31; margin-top: 10px;">
+                        <tr>
+                            <td style="padding: 4px 0;"><strong>Event:</strong> Vedic Astrology Masterclass</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 4px 0;"><strong>Date &amp; Time:</strong> Sunday, Sept 6, 2026 (11:00 AM - 1:00 PM IST)</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 4px 0;"><strong>Join Link:</strong> <a href="https://zoom.us/join" style="color: #D97706; font-weight: bold;">zoom.us/join</a></td>
+                        </tr>
+                    </table>
                 </div>
-                <p>We look forward to guiding your cosmic journey during the live masterclass!</p>
-                <p style="color: #888; font-size: 12px; margin-top: 25px;">— JyotishaSutra AI Team</p>
+
+                <!-- Tax / Payment Invoice Breakdown -->
+                <h3 style="font-size: 15px; color: #2D1B10; margin-top: 25px; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Payment &amp; Billing Invoice</h3>
+                <table class="invoice-table">
+                    <tr>
+                        <td class="label">Attendee Name</td>
+                        <td class="value">{customer_name}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Email Address</td>
+                        <td class="value">{customer_email}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Phone / WhatsApp</td>
+                        <td class="value">{customer_phone}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Razorpay Order ID</td>
+                        <td class="value" style="font-family: monospace;">{order_id}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Razorpay Payment ID</td>
+                        <td class="value" style="font-family: monospace;">{payment_id}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Payment Status</td>
+                        <td class="value"><span class="status-paid">PAID</span></td>
+                    </tr>
+                    <tr class="total-row">
+                        <td class="label" style="font-size: 15px; color: #D97706;">Total Amount Charged</td>
+                        <td class="value" style="font-size: 16px; color: #D97706;">INR {amount:.2f}</td>
+                    </tr>
+                </table>
+
+                <div style="text-align: center; margin-top: 25px;">
+                    <a href="https://zoom.us/join" class="btn">Join Webinar Room</a>
+                </div>
+            </div>
+            
+            <div class="footer">
+                🔒 Secured transaction · Powered by Razorpay · Thank you for choosing JyotishaSutra AI
             </div>
         </div>
     </body>
@@ -341,6 +526,6 @@ def send_webinar_email(customer_name: str, customer_email: str, ticket_number: s
     if customer_email and "@" in customer_email:
         _send_single_email(customer_email, f"Your Webinar Pass ({ticket_number}) - Vedic Astrology Masterclass", html_content)
     
-    _send_single_email(admin_email, f"New Webinar Registration (INR {amount}) - {customer_name} ({ticket_number})", html_content)
+    _send_single_email(admin_email, f"New Webinar Registration (INR {amount:.2f}) - {customer_name} ({ticket_number})", html_content)
 
 
