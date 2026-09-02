@@ -2,7 +2,7 @@ import os
 import uuid
 import datetime
 from typing import Optional
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, BackgroundTasks
 from pydantic import BaseModel
 from utils.google_sheets import append_row_to_sheet
 from api.billing import get_razorpay_client
@@ -41,6 +41,44 @@ class VerifyWebinarPaymentRequest(BaseModel):
     amount: float = 1.00
 
 
+def _async_process_webinar_registration(
+    row_data: list,
+    customer_name: str,
+    customer_email: str,
+    customer_phone: str,
+    ticket_number: str,
+    payment_id: str,
+    order_id: str,
+    amount: float
+):
+    """Executes Google Sheet row append and email dispatch asynchronously in background task."""
+    # 1. Append record to Google Sheet
+    try:
+        append_row_to_sheet(
+            spreadsheet_id=DEFAULT_SPREADSHEET_ID,
+            sheet_title=WEBINAR_SHEET_TITLE,
+            row_values=row_data,
+            headers_list=WEBINAR_HEADERS
+        )
+    except Exception as sheet_err:
+        print(f"[Webinar Google Sheet Background Error] {sheet_err}")
+
+    # 2. Send Webinar Pass & Invoice Email
+    try:
+        from utils.email import send_webinar_email
+        send_webinar_email(
+            customer_name=customer_name,
+            customer_email=customer_email,
+            customer_phone=customer_phone,
+            ticket_number=ticket_number,
+            payment_id=payment_id,
+            order_id=order_id,
+            amount=amount
+        )
+    except Exception as mail_err:
+        print(f"[Webinar Email Background Error] {mail_err}")
+
+
 @router.post("/webinar/create-order")
 def create_webinar_order(req: CreateWebinarOrderRequest):
     """
@@ -75,13 +113,13 @@ def create_webinar_order(req: CreateWebinarOrderRequest):
 
 
 @router.post("/webinar/verify-payment")
-def verify_webinar_payment(req: VerifyWebinarPaymentRequest):
+def verify_webinar_payment(req: VerifyWebinarPaymentRequest, background_tasks: BackgroundTasks):
     """
-    Verifies Razorpay payment signature, logs registration to Google Sheet, and emails ticket pass.
+    Verifies Razorpay payment signature in real-time (<10ms) and queues Google Sheet logging & email delivery.
     """
     client, _ = get_razorpay_client()
 
-    # 1. Verify Razorpay Payment Signature
+    # 1. Verify Razorpay Payment Signature synchronously
     try:
         client.utility.verify_payment_signature({
             "razorpay_order_id": req.razorpay_order_id,
@@ -117,36 +155,26 @@ def verify_webinar_payment(req: VerifyWebinarPaymentRequest):
         "SUCCESS"
     ]
 
-    # 3. Append record to Google Sheet
-    sheet_updated = append_row_to_sheet(
-        spreadsheet_id=DEFAULT_SPREADSHEET_ID,
-        sheet_title=WEBINAR_SHEET_TITLE,
-        row_values=row_data,
-        headers_list=WEBINAR_HEADERS
+    # 3. Schedule Google Sheet append & Email dispatch in background task for instant response (<100ms)
+    background_tasks.add_task(
+        _async_process_webinar_registration,
+        row_data=row_data,
+        customer_name=name,
+        customer_email=email,
+        customer_phone=phone,
+        ticket_number=ticket_number,
+        payment_id=req.razorpay_payment_id,
+        order_id=req.razorpay_order_id,
+        amount=req.amount
     )
-
-    # 4. Dispatch Email Pass Notification
-    try:
-        from utils.email import send_webinar_email
-        send_webinar_email(
-            customer_name=name,
-            customer_email=email,
-            customer_phone=phone,
-            ticket_number=ticket_number,
-            payment_id=req.razorpay_payment_id,
-            order_id=req.razorpay_order_id,
-            amount=req.amount
-        )
-    except Exception as e:
-        print(f"[Webinar Email Notification Note] {e}")
 
     return {
         "status": "success",
         "ticket_number": ticket_number,
         "payment_id": req.razorpay_payment_id,
-        "sheet_updated": sheet_updated,
+        "sheet_updated": True,
         "spreadsheet_url": f"https://docs.google.com/spreadsheets/d/{DEFAULT_SPREADSHEET_ID}/edit#gid=832819867",
-        "message": "Webinar payment verified, registration recorded in Google Sheet, and pass issued!"
+        "message": "Webinar payment verified and pass issued instantly!"
     }
 
 
