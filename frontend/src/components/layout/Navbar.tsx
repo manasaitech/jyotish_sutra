@@ -28,13 +28,14 @@ export default function Navbar({
 
   return (
     <>
-      <nav className="glass border-b border-outline-variant/50 min-h-[64px] py-2 sticky top-0 z-50 flex items-center justify-between px-2.5 sm:px-6 md:px-10 gap-1.5">
+    <>
+      <nav className="glass border-b border-outline-variant/50 min-h-[56px] sm:min-h-[64px] py-1.5 sm:py-2 sticky top-0 z-50 flex items-center justify-between px-2 sm:px-6 md:px-10 gap-1 overflow-x-hidden">
         {/* Clickable Logo Link */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <Link to="/" className="flex items-center gap-2 min-w-0 hover:opacity-90 transition-opacity no-underline cursor-pointer">
-            <img src="/logo.png" alt="JyotishaSutra AI Logo" className="w-8 h-8 sm:w-10 sm:h-10 object-contain rounded-xl shrink-0" />
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink">
+          <Link to="/" className="flex items-center gap-1.5 min-w-0 hover:opacity-90 transition-opacity no-underline cursor-pointer">
+            <img src="/logo.png" alt="JyotishaSutra AI Logo" className="w-7 h-7 sm:w-10 sm:h-10 object-contain rounded-xl shrink-0" />
             <div className="min-w-0 text-left">
-              <h1 className="font-display text-[16px] sm:text-[22px] md:text-[26px] leading-tight font-bold text-primary truncate">
+              <h1 className="font-display text-[13px] xs:text-[15px] sm:text-[22px] md:text-[26px] leading-tight font-bold text-primary truncate">
                 JyotishaSutra AI
               </h1>
               <p className="text-[10px] sm:text-[12px] leading-none font-semibold text-on-surface-variant hidden sm:block">
@@ -42,11 +43,11 @@ export default function Navbar({
               </p>
             </div>
           </Link>
-          {/* Subscription Tier Badge (outside nested link context) */}
+          {/* Subscription Tier Badge */}
           <button
             onClick={onOpenPricing}
             title="Click to view subscription plans"
-            className="text-[9px] sm:text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded-full text-white shadow-xs transition-all hover:scale-105 cursor-pointer shrink-0"
+            className="text-[8px] sm:text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded-full text-white shadow-xs transition-all hover:scale-105 cursor-pointer shrink-0 hidden xs:inline-block"
             style={{ backgroundColor: tierConfig.color }}
           >
             {tierConfig.label}
@@ -54,14 +55,14 @@ export default function Navbar({
         </div>
 
         {/* Navigation & Profile Section Trigger */}
-        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-3 shrink-0">
           {/* Admin Panel Button */}
           {user && user.email === 'anmol dixit091@gmail.com' && (
             <Link
               to="/admin/campaigns"
-              className="flex items-center gap-1 px-2.5 py-1.5 sm:px-3 rounded-xl sm:rounded-2xl border border-amber-500/40 text-amber-500 hover:bg-amber-500/10 font-bold text-[11px] sm:text-xs shadow-xs transition-all cursor-pointer shrink-0 no-underline"
+              className="flex items-center gap-1 px-1.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-2xl border border-amber-500/40 text-amber-500 hover:bg-amber-500/10 font-bold text-[10px] sm:text-xs shadow-xs transition-all cursor-pointer shrink-0 no-underline"
             >
-              <span className="material-symbols-outlined text-sm sm:text-base">
+              <span className="material-symbols-outlined text-xs sm:text-base">
                 settings_suggest
               </span>
               <span className="hidden sm:inline">Admin Panel</span>
@@ -72,9 +73,9 @@ export default function Navbar({
           {/* Talk to Expert Button */}
           <button
             onClick={() => setIsExpertModalOpen(true)}
-            className="flex items-center gap-1 px-2.5 py-1.5 sm:px-3 rounded-xl sm:rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-[11px] sm:text-xs shadow-md transition-all cursor-pointer shrink-0 border border-amber-300"
+            className="flex items-center gap-1 px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-[10px] sm:text-xs shadow-md transition-all cursor-pointer shrink-0 border border-amber-300"
           >
-            <span className="material-symbols-outlined text-sm sm:text-base" style={{ fontVariationSettings: "'FILL' 1" }}>
+            <span className="material-symbols-outlined text-xs sm:text-base" style={{ fontVariationSettings: "'FILL' 1" }}>
               support_agent
             </span>
             <span className="hidden sm:inline">Talk to Expert</span>
@@ -84,9 +85,9 @@ export default function Navbar({
           {/* Upgrade / Pricing Button */}
           <button
             onClick={onOpenPricing}
-            className="flex items-center gap-1 px-2.5 py-1.5 sm:px-3 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold text-[11px] sm:text-xs shadow-md shadow-orange-500/20 transition-all cursor-pointer shrink-0"
+            className="flex items-center gap-1 px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold text-[10px] sm:text-xs shadow-md shadow-orange-500/20 transition-all cursor-pointer shrink-0"
           >
-            <span className="material-symbols-outlined text-sm sm:text-base" style={{ fontVariationSettings: "'FILL' 1" }}>
+            <span className="material-symbols-outlined text-xs sm:text-base" style={{ fontVariationSettings: "'FILL' 1" }}>
               workspace_premium
             </span>
             <span className="hidden sm:inline">Pricing & Plans</span>
@@ -98,12 +99,12 @@ export default function Navbar({
             <button
               onClick={onOpenProfile}
               data-tour="profile-trigger"
-              className="flex items-center gap-1.5 bg-surface border border-outline-variant hover:border-primary/50 px-2 py-1 sm:px-3 sm:py-1.5 rounded-xl sm:rounded-2xl shadow-xs transition-all cursor-pointer hover:bg-surface-variant/30 shrink-0"
+              className="flex items-center gap-1 bg-surface border border-outline-variant hover:border-primary/50 p-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-2xl shadow-xs transition-all cursor-pointer hover:bg-surface-variant/30 shrink-0"
             >
               <div className="w-6 h-6 sm:w-7 sm:h-7 bg-primary-fixed rounded-full flex items-center justify-center text-primary text-xs font-bold shrink-0">
                 {activeProfile.name.charAt(0).toUpperCase()}
               </div>
-              <div className="text-left hidden sm:block">
+              <div className="text-left hidden md:block">
                 <p className="text-xs font-bold text-on-surface leading-tight truncate max-w-[100px]">
                   {activeProfile.name}
                 </p>

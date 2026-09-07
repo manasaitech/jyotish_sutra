@@ -79,7 +79,7 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
               </div>
 
               {/* Title */}
-              <h1 className="font-display text-4xl sm:text-5xl md:text-6xl lg:text-[64px] leading-[1.1] text-on-background italic font-bold">
+              <h1 className="font-display text-3xl xs:text-4xl sm:text-5xl md:text-6xl lg:text-[64px] leading-[1.1] text-on-background italic font-bold">
                 Ancient Wisdom, <br />
                 <span
                   className="not-italic font-extrabold uppercase tracking-tighter"
@@ -98,26 +98,26 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
               </h1>
 
               {/* Subtitle */}
-              <p className="text-base sm:text-lg md:text-xl text-on-surface-variant max-w-lg leading-relaxed font-light">
+              <p className="text-sm sm:text-lg md:text-xl text-on-surface-variant max-w-lg leading-relaxed font-light">
                 Experience the wisdom of Vedic Astrology and Ayurvedic medicine, curated through an artisanal neural lens for holistic healing and remedies.
               </p>
 
               {/* CTA Buttons */}
-              <div className="flex flex-col sm:flex-row gap-3 sm:gap-5 mt-2 sm:mt-4">
+              <div className="flex flex-col sm:flex-row gap-3 sm:gap-5 mt-2 sm:mt-4 w-full">
                 <button
                   onClick={onGetStarted}
-                  className="bg-primary text-white px-6 sm:px-10 py-4 sm:py-5 text-sm sm:text-base tracking-[0.12em] uppercase hover:bg-primary-container transition-all flex items-center justify-center gap-3 cursor-pointer font-semibold"
+                  className="bg-primary text-white px-5 sm:px-10 py-3.5 sm:py-5 text-xs sm:text-base tracking-[0.12em] uppercase hover:bg-primary-container transition-all flex items-center justify-center gap-2 sm:gap-3 cursor-pointer font-semibold rounded-xl sm:rounded-none w-full sm:w-auto"
                   style={{ boxShadow: '0 10px 40px -10px rgba(230, 126, 34, 0.15)' }}
                 >
                   Start Your Journey
-                  <span className="material-symbols-outlined">auto_awesome</span>
+                  <span className="material-symbols-outlined text-base sm:text-xl">auto_awesome</span>
                 </button>
                 <button
                   onClick={() => {
                     const el = document.getElementById('features')
                     el?.scrollIntoView({ behavior: 'smooth' })
                   }}
-                  className="bg-transparent border border-outline-variant text-on-background px-6 sm:px-10 py-4 sm:py-5 text-sm sm:text-base tracking-[0.12em] uppercase hover:bg-primary-fixed/20 transition-all flex items-center justify-center gap-2 cursor-pointer font-semibold"
+                  className="bg-transparent border border-outline-variant text-on-background px-5 sm:px-10 py-3.5 sm:py-5 text-xs sm:text-base tracking-[0.12em] uppercase hover:bg-primary-fixed/20 transition-all flex items-center justify-center gap-2 cursor-pointer font-semibold rounded-xl sm:rounded-none w-full sm:w-auto"
                 >
                   Philosophy
                 </button>

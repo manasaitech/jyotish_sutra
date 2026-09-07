@@ -269,7 +269,7 @@ export default function HeroKundliChart() {
 
       {/* Floating annotation labels */}
       <div
-        className="absolute -right-2 sm:-right-6 top-1/4 bg-surface/90 backdrop-blur-sm px-2.5 py-1 border border-outline-variant text-[10px] sm:text-[11px] tracking-[0.1em] uppercase italic text-on-surface font-extrabold shadow-sm"
+        className="absolute right-1 sm:-right-6 top-1/4 bg-surface/90 backdrop-blur-sm px-2 py-0.5 sm:px-2.5 sm:py-1 border border-outline-variant text-[9px] sm:text-[11px] tracking-[0.1em] uppercase italic text-on-surface font-extrabold shadow-sm rounded-md"
         style={{
           opacity: 0,
           animation: 'fadeSlideLeft 0.5s ease-out 2.8s forwards',
@@ -278,7 +278,7 @@ export default function HeroKundliChart() {
         Lagna: Mesha
       </div>
       <div
-        className="absolute -left-2 sm:-left-6 bottom-1/4 bg-surface/90 backdrop-blur-sm px-2.5 py-1 border border-outline-variant text-[10px] sm:text-[11px] tracking-[0.1em] uppercase italic text-on-surface font-extrabold shadow-sm"
+        className="absolute left-1 sm:-left-6 bottom-1/4 bg-surface/90 backdrop-blur-sm px-2 py-0.5 sm:px-2.5 sm:py-1 border border-outline-variant text-[9px] sm:text-[11px] tracking-[0.1em] uppercase italic text-on-surface font-extrabold shadow-sm rounded-md"
         style={{
           opacity: 0,
           animation: 'fadeSlideRight 0.5s ease-out 3.2s forwards',

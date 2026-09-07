@@ -50,7 +50,7 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
         <div className="absolute bottom-10 right-1/4 w-72 sm:w-96 h-72 sm:h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
 
         {/* LOGIN CARD */}
-        <div className="w-full max-w-md bg-surface/95 sm:backdrop-blur-xl border border-outline-variant/60 rounded-3xl p-6 sm:p-8 shadow-xl relative z-10 space-y-6 mx-auto my-auto">
+        <div className="w-full max-w-md bg-surface/95 sm:backdrop-blur-xl border border-outline-variant/60 rounded-3xl p-4 sm:p-8 shadow-xl relative z-10 space-y-5 sm:space-y-6 mx-auto my-auto">
           
           {/* CLOSE BUTTON (IF MODAL) */}
           {onClose && (
