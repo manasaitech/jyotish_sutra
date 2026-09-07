@@ -28,7 +28,6 @@ export default function Navbar({
 
   return (
     <>
-    <>
       <nav className="glass border-b border-outline-variant/50 min-h-[56px] sm:min-h-[64px] py-1.5 sm:py-2 sticky top-0 z-50 flex items-center justify-between px-2 sm:px-6 md:px-10 gap-1 overflow-x-hidden">
         {/* Clickable Logo Link */}
         <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink">
