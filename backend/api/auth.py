@@ -7,6 +7,7 @@ from sqlalchemy import text
 from datetime import datetime
 
 from core.auth import require_current_user, verify_firebase_token
+from core.constants import CURRENT_POLICY_VERSION
 from db import get_db
 from db.models.identity import User, UserPreference
 from db.models.authorization import Role, UserRole
@@ -59,8 +60,14 @@ def verify_token_endpoint(req: TokenVerifyRequest, db: Session = Depends(get_db)
             db.add(user)
             db.flush() # Populate user.id
 
-            # Create User Preferences record
-            prefs = UserPreference(user_id=user.id)
+            # Create User Preferences record with initial policy agreement
+            prefs = UserPreference(
+                user_id=user.id,
+                custom_settings={
+                    "agreed_policy_version": CURRENT_POLICY_VERSION,
+                    "agreed_policy_at": datetime.utcnow().isoformat()
+                }
+            )
             db.add(prefs)
 
             # Assign Role based on configured ADMIN_EMAIL env variable
@@ -79,6 +86,8 @@ def verify_token_endpoint(req: TokenVerifyRequest, db: Session = Depends(get_db)
         user.last_login_at = datetime.utcnow()
         db.commit()
 
+    agreed_version, needs_reacceptance = check_policy_status(db, user.id)
+
     return {
         "success": True,
         "firebase_user": claims,
@@ -90,9 +99,23 @@ def verify_token_endpoint(req: TokenVerifyRequest, db: Session = Depends(get_db)
             "last_login_at": user.last_login_at.isoformat() if user.last_login_at else None,
             "subscription_tier": get_user_subscription_tier(db, user.id),
             "subscription_expires_at": get_user_subscription_expiry(db, user.id),
-            "prediction_requests_used": get_prediction_requests_used(db, user.id)
+            "prediction_requests_used": get_prediction_requests_used(db, user.id),
+            "agreed_policy_version": agreed_version,
+            "needs_policy_reacceptance": needs_reacceptance
         }
     }
+
+def check_policy_status(db: Session, user_id) -> tuple[Optional[str], bool]:
+    """Helper to get user's agreed policy version and check if policy reacceptance is needed."""
+    try:
+        prefs = db.query(UserPreference).filter(UserPreference.user_id == user_id).first()
+        if prefs and prefs.custom_settings:
+            agreed_version = prefs.custom_settings.get("agreed_policy_version")
+            needs_reacceptance = (agreed_version != CURRENT_POLICY_VERSION)
+            return agreed_version, needs_reacceptance
+    except Exception as e:
+        print(f"[Auth Service] Failed to check policy status: {e}")
+    return None, True
 
 def get_prediction_requests_used(db: Session, user_id) -> int:
     try:
@@ -145,6 +168,8 @@ def get_me(
     if not user:
         raise HTTPException(status_code=404, detail="User profile not synced in database")
 
+    agreed_version, needs_reacceptance = check_policy_status(db, user.id)
+
     return {
         "success": True,
         "firebase_user": firebase_user,
@@ -156,7 +181,42 @@ def get_me(
             "last_login_at": user.last_login_at.isoformat() if user.last_login_at else None,
             "subscription_tier": get_user_subscription_tier(db, user.id),
             "subscription_expires_at": get_user_subscription_expiry(db, user.id),
-            "prediction_requests_used": get_prediction_requests_used(db, user.id)
+            "prediction_requests_used": get_prediction_requests_used(db, user.id),
+            "agreed_policy_version": agreed_version,
+            "needs_policy_reacceptance": needs_reacceptance
         }
     }
+
+@router.post("/auth/agree-policy")
+def agree_policy_endpoint(
+    firebase_user: Dict[str, Any] = Depends(require_current_user),
+    db: Session = Depends(get_db)
+):
+    """Updates user's preferences to record consent for the current policy version."""
+    firebase_uid = firebase_user["uid"]
+    user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User profile not synced in database")
+
+    prefs = db.query(UserPreference).filter(UserPreference.user_id == user.id).first()
+    if not prefs:
+        prefs = UserPreference(user_id=user.id, custom_settings={})
+        db.add(prefs)
+
+    if not prefs.custom_settings:
+        prefs.custom_settings = {}
+
+    prefs.custom_settings["agreed_policy_version"] = CURRENT_POLICY_VERSION
+    prefs.custom_settings["agreed_policy_at"] = datetime.utcnow().isoformat()
+    
+    from sqlalchemy.orm.attributes import flag_modified
+    flag_modified(prefs, "custom_settings")
+    db.commit()
+
+    return {
+        "success": True,
+        "agreed_policy_version": CURRENT_POLICY_VERSION,
+        "needs_policy_reacceptance": False
+    }
+
 

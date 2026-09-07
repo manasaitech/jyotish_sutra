@@ -11,6 +11,8 @@ import {
 } from 'firebase/auth'
 import { auth } from '../firebase/firebase'
 import { setCurrentTier } from '../utils/subscriptionManager'
+import { PolicyUpdateModal } from '../components/auth/PolicyUpdateModal'
+import { authenticatedFetch } from '../utils/apiClient'
 
 export interface AuthUser {
   uid: string
@@ -19,6 +21,7 @@ export interface AuthUser {
   photoURL: string | null
   token: string | null
   predictionRequestsUsed?: number
+  needsPolicyReacceptance?: boolean
 }
 
 interface AuthContextType {
@@ -33,6 +36,7 @@ interface AuthContextType {
   getIdToken: () => Promise<string | null>
   updateAccountProfile: (name: string) => Promise<void>
   updatePredictionCount: (count: number) => void
+  agreeToLatestPolicy: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -47,6 +51,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState<boolean>(true)
   const [showDowngradeModal, setShowDowngradeModal] = useState<boolean>(false)
   const [expiresAtStr, setExpiresAtStr] = useState<string | null>(null)
+  const [needsPolicyReacceptance, setNeedsPolicyReacceptance] = useState<boolean>(false)
 
   const syncWithPostgreSQL = async (idToken: string): Promise<any> => {
     if (syncCache[idToken]) {
@@ -108,6 +113,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } else {
           setExpiresAtStr(null)
         }
+
+        if (dbUser.needs_policy_reacceptance) {
+          setNeedsPolicyReacceptance(true)
+        } else {
+          setNeedsPolicyReacceptance(false)
+        }
       }
       localStorage.setItem('astro_is_logged_in', 'true')
     } catch (err: any) {
@@ -125,6 +136,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       photoURL: user.photoURL,
       token: idToken,
       predictionRequestsUsed: syncResult?.db_user?.prediction_requests_used || 0,
+      needsPolicyReacceptance: syncResult?.db_user?.needs_policy_reacceptance || false,
     }
   }
 
@@ -282,6 +294,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthUser((prev) => prev ? { ...prev, predictionRequestsUsed: count } : null)
   }
 
+  const agreeToLatestPolicy = async (): Promise<void> => {
+    const backendUrl =
+      import.meta.env.VITE_BACKEND_URL ||
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+        ? 'http://localhost:8000'
+        : 'https://jyotishasutrabackend.onrender.com')
+
+    const res = await authenticatedFetch(`${backendUrl}/api/auth/agree-policy`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    })
+
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}))
+      throw new Error(errJson.detail || 'Failed to submit policy agreement')
+    }
+
+    setNeedsPolicyReacceptance(false)
+    setAuthUser((prev) => prev ? { ...prev, needsPolicyReacceptance: false } : null)
+  }
+
   return (
     <AuthContext.Provider
       value={{
@@ -296,10 +331,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         getIdToken,
         updateAccountProfile,
         updatePredictionCount,
+        agreeToLatestPolicy,
       }}
     >
       {children}
       
+      {authUser && needsPolicyReacceptance && (
+        <PolicyUpdateModal onAgree={agreeToLatestPolicy} />
+      )}
+
       {showDowngradeModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="w-full max-w-md bg-surface border border-outline-variant rounded-3xl p-6 sm:p-8 shadow-2xl relative text-center space-y-5 animate-fade-in">

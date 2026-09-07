@@ -14,7 +14,7 @@ def send_subscription_email(user_email: str, user_name: str, tier: str, amount: 
     smtp_pass = os.environ.get("SMTP_PASSWORD")
     if smtp_pass:
         smtp_pass = smtp_pass.replace(" ", "")
-    smtp_from = os.environ.get("SMTP_FROM", "billing@jyotishasutra.ai")
+    smtp_from = os.environ.get("SMTP_FROM") or smtp_user or "jyotishasutra@gmail.com"
 
     subject = f"🌌 JyotishaSutra AI — Welcome to the {tier.upper()} Tier!"
     
@@ -164,9 +164,9 @@ def send_subscription_email(user_email: str, user_name: str, tier: str, amount: 
             # Use SSL/TLS based on port
             port = int(smtp_port)
             if port == 465:
-                server = smtplib.SMTP_SSL(smtp_host, port)
+                server = smtplib.SMTP_SSL(smtp_host, port, timeout=15)
             else:
-                server = smtplib.SMTP(smtp_host, port)
+                server = smtplib.SMTP(smtp_host, port, timeout=15)
                 server.starttls()
                 
             server.login(smtp_user, smtp_pass)
@@ -192,7 +192,7 @@ def _send_single_email(to_email: str, subject: str, html_content: str):
     smtp_pass = os.environ.get("SMTP_PASSWORD")
     if smtp_pass:
         smtp_pass = smtp_pass.replace(" ", "")
-    smtp_from = os.environ.get("SMTP_FROM", "appointments@jyotishasutra.ai")
+    smtp_from = os.environ.get("SMTP_FROM") or smtp_user or "jyotishasutra@gmail.com"
 
     if smtp_host and smtp_port and smtp_user and smtp_pass:
         try:
@@ -203,9 +203,9 @@ def _send_single_email(to_email: str, subject: str, html_content: str):
             msg.attach(MIMEText(html_content, "html"))
             port = int(smtp_port)
             if port == 465:
-                server = smtplib.SMTP_SSL(smtp_host, port)
+                server = smtplib.SMTP_SSL(smtp_host, port, timeout=15)
             else:
-                server = smtplib.SMTP(smtp_host, port)
+                server = smtplib.SMTP(smtp_host, port, timeout=15)
                 server.starttls()
             server.login(smtp_user, smtp_pass)
             server.sendmail(smtp_from, [to_email], msg.as_string())
@@ -215,7 +215,7 @@ def _send_single_email(to_email: str, subject: str, html_content: str):
             print(f"[Email Service] Failed to send email to {to_email}: {err}")
     else:
         print("\n" + "="*80)
-        print(f"[EMAIL MOCK - NO SMTP SETTINGS]")
+        print(f"[EMAIL MOCK - NO SMTP SETTINGS FOUND IN ENV]")
         print(f"TO: {to_email}")
         print(f"SUBJECT: {subject}")
         print(f"BODY:\n{html_content}")
@@ -320,6 +320,7 @@ def send_webinar_email(
 ):
     """Sends a premium webinar pass & payment invoice receipt email to attendee and alert to admin."""
     admin_email = os.environ.get("ADMIN_EMAIL", "anmoldixit091@gmail.com")
+    meet_link = "https://meet.google.com/nqt-djfb-qxm"
     
     html_content = f"""
     <!DOCTYPE html>
@@ -330,38 +331,37 @@ def send_webinar_email(
         <style>
             body {{
                 font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-                background-color: #FAF8F3;
+                background-color: #FAF8F5;
                 color: #2D2721;
                 margin: 0;
                 padding: 0;
             }}
             .container {{
                 max-width: 600px;
-                margin: 30px auto;
+                margin: 40px auto;
                 background-color: #FFFFFF;
-                border-radius: 20px;
+                border-radius: 24px;
                 overflow: hidden;
-                box-shadow: 0 8px 30px rgba(45, 27, 16, 0.1);
+                box-shadow: 0 8px 30px rgba(110, 101, 88, 0.1);
                 border: 1px solid #E9DFC8;
             }}
             .header {{
-                background: linear-gradient(135deg, #180D29, #231539);
-                padding: 35px 20px;
+                background: linear-gradient(135deg, #F5E6C8, #FAF8F3);
+                padding: 40px 20px;
                 text-align: center;
-                border-bottom: 3px solid #D97706;
-                color: #FFFFFF;
+                border-bottom: 1px solid #E9DFC8;
             }}
             .header h1 {{
                 margin: 0;
-                font-size: 24px;
-                color: #F59E0B;
-                letter-spacing: 1px;
+                font-size: 28px;
+                color: #C89B3C;
+                font-weight: 700;
             }}
             .pass-badge {{
                 display: inline-block;
-                background-color: rgba(245, 158, 11, 0.15);
-                border: 1px solid rgba(245, 158, 11, 0.4);
-                color: #FBBF24;
+                background-color: rgba(200, 155, 60, 0.12);
+                border: 1px solid rgba(200, 155, 60, 0.35);
+                color: #A77C2B;
                 padding: 4px 14px;
                 border-radius: 20px;
                 font-size: 11px;
@@ -371,12 +371,17 @@ def send_webinar_email(
                 margin-top: 8px;
             }}
             .content {{
-                padding: 35px 28px;
+                padding: 40px 30px;
                 line-height: 1.6;
+            }}
+            .content h2 {{
+                margin-top: 0;
+                font-size: 20px;
+                color: #6E6558;
             }}
             .ticket-card {{
                 background: linear-gradient(135deg, #FDF9F0, #FAF4E6);
-                border: 2px dashed #D97706;
+                border: 2px dashed #C89B3C;
                 border-radius: 16px;
                 padding: 20px;
                 margin: 24px 0;
@@ -385,7 +390,7 @@ def send_webinar_email(
                 font-family: 'Courier New', Courier, monospace;
                 font-size: 18px;
                 font-weight: bold;
-                color: #D97706;
+                color: #C89B3C;
                 background: #FFFFFF;
                 padding: 4px 12px;
                 border-radius: 8px;
@@ -395,15 +400,15 @@ def send_webinar_email(
             .invoice-table {{
                 width: 100%;
                 border-collapse: collapse;
-                margin: 20px 0;
+                margin: 24px 0;
                 font-size: 14px;
             }}
             .invoice-table td {{
-                padding: 10px 0;
-                border-bottom: 1px solid #F3EAD6;
+                padding: 12px 0;
+                border-bottom: 1px solid #FAF8F5;
             }}
             .invoice-table td.label {{
-                color: #7C6F5E;
+                color: #6E6558;
                 font-weight: 600;
             }}
             .invoice-table td.value {{
@@ -412,9 +417,9 @@ def send_webinar_email(
                 color: #2D2721;
             }}
             .total-row td {{
-                border-top: 2px solid #D97706;
+                border-top: 2px solid #E9DFC8;
                 font-size: 16px !important;
-                padding-top: 14px !important;
+                padding-top: 18px !important;
             }}
             .status-paid {{
                 color: #059669;
@@ -427,21 +432,21 @@ def send_webinar_email(
             }}
             .btn {{
                 display: inline-block;
-                background: linear-gradient(135deg, #D97706, #B45309);
+                background: linear-gradient(135deg, #C89B3C, #A77C2B);
                 color: #FFFFFF !important;
                 text-decoration: none;
                 padding: 14px 28px;
-                border-radius: 12px;
+                border-radius: 14px;
                 font-weight: 700;
-                margin-top: 15px;
-                box-shadow: 0 4px 15px rgba(217, 119, 6, 0.3);
+                margin-top: 20px;
+                box-shadow: 0 4px 15px rgba(200, 155, 60, 0.25);
             }}
             .footer {{
                 background-color: #FAF8F5;
-                padding: 20px;
+                padding: 24px 30px;
                 text-align: center;
                 font-size: 12px;
-                color: #7C6F5E;
+                color: #6E6558;
                 border-top: 1px solid #E9DFC8;
             }}
         </style>
@@ -449,22 +454,22 @@ def send_webinar_email(
     <body>
         <div class="container">
             <div class="header">
-                <img src="https://jyotishasutraai.onrender.com/logo.png" alt="JyotishaSutra AI Logo" style="width: 50px; height: 50px; border-radius: 10px; margin-bottom: 10px; object-fit: contain;">
+                <img src="https://jyotishasutraai.onrender.com/logo.png" alt="JyotishaSutra AI Logo" style="width: 60px; height: 60px; border-radius: 12px; margin-bottom: 12px; object-fit: contain;">
                 <h1>JYOTISHASUTRA AI</h1>
                 <div class="pass-badge">Official Webinar Pass &amp; Payment Invoice</div>
             </div>
             
             <div class="content">
-                <h2 style="margin-top: 0; color: #2D1B10; font-size: 20px;">Namaste {customer_name},</h2>
-                <p style="color: #4A3E31;">Thank you for registering for the <strong>Vedic Astrology Masterclass Live Webinar</strong>. Your payment has been processed successfully.</p>
+                <h2>Namaste {customer_name},</h2>
+                <p>Thank you for registering for the <strong>Vedic Astrology Masterclass Live Webinar</strong>. Your payment has been processed successfully.</p>
                 
                 <!-- Official Digital Pass Box -->
                 <div class="ticket-card">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                        <span style="font-size: 13px; font-weight: bold; color: #2D1B10; text-transform: uppercase;">Pass Code</span>
+                        <span style="font-size: 13px; font-weight: bold; color: #6E6558; text-transform: uppercase;">Pass Code</span>
                         <span class="ticket-code">{ticket_number}</span>
                     </div>
-                    <table style="width: 100%; font-size: 13px; color: #4A3E31; margin-top: 10px;">
+                    <table style="width: 100%; font-size: 13px; color: #2D2721; margin-top: 10px;">
                         <tr>
                             <td style="padding: 4px 0;"><strong>Event:</strong> Vedic Astrology Masterclass</td>
                         </tr>
@@ -472,13 +477,13 @@ def send_webinar_email(
                             <td style="padding: 4px 0;"><strong>Date &amp; Time:</strong> Sunday, Sept 6, 2026 (11:00 AM - 1:00 PM IST)</td>
                         </tr>
                         <tr>
-                            <td style="padding: 4px 0;"><strong>Join Link:</strong> <a href="https://zoom.us/join" style="color: #D97706; font-weight: bold;">zoom.us/join</a></td>
+                            <td style="padding: 4px 0;"><strong>Join Link:</strong> <a href="{meet_link}" style="color: #C89B3C; font-weight: bold;">{meet_link}</a></td>
                         </tr>
                     </table>
                 </div>
 
                 <!-- Tax / Payment Invoice Breakdown -->
-                <h3 style="font-size: 15px; color: #2D1B10; margin-top: 25px; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Payment &amp; Billing Invoice</h3>
+                <h3 style="font-size: 15px; color: #6E6558; margin-top: 25px; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Payment &amp; Billing Invoice</h3>
                 <table class="invoice-table">
                     <tr>
                         <td class="label">Attendee Name</td>
@@ -505,13 +510,13 @@ def send_webinar_email(
                         <td class="value"><span class="status-paid">PAID</span></td>
                     </tr>
                     <tr class="total-row">
-                        <td class="label" style="font-size: 15px; color: #D97706;">Total Amount Charged</td>
-                        <td class="value" style="font-size: 16px; color: #D97706;">INR {amount:.2f}</td>
+                        <td class="label" style="font-size: 15px; color: #C89B3C;">Total Amount Charged</td>
+                        <td class="value" style="font-size: 16px; color: #C89B3C;">INR {amount:.2f}</td>
                     </tr>
                 </table>
 
                 <div style="text-align: center; margin-top: 25px;">
-                    <a href="https://zoom.us/join" class="btn">Join Webinar Room</a>
+                    <a href="{meet_link}" class="btn">Join Google Meet Room</a>
                 </div>
             </div>
             

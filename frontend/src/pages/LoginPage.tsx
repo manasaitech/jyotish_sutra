@@ -14,8 +14,14 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [agreeToPolicies, setAgreeToPolicies] = useState(false)
 
   const handleGoogleLogin = async () => {
+    if (!agreeToPolicies) {
+      setError('Please agree to the Terms of Service and Privacy Policy before proceeding.')
+      return
+    }
+
     try {
       setLoading(true)
       setError(null)
@@ -106,6 +112,43 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
             </div>
           ) : (
             <div className="space-y-4 pt-1">
+              {/* TERMS & PRIVACY CHECKBOX */}
+              <label className="flex items-start gap-2.5 cursor-pointer text-xs text-on-surface-variant leading-relaxed select-none p-1.5 rounded-xl hover:bg-surface-variant/20 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={agreeToPolicies}
+                  onChange={(e) => {
+                    setAgreeToPolicies(e.target.checked)
+                    if (e.target.checked && error?.includes('agree to the Terms')) {
+                      setError(null)
+                    }
+                  }}
+                  className="mt-0.5 w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary accent-primary shrink-0 cursor-pointer"
+                />
+                <span>
+                  I manually agree to the{' '}
+                  <a
+                    href="/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="text-primary font-bold hover:underline"
+                  >
+                    Terms of Service
+                  </a>{' '}
+                  and{' '}
+                  <a
+                    href="/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="text-primary font-bold hover:underline"
+                  >
+                    Privacy Policy
+                  </a>
+                </span>
+              </label>
+
               {/* GOOGLE LOGIN BUTTON */}
               <button
                 type="button"

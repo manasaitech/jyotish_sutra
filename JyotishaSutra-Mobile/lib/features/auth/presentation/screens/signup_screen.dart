@@ -165,7 +165,18 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                         child: TextButton(
                           onPressed: isLoading
                               ? null
-                              : () => ref.read(authProvider.notifier).loginWithGoogle(),
+                              : () {
+                                  if (!_agreeToTerms) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Please agree to the Terms of Service and Privacy Policy.'),
+                                        backgroundColor: AstroColors.error,
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  ref.read(authProvider.notifier).loginWithGoogle();
+                                },
                           style: TextButton.styleFrom(
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),

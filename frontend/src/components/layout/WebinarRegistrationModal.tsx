@@ -346,10 +346,15 @@ export default function WebinarRegistrationModal({
                     </div>
                     <div>
                       <p className="text-[10px] uppercase font-bold text-on-surface-variant/80 tracking-wider">Join Link</p>
-                      <p className="text-xs font-semibold text-primary underline mt-0.5 cursor-pointer hover:text-primary-container">
-                        zoom.us/join/webinar
-                      </p>
-                      <p className="text-[9px] text-on-surface-variant/80 mt-0.5">Passcode required</p>
+                      <a 
+                        href="https://meet.google.com/nqt-djfb-qxm" 
+                        target="_blank" 
+                        rel="noreferrer"
+                        className="text-xs font-semibold text-primary underline mt-0.5 cursor-pointer hover:text-primary-container block truncate"
+                      >
+                        meet.google.com/nqt-djfb-qxm
+                      </a>
+                      <p className="text-[9px] text-on-surface-variant/80 mt-0.5">Google Meet Room</p>
                     </div>
                   </div>
                 </div>

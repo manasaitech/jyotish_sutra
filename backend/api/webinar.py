@@ -51,19 +51,8 @@ def _async_process_webinar_registration(
     order_id: str,
     amount: float
 ):
-    """Executes Google Sheet row append and email dispatch asynchronously in background task."""
-    # 1. Append record to Google Sheet
-    try:
-        append_row_to_sheet(
-            spreadsheet_id=DEFAULT_SPREADSHEET_ID,
-            sheet_title=WEBINAR_SHEET_TITLE,
-            row_values=row_data,
-            headers_list=WEBINAR_HEADERS
-        )
-    except Exception as sheet_err:
-        print(f"[Webinar Google Sheet Background Error] {sheet_err}")
-
-    # 2. Send Webinar Pass & Invoice Email
+    """Executes email dispatch and Google Sheet row append asynchronously in background task."""
+    # 1. Send Webinar Pass & Invoice Email FIRST
     try:
         from utils.email import send_webinar_email
         send_webinar_email(
@@ -77,6 +66,17 @@ def _async_process_webinar_registration(
         )
     except Exception as mail_err:
         print(f"[Webinar Email Background Error] {mail_err}")
+
+    # 2. Append record to Google Sheet SECOND
+    try:
+        append_row_to_sheet(
+            spreadsheet_id=DEFAULT_SPREADSHEET_ID,
+            sheet_title=WEBINAR_SHEET_TITLE,
+            row_values=row_data,
+            headers_list=WEBINAR_HEADERS
+        )
+    except Exception as sheet_err:
+        print(f"[Webinar Google Sheet Background Error] {sheet_err}")
 
 
 @router.post("/webinar/create-order")
