@@ -182,83 +182,90 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
                 from utils.trust_note import append_trust_note
                 fallback_text = append_trust_note(fallback_text)
 
-                # Save chat turn to session history
-                chat_store.add_message(req.session_id, req.user_id, "user", req.message, metadata={"tab": req.tab})
-                chat_store.add_message(req.session_id, req.user_id, "assistant", fallback_text, latency_ms=latency_ms, metadata={"structured": structured_result, "tab": req.tab})
+        # Construct granular tab key for precise persistent history restoration
+        full_tab = req.tab
+        if req.tab == "career" and req.sub_tab:
+            full_tab = f"career_{req.sub_tab}"
+        elif req.tab == "marriage" and req.relationship_type:
+            full_tab = f"marriage_{req.relationship_type}"
 
-                # Log to AI Analytics
-                try:
-                    from api.chat import log_ai_request_to_db
-                    log_ai_request_to_db(req.user_id, req.session_id, req.message, fallback_text, latency_ms)
-                except Exception as e:
-                    print(f"[TabChat] Failed to log structured analytics: {e}")
-
-                return {
-                    "response": fallback_text,
-                    "structured": structured_result,
-                    "session_count": len(chat_store.get_history(req.session_id)),
-                    "prediction_requests_used": prediction_count,
-                }
-
-        # ── Standard Markdown Prose Pipeline (existing behavior) ──
-        # Use Prashna/Partial initial prompt ONLY for overview tab initial reading
-        if mode == "prashna" and req.tab == "overview" and is_initial:
-            from services.prompts.prashna import get_prashna_prompt
-            from services.astrology.prashna_engine import format_prashna_context
-            system_prompt = get_prashna_prompt("prashna")
-            user_prompt = format_prashna_context(chart_data, profile)
-        elif mode == "partial" and req.tab == "overview" and is_initial:
-            from services.prompts.prashna import get_prashna_prompt
-            from services.astrology.partial_horoscope_engine import format_partial_horoscope_context
-            system_prompt = get_prashna_prompt("partial")
-            user_prompt = format_partial_horoscope_context(chart_data, profile)
-        else:
-            # Get domain-specific system prompt
-            system_prompt = get_tab_system_prompt(req.tab, is_initial=is_initial, sub_tab=req.sub_tab)
-
-            # Build domain-specific user context
-            passages = None
-            if req.tab == "spiritual":
-                passages = rag_pipeline.search_wisdom(req.message, top_k=2)
-
-            user_prompt = build_tab_context(
-                tab=req.tab,
-                query=req.message,
-                chart_data=chart_data,
-                profile=profile,
-                session=session,
-                history=history,
-                computed=computed,
-                passages=passages,
-                relationship_type=req.relationship_type,
-                sub_tab=req.sub_tab,
-            )
-
-        # Invoke LLM
-        client = LLMFactory.get_client()
-        api_key = session.get("key")
-        if api_key:
-            client.api_key = api_key
-
-        from utils.trust_note import append_trust_note
-
-        target_tokens = 4000
-        import time
-        start_time = time.time()
-        response_text = client.generate(system_prompt, user_prompt, max_tokens=target_tokens)
-        latency_ms = int((time.time() - start_time) * 1000)
-        response_text = append_trust_note(response_text)
+        # Save chat turn to session history
+        chat_store.add_message(req.session_id, req.user_id, "user", req.message, metadata={"tab": full_tab}, tab_context=full_tab)
+        chat_store.add_message(req.session_id, req.user_id, "assistant", fallback_text, latency_ms=latency_ms, metadata={"structured": structured_result, "tab": full_tab}, tab_context=full_tab)
 
         # Log to AI Analytics
         try:
             from api.chat import log_ai_request_to_db
-            log_ai_request_to_db(req.user_id, req.session_id, user_prompt, response_text, latency_ms)
+            log_ai_request_to_db(req.user_id, req.session_id, req.message, fallback_text, latency_ms)
         except Exception as e:
-            print(f"[TabChat] Failed to log prose analytics: {e}")
+            print(f"[TabChat] Failed to log structured analytics: {e}")
 
-        # Save chat turn to session history
-        chat_store.add_message(req.session_id, req.user_id, "user", req.message, metadata={"tab": req.tab})
-        chat_store.add_message(req.session_id, req.user_id, "assistant", response_text, latency_ms=latency_ms, metadata={"tab": req.tab})
+        return {
+            "response": fallback_text,
+            "structured": structured_result,
+            "session_count": len(chat_store.get_history(req.session_id)),
+            "prediction_requests_used": prediction_count,
+        }
+
+    # ── Standard Markdown Prose Pipeline (existing behavior) ──
+    # Use Prashna/Partial initial prompt ONLY for overview tab initial reading
+    if mode == "prashna" and req.tab == "overview" and is_initial:
+        from services.prompts.prashna import get_prashna_prompt
+        from services.astrology.prashna_engine import format_prashna_context
+        system_prompt = get_prashna_prompt("prashna")
+        user_prompt = format_prashna_context(chart_data, profile)
+    elif mode == "partial" and req.tab == "overview" and is_initial:
+        from services.prompts.prashna import get_prashna_prompt
+        from services.astrology.partial_horoscope_engine import format_partial_horoscope_context
+        system_prompt = get_prashna_prompt("partial")
+        user_prompt = format_partial_horoscope_context(chart_data, profile)
+    else:
+        # Get domain-specific system prompt
+        system_prompt = get_tab_system_prompt(req.tab, is_initial=is_initial, sub_tab=req.sub_tab)
+
+        # Build domain-specific user context
+        passages = None
+        if req.tab == "spiritual":
+            passages = rag_pipeline.search_wisdom(req.message, top_k=2)
+
+        user_prompt = build_tab_context(
+            tab=req.tab,
+            query=req.message,
+            chart_data=chart_data,
+            profile=profile,
+            session=session,
+            history=history,
+            computed=computed,
+            passages=passages,
+            relationship_type=req.relationship_type,
+            sub_tab=req.sub_tab,
+        )
+
+    # Invoke LLM
+    client = LLMFactory.get_client()
+    api_key = session.get("key")
+    if api_key:
+        client.api_key = api_key
+
+    from utils.trust_note import append_trust_note
+
+    target_tokens = 4000
+    import time
+    start_time = time.time()
+    response_text = client.generate(system_prompt, user_prompt, max_tokens=target_tokens)
+    latency_ms = int((time.time() - start_time) * 1000)
+    response_text = append_trust_note(response_text)
+
+    # Log to AI Analytics
+    try:
+        from api.chat import log_ai_request_to_db
+        log_ai_request_to_db(req.user_id, req.session_id, user_prompt, response_text, latency_ms)
+    except Exception as e:
+        print(f"[TabChat] Failed to log prose analytics: {e}")
+
+    # Save chat turn to session history with full_tab key
+    chat_store.add_message(req.session_id, req.user_id, "user", req.message, metadata={"tab": full_tab}, tab_context=full_tab)
+    chat_store.add_message(req.session_id, req.user_id, "assistant", response_text, latency_ms=latency_ms, metadata={"tab": full_tab}, tab_context=full_tab)
 
         return {
             "response": response_text,

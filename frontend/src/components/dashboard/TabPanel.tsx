@@ -110,7 +110,8 @@ export default function TabPanel({
   }
 
   const cacheKey = getCacheKey()
-  const cachedItem = tabCacheMap[cacheKey]
+  const fallbackKey = `${userId ? `${userId}_` : ''}${tab}`
+  const cachedItem = tabCacheMap[cacheKey] || tabCacheMap[fallbackKey]
 
   const [messages, setMessages] = useState<Message[]>(cachedItem?.messages || [])
   const [initialReading, setInitialReading] = useState<string>(cachedItem?.initialReading || '')
@@ -118,14 +119,13 @@ export default function TabPanel({
   const [loadingChat, setLoadingChat] = useState<boolean>(false)
   const [structuredData, setStructuredData] = useState<StructuredReport | null>(cachedItem?.structuredData || null)
 
-  // Sync state if cached item exists or cache key changes
+  // Sync state if cached item exists, cache key changes, or tabCacheMap hydrates from backend
   useEffect(() => {
     if (!isAllowed || tab === 'matching' || tab === 'doshas') return
 
     const currentKey = getCacheKey()
-    const existing = tabCacheMap[currentKey]
-
-
+    const fbKey = `${userId ? `${userId}_` : ''}${tab}`
+    const existing = tabCacheMap[currentKey] || tabCacheMap[fbKey]
 
     if (existing?.initialReading) {
       setInitialReading(existing.initialReading)
@@ -137,7 +137,7 @@ export default function TabPanel({
       setStructuredData(null)
     }
     setLoadingInitial(false)
-  }, [cacheKey, tab, relationshipTarget, careerSubTab])
+  }, [cacheKey, tab, relationshipTarget, careerSubTab, tabCacheMap, userId])
 
   const fetchTabReading = async (promptOverride?: string) => {
     setLoadingInitial(true)

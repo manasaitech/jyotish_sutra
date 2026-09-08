@@ -89,23 +89,33 @@ export default function DashboardPage({
             const profilePrefix = userId ? `${userId}_` : ''
 
             for (const [tab, prediction] of Object.entries(predictions) as [string, any][]) {
-              const cacheKey = `${profilePrefix}${tab}`
+              const primaryKey = `${profilePrefix}${tab}`
 
-              // Only hydrate if we don't already have a local cached version
-              if (!merged[cacheKey]?.initialReading) {
-                const followUpMessages = (prediction.messages || []).map((m: any) => ({
-                  id: Math.random().toString(),
-                  sender: m.role === 'user' ? 'user' : 'assistant',
-                  role: m.role,
-                  content: m.content,
-                  text: m.content,
-                }))
+              const followUpMessages = (prediction.messages || []).map((m: any) => ({
+                id: Math.random().toString(),
+                sender: m.role === 'user' ? 'user' : 'assistant',
+                role: m.role,
+                content: m.content,
+                text: m.content,
+              }))
 
-                merged[cacheKey] = {
-                  initialReading: prediction.initialReading || '',
-                  messages: followUpMessages,
-                  structuredData: prediction.structuredData || null,
-                }
+              const item: TabCacheItem = {
+                initialReading: prediction.initialReading || '',
+                messages: followUpMessages,
+                structuredData: prediction.structuredData || null,
+              }
+
+              // Always hydrate primary tab key
+              if (!merged[primaryKey]?.initialReading) {
+                merged[primaryKey] = item
+              }
+
+              // Also populate subtab default keys for seamless lookup
+              if (tab === 'career' && !merged[`${profilePrefix}career_career`]?.initialReading) {
+                merged[`${profilePrefix}career_career`] = item
+              }
+              if (tab === 'marriage' && !merged[`${profilePrefix}marriage_spouse`]?.initialReading) {
+                merged[`${profilePrefix}marriage_spouse`] = item
               }
             }
 
