@@ -59,7 +59,7 @@ export const PolicyUpdateModal: React.FC<PolicyUpdateModalProps> = ({ onAgree })
             to provide better transparency, data privacy protections, and enhanced service capabilities.
           </p>
           <p>
-            To continue using JyotishaSutra AI, please manually confirm your agreement below.
+            To continue using JyotishaSutra AI, please confirm your agreement below.
           </p>
         </div>
 
@@ -71,7 +71,7 @@ export const PolicyUpdateModal: React.FC<PolicyUpdateModalProps> = ({ onAgree })
           </div>
         )}
 
-        {/* MANUAL CHECKBOX */}
+        {/* CHECKBOX */}
         <label className="flex items-start gap-3 cursor-pointer text-xs text-on-surface font-medium leading-normal p-2 rounded-xl hover:bg-surface-variant/20 transition-colors select-none">
           <input
             type="checkbox"
@@ -83,7 +83,7 @@ export const PolicyUpdateModal: React.FC<PolicyUpdateModalProps> = ({ onAgree })
             className="mt-0.5 w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary accent-primary shrink-0 cursor-pointer"
           />
           <span>
-            I have read and manually agree to the updated{' '}
+            I have read and agree to the updated{' '}
             <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-primary font-bold hover:underline">
               Terms of Service
             </a>{' '}

@@ -104,8 +104,9 @@ class GroqClient:
                     last_error_message = f"Model {model_name} with Key ending ...{key[-6:]} Error: {str(e)}"
                     continue
 
-        # If all keys and models fail
-        return f"Cosmic connection failed: {last_error_message}\n\n{self._offline_fallback(user_prompt)}"
+        # If all keys and models fail, log warning and return clean offline interpretation
+        print(f"[GroqClient] All keys/models failed: {last_error_message}. Using offline fallback.")
+        return self._offline_fallback(user_prompt)
 
     def _offline_fallback(self, user_prompt: str) -> str:
         from services.llm.claude import AnthropicClient

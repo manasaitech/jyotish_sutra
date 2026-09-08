@@ -67,7 +67,8 @@ class AnthropicClient:
             
             if raise_on_error:
                 raise e
-            return f"Blessings. The cosmos is currently clouded by connection issues: {str(e)} \n\n{self._offline_vedic_interpretation(user_prompt)}"
+            print(f"[AnthropicClient] Generation error: {e}. Using offline fallback.")
+            return self._offline_vedic_interpretation(user_prompt)
             
     def _offline_vedic_interpretation(self, user_prompt: str) -> str:
         """Offline smart fallback generator in case API key is missing or calls fail."""

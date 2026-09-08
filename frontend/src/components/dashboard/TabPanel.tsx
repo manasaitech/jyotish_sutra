@@ -584,7 +584,7 @@ export default function TabPanel({
           sessionId={sessionId}
           userId={userId}
           birthData={birthData}
-          messages={messages}
+          messages={messages.filter(m => !(m.role === 'user' && (m.content || m.text || '').startsWith('Provide a detailed')))}
           loading={loadingChat}
           onSendMessage={handleSendMessage}
           onOpenPricing={onOpenPricing}

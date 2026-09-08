@@ -13,6 +13,28 @@ import {
   Cell
 } from 'recharts';
 
+export interface PaymentItem {
+  amount: number;
+  currency: string;
+  status: string;
+  purpose: string;
+  gateway: string;
+  order_id?: string;
+  payment_id?: string;
+  created_at?: string;
+}
+
+export interface UserPaymentDetail {
+  email: string;
+  display_name: string;
+  total_paid_completed: number;
+  total_attempted: number;
+  completed_count: number;
+  pending_count: number;
+  subscription_status: string;
+  payments: PaymentItem[];
+}
+
 interface KPIStats {
   active_users_period: number;
   redeem_active_users_period: number;
@@ -24,6 +46,9 @@ interface KPIStats {
   avg_latency_ms: number;
   total_paid_subscriptions?: number;
   total_payments_sum?: number;
+  total_attempted_sum?: number;
+  total_completed_count?: number;
+  total_pending_count?: number;
 }
 
 interface TimeSeriesPoint {
@@ -50,6 +75,9 @@ export default function App() {
   const [kpis, setKpis] = useState<KPIStats | null>(null);
   const [timeSeries, setTimeSeries] = useState<TimeSeriesPoint[]>([]);
   const [userRequests, setUserRequests] = useState<UserRequestDetail[]>([]);
+  const [userPayments, setUserPayments] = useState<UserPaymentDetail[]>([]);
+  const [selectedPaymentUser, setSelectedPaymentUser] = useState<string>('all');
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState<string>('all');
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,6 +100,7 @@ export default function App() {
           setKpis(data.kpis);
           setTimeSeries(data.time_series || []);
           setUserRequests(data.requests_per_user || []);
+          setUserPayments(data.user_payments_list || []);
           setError(null);
           setLastRefreshed(new Date());
         }
@@ -271,41 +300,225 @@ export default function App() {
           <h2 className="text-sm font-bold text-slate-400 uppercase tracking-wider pl-1">
             Subscription & Financial Metrics (All-Time)
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
 
-            {/* Active Paid Subscriptions */}
-            <div className="bg-white border border-orange-100/50 p-5 rounded-2xl shadow-sm relative overflow-hidden group">
-              <div className="flex justify-between items-start mb-4">
-                <div className="p-2 bg-amber-50 rounded-lg text-amber-600">
-                  <span className="material-symbols-outlined text-lg">workspace_premium</span>
-                </div>
-                <span className="text-xs font-semibold px-2 py-1 rounded-full bg-amber-50 text-amber-600">Standard / Pro</span>
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-slate-400 mb-1 uppercase tracking-wider">Active Paid Subscriptions (All-Time)</p>
-                <h3 className="text-3xl font-bold text-slate-800">
-                  {loading ? '...' : (kpis?.total_paid_subscriptions ?? 0)}
-                </h3>
-              </div>
-            </div>
-
-            {/* Total Payments Sum */}
-            <div className="bg-white border border-orange-100/50 p-5 rounded-2xl shadow-sm relative overflow-hidden group">
+            {/* Completed Revenue */}
+            <div className="bg-white border border-emerald-100 p-5 rounded-2xl shadow-xs relative overflow-hidden group">
               <div className="flex justify-between items-start mb-4">
                 <div className="p-2 bg-emerald-50 rounded-lg text-emerald-600">
-                  <span className="material-symbols-outlined text-lg">payments</span>
+                  <span className="material-symbols-outlined text-lg">check_circle</span>
                 </div>
-                <span className="text-xs font-semibold px-2 py-1 rounded-full bg-emerald-50 text-emerald-600">Total Payments Done</span>
+                <span className="text-xs font-semibold px-2 py-1 rounded-full bg-emerald-50 text-emerald-600">
+                  {loading ? '...' : `${kpis?.total_completed_count ?? 0} Successful Payments`}
+                </span>
               </div>
               <div>
-                <p className="text-xs font-semibold text-slate-400 mb-1 uppercase tracking-wider">Total Payments (INR)</p>
+                <p className="text-xs font-semibold text-slate-400 mb-1 uppercase tracking-wider">Completed Revenue (INR)</p>
                 <h3 className="text-3xl font-bold text-emerald-600">
                   {loading ? '...' : `₹ ${(kpis?.total_payments_sum ?? 0).toLocaleString('en-IN')}`}
                 </h3>
               </div>
             </div>
 
+            {/* Attempted Checkouts */}
+            <div className="bg-white border border-amber-100 p-5 rounded-2xl shadow-xs relative overflow-hidden group">
+              <div className="flex justify-between items-start mb-4">
+                <div className="p-2 bg-amber-50 rounded-lg text-amber-600">
+                  <span className="material-symbols-outlined text-lg">shopping_cart</span>
+                </div>
+                <span className="text-xs font-semibold px-2 py-1 rounded-full bg-amber-50 text-amber-600">
+                  {loading ? '...' : `${kpis?.total_pending_count ?? 0} Pending Checkouts`}
+                </span>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-slate-400 mb-1 uppercase tracking-wider">Attempted Orders Total</p>
+                <h3 className="text-3xl font-bold text-amber-600">
+                  {loading ? '...' : `₹ ${(kpis?.total_attempted_sum ?? 0).toLocaleString('en-IN')}`}
+                </h3>
+              </div>
+            </div>
+
+            {/* Active Paid Subscriptions */}
+            <div className="bg-white border border-blue-100 p-5 rounded-2xl shadow-xs relative overflow-hidden group">
+              <div className="flex justify-between items-start mb-4">
+                <div className="p-2 bg-blue-50 rounded-lg text-blue-600">
+                  <span className="material-symbols-outlined text-lg">workspace_premium</span>
+                </div>
+                <span className="text-xs font-semibold px-2 py-1 rounded-full bg-blue-50 text-blue-600">Standard / Pro</span>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-slate-400 mb-1 uppercase tracking-wider">Active Paid Subscriptions</p>
+                <h3 className="text-3xl font-bold text-slate-800">
+                  {loading ? '...' : (kpis?.total_paid_subscriptions ?? 0)}
+                </h3>
+              </div>
+            </div>
+
           </div>
+        </div>
+
+        {/* User Payments Breakdown Section (Dropdown & Detail Cards) */}
+        <div className="bg-white border border-slate-200/80 p-6 rounded-3xl shadow-sm space-y-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="material-symbols-outlined text-amber-600">badge</span>
+                <h2 className="text-lg font-bold text-slate-800">User Payments & Subscriptions Audit</h2>
+              </div>
+              <p className="text-xs text-slate-500">
+                Select a user from the dropdown to see exactly how much they paid, their order status, and what tier/feature they purchased ("For What").
+              </p>
+            </div>
+
+            {/* User Dropdown Selector */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <select
+                value={selectedPaymentUser}
+                onChange={(e) => setSelectedPaymentUser(e.target.value)}
+                className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 cursor-pointer max-w-full sm:max-w-xs"
+              >
+                <option value="all">🔍 All Users ({userPayments.length} Users)</option>
+                {userPayments.map((u) => (
+                  <option key={u.email} value={u.email}>
+                    {u.display_name} ({u.email}) — Paid: ₹{u.total_paid_completed} | Attempted: ₹{u.total_attempted}
+                  </option>
+                ))}
+              </select>
+
+              {/* Status Filter */}
+              <div className="flex items-center bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setPaymentStatusFilter('all')}
+                  className={`px-3 py-1 rounded-lg transition-all ${paymentStatusFilter === 'all' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentStatusFilter('completed')}
+                  className={`px-3 py-1 rounded-lg transition-all ${paymentStatusFilter === 'completed' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
+                >
+                  Completed
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentStatusFilter('pending')}
+                  className={`px-3 py-1 rounded-lg transition-all ${paymentStatusFilter === 'pending' ? 'bg-amber-500 text-white shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
+                >
+                  Pending
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* User Payments Breakdown Cards */}
+          {(() => {
+            const filteredUsers = userPayments
+              .filter((u) => selectedPaymentUser === 'all' || u.email === selectedPaymentUser)
+              .map((u) => {
+                const payments = u.payments.filter((p) => {
+                  if (paymentStatusFilter === 'completed') return p.status === 'completed';
+                  if (paymentStatusFilter === 'pending') return p.status === 'pending';
+                  return true;
+                });
+                return { ...u, payments };
+              })
+              .filter((u) => u.payments.length > 0);
+
+            if (loading) {
+              return <div className="py-8 text-center text-slate-400 text-sm font-medium">Syncing user payments...</div>;
+            }
+
+            if (filteredUsers.length === 0) {
+              return (
+                <div className="py-8 text-center text-slate-400 text-sm font-medium bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                  No payment records found matching the selected filters.
+                </div>
+              );
+            }
+
+            return (
+              <div className="space-y-6">
+                {filteredUsers.map((user) => (
+                  <div key={user.email} className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-5 space-y-4">
+                    {/* User Header Info */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200/60 shadow-2xs">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-700 font-bold text-sm shrink-0">
+                          {user.display_name.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <h4 className="font-bold text-slate-800 text-base leading-snug">{user.display_name}</h4>
+                          <p className="text-xs text-slate-500 font-mono">{user.email}</p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold">
+                          Paid: ₹ {user.total_paid_completed.toLocaleString('en-IN')}
+                        </span>
+                        <span className="px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 font-semibold">
+                          Attempted: ₹ {user.total_attempted.toLocaleString('en-IN')}
+                        </span>
+                        <span className="px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 font-semibold uppercase">
+                          Sub: {user.subscription_status}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Payments Table */}
+                    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                      <table className="w-full text-left text-xs text-slate-600">
+                        <thead className="bg-slate-100 text-slate-500 uppercase tracking-wider font-bold text-[11px] border-b border-slate-200">
+                          <tr>
+                            <th className="px-4 py-3">For What (Purpose)</th>
+                            <th className="px-4 py-3">Amount</th>
+                            <th className="px-4 py-3">Status</th>
+                            <th className="px-4 py-3">Gateway / Payment ID</th>
+                            <th className="px-4 py-3">Date</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {user.payments.map((p, idx) => (
+                            <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
+                              <td className="px-4 py-3.5 font-semibold text-slate-800">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="material-symbols-outlined text-base text-amber-600">verified</span>
+                                  <span>{p.purpose}</span>
+                                </div>
+                              </td>
+                              <td className="px-4 py-3.5 font-bold text-slate-900">
+                                ₹ {p.amount.toLocaleString('en-IN')} {p.currency}
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-semibold uppercase text-[10px] ${
+                                  p.status === 'completed'
+                                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                    : p.status === 'pending'
+                                    ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                    : 'bg-red-100 text-red-800 border border-red-200'
+                                }`}>
+                                  <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                                  <span>{p.status}</span>
+                                </span>
+                              </td>
+                              <td className="px-4 py-3.5 font-mono text-[11px] text-slate-500">
+                                {p.payment_id || p.order_id || p.gateway || 'razorpay'}
+                              </td>
+                              <td className="px-4 py-3.5 text-slate-500">
+                                {p.created_at ? new Date(p.created_at).toLocaleString() : 'N/A'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
         </div>
 
         {/* --- ROW 2: GATEWAY PERFORMANCE & HEALTH --- */}

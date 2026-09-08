@@ -16,6 +16,28 @@ import { fetchAdminApi } from '../../api';
 import MetricCard from '../MetricCard';
 import SectionCard from '../SectionCard';
 
+export interface PaymentItem {
+  amount: number;
+  currency: string;
+  status: string;
+  purpose: string;
+  gateway: string;
+  order_id?: string;
+  payment_id?: string;
+  created_at?: string;
+}
+
+export interface UserPaymentDetail {
+  email: string;
+  display_name: string;
+  total_paid_completed: number;
+  total_attempted: number;
+  completed_count: number;
+  pending_count: number;
+  subscription_status: string;
+  payments: PaymentItem[];
+}
+
 interface KPIStats {
   active_users: number;
   redeem_active_users: number;
@@ -26,6 +48,11 @@ interface KPIStats {
   failed_llm_requests: number;
   failed_db_queries: number;
   avg_latency_ms: number;
+  total_paid_subscriptions?: number;
+  total_payments_sum?: number;
+  total_attempted_sum?: number;
+  total_completed_count?: number;
+  total_pending_count?: number;
 }
 
 interface UserRequestDetail {
@@ -52,6 +79,7 @@ interface RedeemMonitorData {
   time_series: TimeSeriesPoint[];
   requests_per_user: UserRequestDetail[];
   campaign_distribution: CampaignDistPoint[];
+  user_payments_list?: UserPaymentDetail[];
 }
 
 interface RedeemMonitorProps {
@@ -68,6 +96,8 @@ export default function RedeemMonitor({ initialData, loading: initialLoading, to
   const [loading, setLoading] = useState<boolean>(initialLoading);
   const [error, setError] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedPaymentUser, setSelectedPaymentUser] = useState<string>('all');
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState<string>('all');
   const [autoRefresh, setAutoRefresh] = useState<boolean>(true);
   const [refreshCountdown, setRefreshCountdown] = useState<number>(15);
 
@@ -506,6 +536,171 @@ export default function RedeemMonitor({ initialData, loading: initialLoading, to
           </table>
         </div>
       </SectionCard>
+
+      {/* User Payments & Subscriptions Audit Breakdown Section (Dropdown & Detail Cards) */}
+      <div className="bg-surface border border-parchment-border p-6 rounded-3xl shadow-sm space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-parchment-border pb-5">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <span className="material-symbols-outlined text-amber-600">badge</span>
+              <h2 className="text-lg font-bold text-charcoal-text">User Payments & Subscriptions Audit</h2>
+            </div>
+            <p className="text-xs text-on-surface-variant">
+              Select a user from the dropdown to see exactly how much they paid, their order status, and what tier/feature they purchased ("For What").
+            </p>
+          </div>
+
+          {/* User Dropdown Selector */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <select
+              value={selectedPaymentUser}
+              onChange={(e) => setSelectedPaymentUser(e.target.value)}
+              className="px-3.5 py-2 rounded-xl bg-bg-secondary/40 border border-parchment-border text-xs font-semibold text-charcoal-text focus:outline-hidden focus:ring-2 focus:ring-kesari-primary/20 cursor-pointer max-w-full sm:max-w-xs"
+            >
+              <option value="all">🔍 All Users ({(data?.user_payments_list || []).length} Users)</option>
+              {(data?.user_payments_list || []).map((u) => (
+                <option key={u.email} value={u.email}>
+                  {u.display_name} ({u.email}) — Paid: ₹{u.total_paid_completed} | Attempted: ₹{u.total_attempted}
+                </option>
+              ))}
+            </select>
+
+            {/* Status Filter */}
+            <div className="flex items-center bg-bg-secondary/60 p-1 rounded-xl text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setPaymentStatusFilter('all')}
+                className={`px-3 py-1 rounded-lg transition-all ${paymentStatusFilter === 'all' ? 'bg-surface text-charcoal-text shadow-xs' : 'text-on-surface-variant hover:text-charcoal-text'}`}
+              >
+                All
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentStatusFilter('completed')}
+                className={`px-3 py-1 rounded-lg transition-all ${paymentStatusFilter === 'completed' ? 'bg-emerald-600 text-white shadow-xs' : 'text-on-surface-variant hover:text-charcoal-text'}`}
+              >
+                Completed
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentStatusFilter('pending')}
+                className={`px-3 py-1 rounded-lg transition-all ${paymentStatusFilter === 'pending' ? 'bg-amber-500 text-white shadow-xs' : 'text-on-surface-variant hover:text-charcoal-text'}`}
+              >
+                Pending
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* User Payments Breakdown Cards */}
+        {(() => {
+          const allUsers = data?.user_payments_list || [];
+          const filteredUsersList = allUsers
+            .filter((u) => selectedPaymentUser === 'all' || u.email === selectedPaymentUser)
+            .map((u) => {
+              const payments = u.payments.filter((p) => {
+                if (paymentStatusFilter === 'completed') return p.status === 'completed';
+                if (paymentStatusFilter === 'pending') return p.status === 'pending';
+                return true;
+              });
+              return { ...u, payments };
+            })
+            .filter((u) => u.payments.length > 0);
+
+          if (loading) {
+            return <div className="py-8 text-center text-on-surface-variant text-xs font-medium">Syncing user payments...</div>;
+          }
+
+          if (filteredUsersList.length === 0) {
+            return (
+              <div className="py-8 text-center text-on-surface-variant text-xs font-medium bg-bg-secondary/20 rounded-2xl border border-dashed border-parchment-border">
+                No payment records found matching the selected filters.
+              </div>
+            );
+          }
+
+          return (
+            <div className="space-y-6">
+              {filteredUsersList.map((user) => (
+                <div key={user.email} className="bg-bg-secondary/20 border border-parchment-border rounded-2xl p-5 space-y-4">
+                  {/* User Header Info */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface p-4 rounded-xl border border-parchment-border shadow-2xs">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-800 font-bold text-xs shrink-0">
+                        {user.display_name.charAt(0).toUpperCase()}
+                      </div>
+                      <div>
+                        <h4 className="font-bold text-charcoal-text text-sm leading-snug">{user.display_name}</h4>
+                        <p className="text-xs text-on-surface-variant font-mono">{user.email}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold">
+                        Paid: ₹ {user.total_paid_completed.toLocaleString('en-IN')}
+                      </span>
+                      <span className="px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 font-semibold">
+                        Attempted: ₹ {user.total_attempted.toLocaleString('en-IN')}
+                      </span>
+                      <span className="px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 font-semibold uppercase">
+                        Sub: {user.subscription_status}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Payments Table */}
+                  <div className="overflow-x-auto rounded-xl border border-parchment-border bg-surface">
+                    <table className="w-full text-left text-xs text-charcoal-text">
+                      <thead className="bg-bg-secondary/40 text-on-surface-variant uppercase tracking-wider font-semibold text-[10px] border-b border-parchment-border">
+                        <tr>
+                          <th className="px-4 py-3">For What (Purpose)</th>
+                          <th className="px-4 py-3">Amount</th>
+                          <th className="px-4 py-3">Status</th>
+                          <th className="px-4 py-3">Gateway / Payment ID</th>
+                          <th className="px-4 py-3">Date</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-parchment-border">
+                        {user.payments.map((p, idx) => (
+                          <tr key={idx} className="hover:bg-bg-secondary/20 transition-colors">
+                            <td className="px-4 py-3.5 font-semibold text-charcoal-text">
+                              <div className="flex items-center gap-1.5">
+                                <span className="material-symbols-outlined text-base text-amber-600">verified</span>
+                                <span>{p.purpose}</span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5 font-bold text-slate-900">
+                              ₹ {p.amount.toLocaleString('en-IN')} {p.currency}
+                            </td>
+                            <td className="px-4 py-3.5">
+                              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-semibold uppercase text-[10px] ${
+                                p.status === 'completed'
+                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                  : p.status === 'pending'
+                                  ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                  : 'bg-red-100 text-red-800 border border-red-200'
+                              }`}>
+                                <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                                <span>{p.status}</span>
+                              </span>
+                            </td>
+                            <td className="px-4 py-3.5 font-mono text-[11px] text-on-surface-variant">
+                              {p.payment_id || p.order_id || p.gateway || 'razorpay'}
+                            </td>
+                            <td className="px-4 py-3.5 text-on-surface-variant">
+                              {p.created_at ? new Date(p.created_at).toLocaleString() : 'N/A'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
+      </div>
     </div>
   );
 }

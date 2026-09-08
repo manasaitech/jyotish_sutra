@@ -263,9 +263,13 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
         except Exception as e:
             print(f"[TabChat] Failed to log prose analytics: {e}")
 
-        # Save chat turn to session history with full_tab key
-        chat_store.add_message(req.session_id, req.user_id, "user", req.message, metadata={"tab": full_tab}, tab_context=full_tab)
-        chat_store.add_message(req.session_id, req.user_id, "assistant", response_text, latency_ms=latency_ms, metadata={"tab": full_tab}, tab_context=full_tab)
+        # Save chat turn to session history with full_tab key (only if not an error response)
+        from api.prediction_history import is_error_message
+        if not is_error_message(response_text):
+            chat_store.add_message(req.session_id, req.user_id, "user", req.message, metadata={"tab": full_tab}, tab_context=full_tab)
+            chat_store.add_message(req.session_id, req.user_id, "assistant", response_text, latency_ms=latency_ms, metadata={"tab": full_tab}, tab_context=full_tab)
+        else:
+            print(f"[TabChat] Skipping chat persistence for failed error response: {response_text[:100]}")
 
         return {
             "response": response_text,

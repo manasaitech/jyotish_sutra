@@ -18,6 +18,25 @@ from db.models.ai_chat import ChatSession, ChatMessage
 router = APIRouter()
 
 
+def is_error_message(text: str) -> bool:
+    """Check if an assistant message is a raw technical error trace or failure response."""
+    if not text:
+        return True
+    text_lower = text.lower()
+    error_keywords = [
+        "cosmic connection failed",
+        "clouded by connection issues",
+        "invalid_request_error",
+        "decommissioned",
+        "model_decommissioned",
+        "http 400",
+        "http 500",
+        "rate limit reached",
+        "access limit reached"
+    ]
+    return any(keyword in text_lower for keyword in error_keywords)
+
+
 def _resolve_db_user_id(firebase_uid: str):
     """Resolve Firebase UID to platform.users.id (UUID). Raises 404 if not found."""
     db = SessionLocal()
@@ -34,22 +53,12 @@ def _resolve_db_user_id(firebase_uid: str):
 def get_all_prediction_history(current_user: dict = Depends(require_current_user)):
     """
     Fetch ALL previously generated tab predictions for the authenticated user.
-
-    Returns a dict keyed by tab name, each containing:
-      - initialReading: the assistant's initial analysis text
-      - structuredData: structured JSON report (if available)
-      - messages: follow-up conversation messages after the initial reading
-      - sessionId: the chat session ID (for follow-up messages)
-      - createdAt: when the prediction was first generated
-
-    Security: user_id derived from Firebase token, never from frontend.
     """
     firebase_uid = current_user.get("uid")
     db_user_id = _resolve_db_user_id(firebase_uid)
 
     db = SessionLocal()
     try:
-        # Find all chat sessions for this user that have messages
         sessions = (
             db.query(ChatSession)
             .filter(
@@ -65,7 +74,6 @@ def get_all_prediction_history(current_user: dict = Depends(require_current_user
             print(f"[PredictionHistory] No sessions found for user {firebase_uid}")
             return {"predictions": {}, "total": 0}
 
-        # For each session, find messages and group by tab
         predictions = {}
 
         for session in sessions:
@@ -79,33 +87,34 @@ def get_all_prediction_history(current_user: dict = Depends(require_current_user
             if not messages:
                 continue
 
-            # Determine the tab for this session
-            # Strategy 1: Use tab_context from session (if properly set)
-            # Strategy 2: Fall back to metadata->tab from first message
             session_tab = session.tab_context if session.tab_context and session.tab_context != "general" else None
 
             if not session_tab and messages:
-                # Extract tab from first message's metadata
                 first_meta = messages[0].metadata_ or {}
                 session_tab = first_meta.get("tab")
 
             if not session_tab:
                 session_tab = "overview"
 
-            # Check if we already have a newer prediction for this tab
             if session_tab in predictions:
                 existing_created = predictions[session_tab].get("_created_at_raw")
                 current_created = messages[0].created_at if messages else None
                 if existing_created and current_created and existing_created >= current_created:
                     continue  # Keep the newer one
 
-            # Find the initial reading (first assistant message)
+            # Filter out any error assistant messages completely
+            valid_messages = [m for m in messages if not (m.role == "assistant" and is_error_message(m.content))]
+
             initial_reading = ""
             structured_data = None
             follow_up_messages = []
             found_initial = False
 
-            for msg in messages:
+            for msg in valid_messages:
+                # Skip initial prompt triggers ("Provide a detailed...") from follow_up_messages
+                if msg.role == "user" and (msg.content.startswith("Provide a detailed") or "analysis for my horoscope" in msg.content.lower()):
+                    continue
+
                 if not found_initial and msg.role == "assistant":
                     initial_reading = msg.content
                     meta = msg.metadata_ or {}
@@ -127,10 +136,9 @@ def get_all_prediction_history(current_user: dict = Depends(require_current_user
                     "messages": follow_up_messages,
                     "sessionId": str(session.id),
                     "createdAt": messages[0].created_at.isoformat() if messages[0].created_at else None,
-                    "_created_at_raw": messages[0].created_at,  # internal, stripped before response
+                    "_created_at_raw": messages[0].created_at,
                 }
 
-        # Strip internal fields before returning
         for tab_key in predictions:
             predictions[tab_key].pop("_created_at_raw", None)
 
@@ -149,21 +157,13 @@ def get_all_prediction_history(current_user: dict = Depends(require_current_user
 @router.get("/predictions/history/{tab}")
 def get_tab_prediction_history(tab: str, current_user: dict = Depends(require_current_user)):
     """
-    Fetch the latest prediction + follow-up messages for a specific tab
-    for the authenticated user.
-
-    Security: user_id derived from Firebase token, never from frontend.
+    Fetch the latest prediction + follow-up messages for a specific tab.
     """
     firebase_uid = current_user.get("uid")
     db_user_id = _resolve_db_user_id(firebase_uid)
 
     db = SessionLocal()
     try:
-        # Strategy: Find sessions for this user where tab_context matches OR
-        # messages have metadata->tab matching the requested tab.
-        # We try tab_context first, then fall back to message metadata search.
-
-        # 1. Try finding session with proper tab_context
         session = (
             db.query(ChatSession)
             .filter(
@@ -176,7 +176,6 @@ def get_tab_prediction_history(tab: str, current_user: dict = Depends(require_cu
             .first()
         )
 
-        # 2. Fallback: search messages with metadata->tab for sessions with tab_context="general"
         if not session:
             general_sessions = (
                 db.query(ChatSession)
@@ -205,7 +204,6 @@ def get_tab_prediction_history(tab: str, current_user: dict = Depends(require_cu
         if not session:
             return {"found": False, "tab": tab, "prediction": None}
 
-        # Fetch all messages for this session
         messages = (
             db.query(ChatMessage)
             .filter(ChatMessage.session_id == session.id)
@@ -216,13 +214,17 @@ def get_tab_prediction_history(tab: str, current_user: dict = Depends(require_cu
         if not messages:
             return {"found": False, "tab": tab, "prediction": None}
 
-        # Extract initial reading and follow-up
+        valid_messages = [m for m in messages if not (m.role == "assistant" and is_error_message(m.content))]
+
         initial_reading = ""
         structured_data = None
         follow_up_messages = []
         found_initial = False
 
-        for msg in messages:
+        for msg in valid_messages:
+            if msg.role == "user" and (msg.content.startswith("Provide a detailed") or "analysis for my horoscope" in msg.content.lower()):
+                continue
+
             if not found_initial and msg.role == "assistant":
                 initial_reading = msg.content
                 meta = msg.metadata_ or {}

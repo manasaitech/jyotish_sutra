@@ -173,6 +173,106 @@ def get_redeem_monitor_stats(minutes: int = Query(default=120)):
                 WHERE status = 'completed'
             """, params)
 
+            total_attempted_sum = scalar_float("""
+                SELECT COALESCE(SUM(amount), 0) FROM billing.payments
+            """, params)
+
+            total_completed_count = scalar("""
+                SELECT COUNT(*) FROM billing.payments WHERE status = 'completed'
+            """, params)
+
+            total_pending_count = scalar("""
+                SELECT COUNT(*) FROM billing.payments WHERE status = 'pending'
+            """, params)
+
+            # 5. User Payments Breakdown List ("which user done how much and for what")
+            user_payments_list = []
+            try:
+                user_pay_query = """
+                    SELECT 
+                        u.email,
+                        COALESCE(u.display_name, 'Seeker') AS display_name,
+                        p.amount,
+                        p.currency,
+                        p.status AS payment_status,
+                        COALESCE(p.gateway, 'razorpay') AS gateway,
+                        p.gateway_order_id,
+                        p.gateway_payment_id,
+                        p.created_at,
+                        s.status AS subscription_status,
+                        sp.slug AS plan_slug
+                    FROM billing.payments p
+                    JOIN platform.users u ON p.user_id = u.id
+                    LEFT JOIN billing.subscriptions s ON u.id = s.user_id
+                    LEFT JOIN billing.subscription_plans sp ON s.plan_id = sp.id
+                    ORDER BY p.created_at DESC
+                """
+                res_pay = conn.execute(text(user_pay_query)).all()
+                
+                users_map = {}
+                for r in res_pay:
+                    email = r[0]
+                    display_name = r[1]
+                    amount = float(r[2]) if r[2] is not None else 0.0
+                    currency = r[3] or "INR"
+                    status = r[4] or "pending"
+                    gateway = r[5] or "razorpay"
+                    order_id = r[6]
+                    payment_id = r[7]
+                    created_at = r[8].isoformat() if r[8] else None
+                    sub_status = r[9]
+                    plan_slug = r[10]
+
+                    if amount == 1.0:
+                        purpose = "Verification / Trial Test (₹1)"
+                    elif amount in [110.0, 55.0]:
+                        purpose = "Webinar Masterclass Pass"
+                    elif amount == 399.0 or plan_slug == "standard":
+                        purpose = "Standard Subscription Plan (₹399/mo)"
+                    elif amount == 799.0 or plan_slug == "pro":
+                        purpose = "Pro Tier Subscription Plan (₹799/mo)"
+                    elif amount == 599.0:
+                        purpose = "Expert Consultation Session (₹599)"
+                    elif amount == 299.0:
+                        purpose = "Standard Plan Promo (₹299/mo)"
+                    else:
+                        purpose = f"Astrology Service (₹{amount:.0f})"
+
+                    if email not in users_map:
+                        users_map[email] = {
+                            "email": email,
+                            "display_name": display_name,
+                            "total_paid_completed": 0.0,
+                            "total_attempted": 0.0,
+                            "completed_count": 0,
+                            "pending_count": 0,
+                            "subscription_status": sub_status or "None",
+                            "payments": []
+                        }
+                    
+                    users_map[email]["total_attempted"] += amount
+                    if status == "completed":
+                        users_map[email]["total_paid_completed"] += amount
+                        users_map[email]["completed_count"] += 1
+                    else:
+                        users_map[email]["pending_count"] += 1
+
+                    users_map[email]["payments"].append({
+                        "amount": amount,
+                        "currency": currency,
+                        "status": status,
+                        "purpose": purpose,
+                        "gateway": gateway,
+                        "order_id": order_id,
+                        "payment_id": payment_id,
+                        "created_at": created_at
+                    })
+
+                user_payments_list = list(users_map.values())
+                user_payments_list.sort(key=lambda u: (u["total_paid_completed"], u["total_attempted"]), reverse=True)
+            except Exception as e:
+                print(f"Error in user_payments_list query: {e}")
+
             return {
                 "success": True,
                 "kpis": {
@@ -185,10 +285,14 @@ def get_redeem_monitor_stats(minutes: int = Query(default=120)):
                     "failed_db_queries": failed_db_queries,
                     "avg_latency_ms": round(avg_latency, 1),
                     "total_paid_subscriptions": total_paid_subscriptions,
-                    "total_payments_sum": total_payments_sum
+                    "total_payments_sum": total_payments_sum,
+                    "total_attempted_sum": total_attempted_sum,
+                    "total_completed_count": total_completed_count,
+                    "total_pending_count": total_pending_count
                 },
                 "time_series": time_series,
-                "requests_per_user": requests_per_user
+                "requests_per_user": requests_per_user,
+                "user_payments_list": user_payments_list
             }
     except Exception as e:
         import traceback

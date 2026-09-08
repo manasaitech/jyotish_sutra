@@ -12,13 +12,18 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
   usePageSEO()
   const { loginWithGoogle, user } = useAuth()
 
+  const isReturningUser =
+    localStorage.getItem('astro_has_signed_up') === 'true' ||
+    localStorage.getItem('astro_accepted_terms') === 'true' ||
+    localStorage.getItem('astro_is_logged_in') === 'true'
+
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [agreeToPolicies, setAgreeToPolicies] = useState(false)
+  const [agreeToPolicies, setAgreeToPolicies] = useState(isReturningUser)
 
   const handleGoogleLogin = async () => {
-    if (!agreeToPolicies) {
-      setError('Please agree to the Terms of Service and Privacy Policy before proceeding.')
+    if (!agreeToPolicies && !isReturningUser) {
+      setError('Please agree to the Terms & Conditions and Privacy Policy to proceed.')
       return
     }
 
@@ -26,6 +31,8 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
       setLoading(true)
       setError(null)
       await loginWithGoogle()
+      localStorage.setItem('astro_has_signed_up', 'true')
+      localStorage.setItem('astro_accepted_terms', 'true')
       if (onSuccess) onSuccess()
     } catch (err: any) {
       console.error('Google login error:', err)
@@ -112,42 +119,44 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
             </div>
           ) : (
             <div className="space-y-4 pt-1">
-              {/* TERMS & PRIVACY CHECKBOX */}
-              <label className="flex items-start gap-2.5 cursor-pointer text-xs text-on-surface-variant leading-relaxed select-none p-1.5 rounded-xl hover:bg-surface-variant/20 transition-colors">
-                <input
-                  type="checkbox"
-                  checked={agreeToPolicies}
-                  onChange={(e) => {
-                    setAgreeToPolicies(e.target.checked)
-                    if (e.target.checked && error?.includes('agree to the Terms')) {
-                      setError(null)
-                    }
-                  }}
-                  className="mt-0.5 w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary accent-primary shrink-0 cursor-pointer"
-                />
-                <span>
-                  I manually agree to the{' '}
-                  <a
-                    href="/terms"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="text-primary font-bold hover:underline"
-                  >
-                    Terms of Service
-                  </a>{' '}
-                  and{' '}
-                  <a
-                    href="/privacy"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="text-primary font-bold hover:underline"
-                  >
-                    Privacy Policy
-                  </a>
-                </span>
-              </label>
+              {/* TERMS & PRIVACY CHECKBOX (FOR SIGN UP / FIRST TIME USERS) */}
+              {!isReturningUser && (
+                <label className="flex items-start gap-2.5 cursor-pointer text-xs text-on-surface-variant leading-relaxed select-none p-1.5 rounded-xl hover:bg-surface-variant/20 transition-colors">
+                  <input
+                    type="checkbox"
+                    checked={agreeToPolicies}
+                    onChange={(e) => {
+                      setAgreeToPolicies(e.target.checked)
+                      if (e.target.checked && error?.includes('agree to the Terms')) {
+                        setError(null)
+                      }
+                    }}
+                    className="mt-0.5 w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary accent-primary shrink-0 cursor-pointer"
+                  />
+                  <span>
+                    I agree to the{' '}
+                    <a
+                      href="/terms"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-primary font-bold hover:underline"
+                    >
+                      Terms & Conditions
+                    </a>{' '}
+                    and{' '}
+                    <a
+                      href="/privacy"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-primary font-bold hover:underline"
+                    >
+                      Privacy Policy
+                    </a>
+                  </span>
+                </label>
+              )}
 
               {/* GOOGLE LOGIN BUTTON */}
               <button
