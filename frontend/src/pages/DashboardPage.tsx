@@ -41,25 +41,105 @@ export default function DashboardPage({
 
   const [isExporting, setIsExporting] = useState(false)
 
+  // Whether backend prediction history has been fetched and hydrated
+  const [historyLoaded, setHistoryLoaded] = useState(false)
+
   // Granular persistent cache for tab readings, sub-tabs, and chat messages across switches
+  // Uses localStorage (not sessionStorage) so predictions survive browser close / logout-login
   const [tabCache, setTabCache] = useState<Record<string, TabCacheItem>>(() => {
     const key = `jyotishasutra_tab_cache_${activeProfileId || 'default'}`
-    const saved = sessionStorage.getItem(key)
-    return saved ? JSON.parse(saved) : {}
+    try {
+      const saved = localStorage.getItem(key)
+      return saved ? JSON.parse(saved) : {}
+    } catch {
+      return {}
+    }
   })
 
   // Re-hydrate tabCache when switching profile
   useEffect(() => {
     const key = `jyotishasutra_tab_cache_${activeProfileId || 'default'}`
-    const saved = sessionStorage.getItem(key)
-    setTabCache(saved ? JSON.parse(saved) : {})
+    try {
+      const saved = localStorage.getItem(key)
+      setTabCache(saved ? JSON.parse(saved) : {})
+    } catch {
+      setTabCache({})
+    }
+    setHistoryLoaded(false) // reset so we fetch again for the new profile
   }, [activeProfileId])
+
+  // Fetch prediction history from backend on mount to restore persisted predictions
+  useEffect(() => {
+    if (historyLoaded) return
+
+    const fetchPredictionHistory = async () => {
+      try {
+        const res = await authenticatedFetch(`${apiBaseUrl}/api/predictions/history`)
+        if (!res.ok) {
+          console.warn('[DashboardPage] Failed to fetch prediction history:', res.status)
+          setHistoryLoaded(true)
+          return
+        }
+        const data = await res.json()
+        const predictions = data.predictions || {}
+
+        if (Object.keys(predictions).length > 0) {
+          setTabCache((prev) => {
+            const merged = { ...prev }
+            const profilePrefix = userId ? `${userId}_` : ''
+
+            for (const [tab, prediction] of Object.entries(predictions) as [string, any][]) {
+              const cacheKey = `${profilePrefix}${tab}`
+
+              // Only hydrate if we don't already have a local cached version
+              if (!merged[cacheKey]?.initialReading) {
+                const followUpMessages = (prediction.messages || []).map((m: any) => ({
+                  id: Math.random().toString(),
+                  sender: m.role === 'user' ? 'user' : 'assistant',
+                  role: m.role,
+                  content: m.content,
+                  text: m.content,
+                }))
+
+                merged[cacheKey] = {
+                  initialReading: prediction.initialReading || '',
+                  messages: followUpMessages,
+                  structuredData: prediction.structuredData || null,
+                }
+              }
+            }
+
+            // Persist to localStorage
+            const storageKey = `jyotishasutra_tab_cache_${activeProfileId || 'default'}`
+            try {
+              localStorage.setItem(storageKey, JSON.stringify(merged))
+            } catch (e) {
+              console.warn('[DashboardPage] Failed to persist tab cache to localStorage:', e)
+            }
+            return merged
+          })
+
+          console.log(`[DashboardPage] Hydrated ${Object.keys(predictions).length} predictions from backend`)
+        }
+      } catch (err) {
+        console.warn('[DashboardPage] Error fetching prediction history:', err)
+      } finally {
+        setHistoryLoaded(true)
+      }
+    }
+
+    fetchPredictionHistory()
+  }, [historyLoaded, apiBaseUrl, userId, activeProfileId])
 
   const handleUpdateCacheByKey = (key: string, item: TabCacheItem) => {
     setTabCache((prev) => {
       const next = { ...prev, [key]: item }
       const storageKey = `jyotishasutra_tab_cache_${activeProfileId || 'default'}`
-      sessionStorage.setItem(storageKey, JSON.stringify(next))
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(next))
+      } catch (e) {
+        console.warn('[DashboardPage] Failed to persist tab cache:', e)
+      }
       return next
     })
   }
@@ -203,6 +283,7 @@ export default function DashboardPage({
           onUpdateCacheByKey={handleUpdateCacheByKey}
           onOpenPricing={onOpenPricing}
           profiles={profiles}
+          historyLoaded={historyLoaded}
         />
       </main>
       <OnboardingTour />

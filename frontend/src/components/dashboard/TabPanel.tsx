@@ -55,6 +55,7 @@ interface TabPanelProps {
   onUpdateCacheByKey?: (key: string, data: TabCacheItem) => void
   onOpenPricing?: () => void
   profiles?: UserProfile[]
+  historyLoaded?: boolean
 }
 
 export default function TabPanel({
@@ -69,6 +70,7 @@ export default function TabPanel({
   onUpdateCacheByKey,
   onOpenPricing,
   profiles = [],
+  historyLoaded = true,
 }: TabPanelProps) {
   const { user, updatePredictionCount } = useAuth()
   const [relationshipTarget, setRelationshipTarget] = useState<RelationshipTarget>('spouse')
@@ -437,7 +439,16 @@ export default function TabPanel({
               />
             </div>
           ) : !initialReading ? (
-            isFreemiumGated && messages.length === 0 ? (
+            /* History still loading from backend — show loading spinner, NOT "Generate" */
+            !historyLoaded ? (
+              <div className="py-8 relative z-10">
+                <AstroLoader
+                  fullscreen={false}
+                  size="md"
+                  message="Restoring your saved predictions..."
+                />
+              </div>
+            ) : isFreemiumGated && messages.length === 0 ? (
               // Glassmorphic lock card body
               <div className="relative w-full flex-1 flex flex-col justify-between min-h-[300px] z-10">
                 {/* 1. Blurred Mock Content */}
@@ -540,6 +551,20 @@ export default function TabPanel({
                   <ReactMarkdown>{initialReading}</ReactMarkdown>
                 </div>
               )}
+
+              {/* Regenerate Prediction Button */}
+              <div className="flex justify-end mt-4 mb-2">
+                <button
+                  onClick={() => fetchTabReading()}
+                  disabled={loadingInitial}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-variant/40 hover:bg-surface-variant/70 text-on-surface-variant text-xs font-semibold transition-all cursor-pointer border border-outline-variant/50 disabled:opacity-50"
+                  title="Generate a fresh prediction (will call AI again)"
+                >
+                  <span className="material-symbols-outlined text-sm">refresh</span>
+                  <span>Regenerate</span>
+                </button>
+              </div>
+
               <PredictionFeedbackCard
                 tab={tab}
                 userPrompt={`Initial ${displayTitle} Horoscope Analysis`}

@@ -26,6 +26,7 @@ from api.contact import router as contact_router
 from api.feedback import router as feedback_router
 from api.campaign import router as campaign_router
 from api.webinar import router as webinar_router
+from api.prediction_history import router as prediction_history_router
 
 IS_PRODUCTION = os.getenv("ENV") == "production"
 
@@ -93,6 +94,7 @@ app.include_router(contact_router, prefix="/api", tags=["Contact Us"])
 app.include_router(feedback_router, prefix="/api", tags=["Prediction Feedback"])
 app.include_router(campaign_router, prefix="/api", tags=["Campaigns & Promotions"])
 app.include_router(webinar_router, prefix="/api", tags=["Webinar & Masterclass"])
+app.include_router(prediction_history_router, prefix="/api", tags=["Prediction History"])
 
 from fastapi.staticfiles import StaticFiles
 # Mount static directory for uploaded screenshots fallback

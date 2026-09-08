@@ -52,9 +52,11 @@ class ChatStore:
         finally:
             db.close()
 
-    def add_message(self, session_id: str, user_id: str | None, role: str, content: str, latency_ms: int | None = None, metadata: dict = None) -> None:
+    def add_message(self, session_id: str, user_id: str | None, role: str, content: str, latency_ms: int | None = None, metadata: dict = None, tab_context: str | None = None) -> None:
         """Save a new chat message to the database and increment message count."""
-        db_session_id = self.get_or_create_session(session_id, user_id)
+        # Extract tab from metadata if not explicitly provided
+        effective_tab = tab_context or (metadata or {}).get("tab") or None
+        db_session_id = self.get_or_create_session(session_id, user_id, tab_context=effective_tab)
         db = SessionLocal()
         try:
             # 1. Insert message
@@ -67,10 +69,13 @@ class ChatStore:
             )
             db.add(msg)
 
-            # 2. Update message count on session
+            # 2. Update message count and tab_context on session
             session = db.query(ChatSession).filter(ChatSession.id == db_session_id).first()
             if session:
                 session.message_count += 1
+                # Upgrade tab_context from "general" to the actual tab if available
+                if effective_tab and (not session.tab_context or session.tab_context == "general"):
+                    session.tab_context = effective_tab[:50]
 
             db.commit()
         except Exception as e:
