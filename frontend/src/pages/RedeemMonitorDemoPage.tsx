@@ -95,7 +95,7 @@ export default function RedeemMonitorDemoPage() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedPaymentUser, setSelectedPaymentUser] = useState<string>('all');
   const [paymentStatusFilter, setPaymentStatusFilter] = useState<string>('all');
-  const [autoRefresh, setAutoRefresh] = useState<boolean>(true);
+  const [autoRefresh, setAutoRefresh] = useState<boolean>(false);
   const [refreshCountdown, setRefreshCountdown] = useState<number>(15);
 
   const fetchStats = useCallback(async (minsToFetch: number, showLoading = true) => {
@@ -247,10 +247,11 @@ export default function RedeemMonitorDemoPage() {
             <button
               onClick={handleManualRefresh}
               disabled={loading}
-              className="p-2 border border-slate-200 bg-white hover:bg-slate-50 rounded-xl text-slate-600 disabled:opacity-50 transition-colors shadow-sm cursor-pointer"
-              title="Manual sync now"
+              className="px-4 py-2 border border-orange-200 bg-[#E67E22] hover:bg-[#d36f1b] text-white font-bold text-xs rounded-xl flex items-center gap-2 transition-all shadow-sm cursor-pointer disabled:opacity-50 active:scale-95"
+              title="Click to fetch the latest analytics data"
             >
-              <span className={`material-symbols-outlined text-lg block ${loading ? 'animate-spin' : ''}`}>sync</span>
+              <span className={`material-symbols-outlined text-base block ${loading ? 'animate-spin' : ''}`}>sync</span>
+              <span>{loading ? 'Refreshing...' : 'Refresh Data'}</span>
             </button>
           </div>
         </div>
@@ -333,9 +334,9 @@ export default function RedeemMonitorDemoPage() {
         {/* Subscription & Financial Metrics Row */}
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Subscription & Financial Metrics</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8">
 
-            {/* Completed Revenue */}
+            {/* Realized Payments */}
             <div className="bg-white border border-emerald-100 p-5 rounded-2xl shadow-xs relative overflow-hidden group">
               <div className="flex justify-between items-start mb-4">
                 <div className="p-2 bg-emerald-50 rounded-lg text-emerald-600">
@@ -349,24 +350,6 @@ export default function RedeemMonitorDemoPage() {
                 <p className="text-xs font-semibold text-slate-400 mb-1 uppercase tracking-wider">Completed Revenue (INR)</p>
                 <h3 className="text-3xl font-bold text-emerald-600">
                   {loading ? '...' : `₹ ${(kpis?.total_payments_sum ?? 0).toLocaleString('en-IN')}`}
-                </h3>
-              </div>
-            </div>
-
-            {/* Attempted Checkouts */}
-            <div className="bg-white border border-amber-100 p-5 rounded-2xl shadow-xs relative overflow-hidden group">
-              <div className="flex justify-between items-start mb-4">
-                <div className="p-2 bg-amber-50 rounded-lg text-amber-600">
-                  <span className="material-symbols-outlined text-lg">shopping_cart</span>
-                </div>
-                <span className="text-xs font-semibold px-2 py-1 rounded-full bg-amber-50 text-amber-600">
-                  {loading ? '...' : `${kpis?.total_pending_count ?? 0} Pending Checkouts`}
-                </span>
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-slate-400 mb-1 uppercase tracking-wider">Attempted Orders Total</p>
-                <h3 className="text-3xl font-bold text-amber-600">
-                  {loading ? '...' : `₹ ${(kpis?.total_attempted_sum ?? 0).toLocaleString('en-IN')}`}
                 </h3>
               </div>
             </div>
@@ -412,10 +395,10 @@ export default function RedeemMonitorDemoPage() {
               >
                 <option value="all">🔍 All Users ({(data?.user_payments_list || []).length} Users)</option>
                 {(data?.user_payments_list || []).map((u) => (
-                  <option key={u.email} value={u.email}>
-                    {u.display_name} ({u.email}) — Paid: ₹{u.total_paid_completed} | Attempted: ₹{u.total_attempted}
-                  </option>
-                ))}
+                <option key={u.email} value={u.email}>
+                  {u.display_name} ({u.email}) — Total Paid: ₹{u.total_paid_completed}
+                </option>
+              ))}
               </select>
 
               {/* Status Filter */}
@@ -460,7 +443,7 @@ export default function RedeemMonitorDemoPage() {
               })
               .filter((u) => u.payments.length > 0);
 
-            if (loading) {
+            if (loading && !data) {
               return <div className="py-8 text-center text-slate-400 text-sm font-medium">Syncing user payments...</div>;
             }
 
@@ -490,10 +473,7 @@ export default function RedeemMonitorDemoPage() {
 
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold">
-                          Paid: ₹ {user.total_paid_completed.toLocaleString('en-IN')}
-                        </span>
-                        <span className="px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 font-semibold">
-                          Attempted: ₹ {user.total_attempted.toLocaleString('en-IN')}
+                          Total Paid: ₹ {user.total_paid_completed.toLocaleString('en-IN')}
                         </span>
                         <span className="px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 font-semibold uppercase">
                           Sub: {user.subscription_status}

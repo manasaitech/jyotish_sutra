@@ -98,7 +98,7 @@ export default function RedeemMonitor({ initialData, loading: initialLoading, to
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedPaymentUser, setSelectedPaymentUser] = useState<string>('all');
   const [paymentStatusFilter, setPaymentStatusFilter] = useState<string>('all');
-  const [autoRefresh, setAutoRefresh] = useState<boolean>(true);
+  const [autoRefresh, setAutoRefresh] = useState<boolean>(false);
   const [refreshCountdown, setRefreshCountdown] = useState<number>(15);
 
   const fetchStats = useCallback(async (minsToFetch: number, showLoading = true) => {
@@ -244,10 +244,11 @@ export default function RedeemMonitor({ initialData, loading: initialLoading, to
           <button
             onClick={handleManualRefresh}
             disabled={loading}
-            className="p-2 border border-parchment-border bg-surface hover:bg-surface-container rounded-xl text-on-surface-variant disabled:opacity-50 transition-colors shadow-sm cursor-pointer"
+            className="px-3.5 py-2 border border-parchment-border bg-kesari-primary hover:bg-amber-600 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 transition-all shadow-sm cursor-pointer disabled:opacity-50 active:scale-95"
             title="Manual sync now"
           >
-            <span className={`material-symbols-outlined text-lg block ${loading ? 'animate-spin' : ''}`}>sync</span>
+            <span className={`material-symbols-outlined text-base block ${loading ? 'animate-spin' : ''}`}>sync</span>
+            <span>{loading ? 'Refreshing...' : 'Refresh Data'}</span>
           </button>
         </div>
       </div>
@@ -560,7 +561,7 @@ export default function RedeemMonitor({ initialData, loading: initialLoading, to
               <option value="all">🔍 All Users ({(data?.user_payments_list || []).length} Users)</option>
               {(data?.user_payments_list || []).map((u) => (
                 <option key={u.email} value={u.email}>
-                  {u.display_name} ({u.email}) — Paid: ₹{u.total_paid_completed} | Attempted: ₹{u.total_attempted}
+                  {u.display_name} ({u.email}) — Total Paid: ₹{u.total_paid_completed}
                 </option>
               ))}
             </select>
@@ -607,7 +608,7 @@ export default function RedeemMonitor({ initialData, loading: initialLoading, to
             })
             .filter((u) => u.payments.length > 0);
 
-          if (loading) {
+          if (loading && !data) {
             return <div className="py-8 text-center text-on-surface-variant text-xs font-medium">Syncing user payments...</div>;
           }
 
@@ -637,10 +638,7 @@ export default function RedeemMonitor({ initialData, loading: initialLoading, to
 
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                       <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold">
-                        Paid: ₹ {user.total_paid_completed.toLocaleString('en-IN')}
-                      </span>
-                      <span className="px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 font-semibold">
-                        Attempted: ₹ {user.total_attempted.toLocaleString('en-IN')}
+                        Total Paid: ₹ {user.total_paid_completed.toLocaleString('en-IN')}
                       </span>
                       <span className="px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 font-semibold uppercase">
                         Sub: {user.subscription_status}

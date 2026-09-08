@@ -804,19 +804,17 @@ def get_redeem_monitor_stats(
     # Total revenue / payments completed (ever)
     total_payments_sum = scalar("""
         SELECT COALESCE(SUM(amount), 0) FROM billing.payments
-        WHERE status = 'completed'
-    """)
-
-    total_attempted_sum = scalar("""
-        SELECT COALESCE(SUM(amount), 0) FROM billing.payments
+        WHERE LOWER(status) IN ('completed', 'captured', 'paid', 'success', 'authorized')
     """)
 
     total_completed_count = scalar("""
-        SELECT COUNT(*) FROM billing.payments WHERE status = 'completed'
+        SELECT COUNT(*) FROM billing.payments
+        WHERE LOWER(status) IN ('completed', 'captured', 'paid', 'success', 'authorized')
     """)
 
     total_pending_count = scalar("""
-        SELECT COUNT(*) FROM billing.payments WHERE status = 'pending'
+        SELECT COUNT(*) FROM billing.payments
+        WHERE LOWER(status) = 'pending'
     """)
 
     # 5. User Payments Breakdown List ("which user done how much and for what")
@@ -824,7 +822,8 @@ def get_redeem_monitor_stats(
     try:
         user_pay_query = """
             SELECT 
-                u.email,
+                p.id AS payment_pk,
+                COALESCE(u.email, 'guest_' || substring(p.user_id::text from 1 for 8)) AS email,
                 COALESCE(u.display_name, 'Seeker') AS display_name,
                 p.amount,
                 p.currency,
@@ -836,7 +835,7 @@ def get_redeem_monitor_stats(
                 s.status AS subscription_status,
                 sp.slug AS plan_slug
             FROM billing.payments p
-            JOIN platform.users u ON p.user_id = u.id
+            LEFT JOIN platform.users u ON p.user_id = u.id
             LEFT JOIN billing.subscriptions s ON u.id = s.user_id
             LEFT JOIN billing.subscription_plans sp ON s.plan_id = sp.id
             ORDER BY p.created_at DESC
@@ -844,18 +843,28 @@ def get_redeem_monitor_stats(
         res_pay = db.execute(text(user_pay_query)).all()
         
         users_map = {}
+        seen_payments = set()
+
         for r in res_pay:
-            email = r[0]
-            display_name = r[1]
-            amount = float(r[2]) if r[2] is not None else 0.0
-            currency = r[3] or "INR"
-            status = r[4] or "pending"
-            gateway = r[5] or "razorpay"
-            order_id = r[6]
-            payment_id = r[7]
-            created_at = r[8].isoformat() if r[8] else None
-            sub_status = r[9]
-            plan_slug = r[10]
+            pay_pk = str(r[0])
+            if pay_pk in seen_payments:
+                continue
+            seen_payments.add(pay_pk)
+
+            email = r[1]
+            display_name = r[2]
+            amount = float(r[3]) if r[3] is not None else 0.0
+            currency = r[4] or "INR"
+            raw_status = (r[5] or "pending").lower()
+            gateway = r[6] or "razorpay"
+            order_id = r[7]
+            payment_id = r[8]
+            created_at = r[9].isoformat() if r[9] else None
+            sub_status = r[10]
+            plan_slug = r[11]
+
+            is_completed = raw_status in ("completed", "captured", "paid", "success", "authorized")
+            norm_status = "completed" if is_completed else raw_status
 
             if amount == 1.0:
                 purpose = "Verification / Trial Test (₹1)"
@@ -877,15 +886,13 @@ def get_redeem_monitor_stats(
                     "email": email,
                     "display_name": display_name,
                     "total_paid_completed": 0.0,
-                    "total_attempted": 0.0,
                     "completed_count": 0,
                     "pending_count": 0,
                     "subscription_status": sub_status or "None",
                     "payments": []
                 }
             
-            users_map[email]["total_attempted"] += amount
-            if status == "completed":
+            if is_completed:
                 users_map[email]["total_paid_completed"] += amount
                 users_map[email]["completed_count"] += 1
             else:
@@ -894,7 +901,7 @@ def get_redeem_monitor_stats(
             users_map[email]["payments"].append({
                 "amount": amount,
                 "currency": currency,
-                "status": status,
+                "status": norm_status,
                 "purpose": purpose,
                 "gateway": gateway,
                 "order_id": order_id,
@@ -903,7 +910,7 @@ def get_redeem_monitor_stats(
             })
 
         user_payments_list = list(users_map.values())
-        user_payments_list.sort(key=lambda u: (u["total_paid_completed"], u["total_attempted"]), reverse=True)
+        user_payments_list.sort(key=lambda u: (u["total_paid_completed"], u["completed_count"]), reverse=True)
     except Exception as e:
         print(f"Error in user_payments_list query: {e}")
 
@@ -921,7 +928,6 @@ def get_redeem_monitor_stats(
             "avg_latency_ms": round(float(avg_latency), 1),
             "total_paid_subscriptions": int(total_paid_subscriptions),
             "total_payments_sum": float(total_payments_sum),
-            "total_attempted_sum": float(total_attempted_sum),
             "total_completed_count": int(total_completed_count),
             "total_pending_count": int(total_pending_count)
         },

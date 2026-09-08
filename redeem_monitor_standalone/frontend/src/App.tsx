@@ -117,15 +117,8 @@ export default function App() {
     }
 
     fetchStats();
-
-    // Auto-refresh stats every 20 seconds
-    const interval = setInterval(() => {
-      fetchStats();
-    }, 20000);
-
     return () => {
       active = false;
-      clearInterval(interval);
     };
   }, [minutes, refreshCount]);
 
@@ -209,12 +202,14 @@ export default function App() {
             {/* Refresh Button */}
             <button
               onClick={() => setRefreshCount(prev => prev + 1)}
-              className="p-2.5 hover:bg-orange-50/50 text-slate-400 hover:text-orange-500 border border-slate-200/50 hover:border-orange-100/50 rounded-xl transition-all active:scale-95 cursor-pointer bg-white"
+              disabled={loading}
+              className="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs rounded-xl flex items-center gap-2 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50"
               title="Refresh Stats Now"
             >
-              <span className={`material-symbols-outlined text-lg ${loading ? 'animate-spin' : ''}`}>
+              <span className={`material-symbols-outlined text-base ${loading ? 'animate-spin' : ''}`}>
                 sync
               </span>
+              <span>{loading ? 'Refreshing...' : 'Refresh Data'}</span>
             </button>
           </div>
         </div>
@@ -300,7 +295,7 @@ export default function App() {
           <h2 className="text-sm font-bold text-slate-400 uppercase tracking-wider pl-1">
             Subscription & Financial Metrics (All-Time)
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
 
             {/* Completed Revenue */}
             <div className="bg-white border border-emerald-100 p-5 rounded-2xl shadow-xs relative overflow-hidden group">
@@ -316,24 +311,6 @@ export default function App() {
                 <p className="text-xs font-semibold text-slate-400 mb-1 uppercase tracking-wider">Completed Revenue (INR)</p>
                 <h3 className="text-3xl font-bold text-emerald-600">
                   {loading ? '...' : `₹ ${(kpis?.total_payments_sum ?? 0).toLocaleString('en-IN')}`}
-                </h3>
-              </div>
-            </div>
-
-            {/* Attempted Checkouts */}
-            <div className="bg-white border border-amber-100 p-5 rounded-2xl shadow-xs relative overflow-hidden group">
-              <div className="flex justify-between items-start mb-4">
-                <div className="p-2 bg-amber-50 rounded-lg text-amber-600">
-                  <span className="material-symbols-outlined text-lg">shopping_cart</span>
-                </div>
-                <span className="text-xs font-semibold px-2 py-1 rounded-full bg-amber-50 text-amber-600">
-                  {loading ? '...' : `${kpis?.total_pending_count ?? 0} Pending Checkouts`}
-                </span>
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-slate-400 mb-1 uppercase tracking-wider">Attempted Orders Total</p>
-                <h3 className="text-3xl font-bold text-amber-600">
-                  {loading ? '...' : `₹ ${(kpis?.total_attempted_sum ?? 0).toLocaleString('en-IN')}`}
                 </h3>
               </div>
             </div>
@@ -378,11 +355,11 @@ export default function App() {
                 className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 cursor-pointer max-w-full sm:max-w-xs"
               >
                 <option value="all">🔍 All Users ({userPayments.length} Users)</option>
-                {userPayments.map((u) => (
-                  <option key={u.email} value={u.email}>
-                    {u.display_name} ({u.email}) — Paid: ₹{u.total_paid_completed} | Attempted: ₹{u.total_attempted}
-                  </option>
-                ))}
+                {(userPayments || []).map((u) => (
+                <option key={u.email} value={u.email}>
+                  {u.display_name} ({u.email}) — Total Paid: ₹{u.total_paid_completed}
+                </option>
+              ))}
               </select>
 
               {/* Status Filter */}
@@ -426,7 +403,7 @@ export default function App() {
               })
               .filter((u) => u.payments.length > 0);
 
-            if (loading) {
+            if (loading && userPayments.length === 0) {
               return <div className="py-8 text-center text-slate-400 text-sm font-medium">Syncing user payments...</div>;
             }
 
@@ -456,10 +433,7 @@ export default function App() {
 
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold">
-                          Paid: ₹ {user.total_paid_completed.toLocaleString('en-IN')}
-                        </span>
-                        <span className="px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 font-semibold">
-                          Attempted: ₹ {user.total_attempted.toLocaleString('en-IN')}
+                          Total Paid: ₹ {user.total_paid_completed.toLocaleString('en-IN')}
                         </span>
                         <span className="px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 font-semibold uppercase">
                           Sub: {user.subscription_status}
