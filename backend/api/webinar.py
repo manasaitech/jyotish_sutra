@@ -28,7 +28,7 @@ class CreateWebinarOrderRequest(BaseModel):
     name: str
     email: str
     phone: str
-    amount: float = 1.00
+    amount: float = 100.00
 
 
 class VerifyWebinarPaymentRequest(BaseModel):
@@ -38,7 +38,7 @@ class VerifyWebinarPaymentRequest(BaseModel):
     name: str
     email: str
     phone: str
-    amount: float = 1.00
+    amount: float = 100.00
 
 
 def _async_process_webinar_registration(
@@ -82,11 +82,11 @@ def _async_process_webinar_registration(
 @router.post("/webinar/create-order")
 def create_webinar_order(req: CreateWebinarOrderRequest):
     """
-    Creates an official Razorpay order for webinar registration pass (₹1).
+    Creates an official Razorpay order for webinar registration pass (₹100).
     """
     client, key_id = get_razorpay_client()
     
-    amount_inr = req.amount if req.amount > 0 else 1.00
+    amount_inr = req.amount if req.amount > 0 else 100.00
     amount_paise = int(round(amount_inr * 100))
 
     try:
@@ -183,7 +183,7 @@ def get_webinar_info():
     """Returns webinar details including current pricing."""
     return {
         "title": "Vedic Astrology Masterclass",
-        "price_inr": 1,
+        "price_inr": 100,
         "currency": "INR",
         "spreadsheet_url": f"https://docs.google.com/spreadsheets/d/{DEFAULT_SPREADSHEET_ID}/edit#gid=832819867"
     }

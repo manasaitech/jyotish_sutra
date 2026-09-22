@@ -81,7 +81,7 @@ export default function WebinarRegistrationModal({
           name: name.trim(),
           email: email.trim(),
           phone: phone.trim(),
-          amount: 1.0,
+          amount: 100.0,
         }),
       })
 
@@ -98,7 +98,7 @@ export default function WebinarRegistrationModal({
         amount: orderData.amount,
         currency: orderData.currency,
         name: 'JyotishaSutra AI',
-        description: 'Vedic Astrology Masterclass Webinar Pass (₹1)',
+        description: 'Vedic Astrology Masterclass Webinar Pass (₹100)',
         order_id: orderData.order_id,
         prefill: {
           name: name.trim(),
@@ -127,7 +127,7 @@ export default function WebinarRegistrationModal({
                 name: name.trim(),
                 email: email.trim(),
                 phone: phone.trim(),
-                amount: 1.0,
+                amount: 100.0,
               }),
             })
 
@@ -201,7 +201,7 @@ export default function WebinarRegistrationModal({
                   Contact Details &amp; Registration
                 </span>
                 <span className="text-xs font-extrabold text-amber-500 bg-amber-500/10 px-2.5 py-0.5 rounded-md border border-amber-500/20">
-                  Pass: ₹1.00
+                  Pass: ₹100.00
                 </span>
               </div>
 
@@ -265,7 +265,7 @@ export default function WebinarRegistrationModal({
                       <span className="material-symbols-outlined text-sm font-extrabold" style={{ fontVariationSettings: "'FILL' 1" }}>
                         lock
                       </span>
-                      Pay ₹1 via Razorpay (UPI, GPay, Cards)
+                      Pay ₹100 via Razorpay (UPI, GPay, Cards)
                     </>
                   )}
                 </button>
@@ -299,7 +299,7 @@ export default function WebinarRegistrationModal({
                 </div>
                 <h4 className="font-display text-2xl font-bold text-emerald-600 dark:text-emerald-500">Booking Confirmed!</h4>
                 <p className="text-on-surface-variant text-xs max-w-sm leading-relaxed font-sans">
-                  Your payment of ₹1 was verified successfully. A webinar confirmation email with calendar link has been sent to <strong className="font-semibold text-on-background">{email}</strong>.
+                  Your payment of ₹100 was verified successfully. A webinar confirmation email with calendar link has been sent to <strong className="font-semibold text-on-background">{email}</strong>.
                 </p>
               </div>
 
