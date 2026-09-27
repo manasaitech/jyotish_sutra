@@ -21,7 +21,9 @@ config = context.config
 
 database_url = os.environ.get("DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/jyotishasutra_dev")
 if database_url.startswith("postgres://"):
-    database_url = database_url.replace("postgres://", "postgresql://", 1)
+    database_url = database_url.replace("postgres://", "postgresql+psycopg2://", 1)
+elif database_url.startswith("postgresql://"):
+    database_url = database_url.replace("postgresql://", "postgresql+psycopg2://", 1)
 
 config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
