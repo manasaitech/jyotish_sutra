@@ -1,3 +1,4 @@
+import uuid
 from typing import Optional, Dict, Any
 from fastapi import APIRouter, HTTPException, Header
 from pydantic import BaseModel
@@ -24,15 +25,17 @@ class DoshaTimelineRequest(BaseModel):
 def get_dosha_timeline(req: DoshaTimelineRequest, authorization: Optional[str] = Header(None)):
     try:
         # Resolve authenticated user_id from token if present
-        if not req.user_id:
-            if authorization and authorization.startswith("Bearer "):
-                token = authorization.split(" ")[1]
-                try:
-                    claims = verify_firebase_token(token)
-                    if claims and "uid" in claims:
-                        req.user_id = claims["uid"]
-                except Exception as e:
-                    print(f"[Dosha] Token verification failed: {e}")
+        auth_firebase_uid = None
+        if authorization and authorization.startswith("Bearer "):
+            token = authorization.split(" ")[1]
+            try:
+                claims = verify_firebase_token(token)
+                if claims and "uid" in claims:
+                    auth_firebase_uid = claims["uid"]
+                    if not req.user_id:
+                        req.user_id = auth_firebase_uid
+            except Exception as e:
+                print(f"[Dosha] Token verification failed: {e}")
 
         # Check session cache first
         session = session_store.get_session(req.session_id)
@@ -41,22 +44,29 @@ def get_dosha_timeline(req: DoshaTimelineRequest, authorization: Optional[str] =
             is_new_prediction = False
 
         prediction_count = 0
-        if req.user_id:
-            db = SessionLocal()
-            try:
+        db = SessionLocal()
+        try:
+            db_user = None
+            if auth_firebase_uid:
+                db_user = db.query(User).filter(User.firebase_uid == auth_firebase_uid).first()
+            if not db_user and req.user_id:
                 db_user = db.query(User).filter(User.firebase_uid == req.user_id).first()
                 if not db_user:
-                    db_user = db.query(User).filter(User.id == req.user_id).first()
-                if db_user:
-                    prefs = db.query(UserPreference).filter(UserPreference.user_id == db_user.id).first()
-                    if prefs:
-                        if not prefs.custom_settings:
-                            prefs.custom_settings = {}
-                        
-                        current_count = prefs.custom_settings.get("prediction_requests_used", 0)
-                        prediction_count = current_count
-            finally:
-                db.close()
+                    try:
+                        valid_uuid = uuid.UUID(req.user_id)
+                        db_user = db.query(User).filter(User.id == valid_uuid).first()
+                    except ValueError:
+                        db_user = None
+            if db_user:
+                prefs = db.query(UserPreference).filter(UserPreference.user_id == db_user.id).first()
+                if prefs:
+                    if not prefs.custom_settings:
+                        prefs.custom_settings = {}
+                    
+                    current_count = prefs.custom_settings.get("prediction_requests_used", 0)
+                    prediction_count = current_count
+        finally:
+            db.close()
 
         if not is_new_prediction:
             print(f"[DoshaTimeline API] Returning cached/precomputed timeline for session: {req.session_id}")
