@@ -127,8 +127,8 @@ export default function TabPanel({
     const fbKey = `${userId ? `${userId}_` : ''}${tab}`
     const existing = tabCacheMap[currentKey] || tabCacheMap[fbKey]
 
-    if (existing?.initialReading) {
-      setInitialReading(existing.initialReading)
+    if (existing) {
+      setInitialReading(existing.initialReading || '')
       setMessages(existing.messages || [])
       setStructuredData(existing.structuredData || null)
     } else {
@@ -241,7 +241,10 @@ export default function TabPanel({
         }),
       })
 
-      if (!res.ok) throw new Error('Failed to send message')
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData.detail || 'Failed to send message')
+      }
       const data = await res.json()
 
       // Update AuthContext if predictionRequestsUsed count was returned
@@ -252,6 +255,8 @@ export default function TabPanel({
       const assistantMsg: Message = {
         id: Math.random().toString(),
         sender: 'assistant',
+        role: 'assistant',
+        content: data.response,
         text: data.response,
       }
 
@@ -261,12 +266,14 @@ export default function TabPanel({
       if (onUpdateCacheByKey) {
         onUpdateCacheByKey(cacheKey, { initialReading, messages: finalMessages, structuredData })
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Chat error:', err)
       const errorMsg: Message = {
         id: Math.random().toString(),
         sender: 'assistant',
-        text: '🙏 I apologize, but I encountered a network error while analyzing your question. Please try again.',
+        role: 'assistant',
+        content: err.message || '🙏 I encountered an error while analyzing your question. Please try again.',
+        text: err.message || '🙏 I encountered an error while analyzing your question. Please try again.',
       }
       setMessages((prev) => [...prev, errorMsg])
     } finally {

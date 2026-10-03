@@ -2,6 +2,7 @@ import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import type { UserProfile } from '../../types/profile'
 import TabChat, { type Message } from '../dashboard/TabChat'
+import { authenticatedFetch } from '../../utils/apiClient'
 
 interface KundliMatchingViewProps {
   profiles: UserProfile[]
@@ -71,7 +72,7 @@ export default function KundliMatchingView({
     setLoadingChat(true)
 
     try {
-      const res = await fetch(`${apiBaseUrl}/api/tab-chat`, {
+      const res = await authenticatedFetch(`${apiBaseUrl}/api/tab-chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -98,22 +99,29 @@ export default function KundliMatchingView({
         }),
       })
 
-      if (!res.ok) throw new Error('Failed to send message')
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData.detail || 'Failed to send message')
+      }
       const data = await res.json()
 
       const assistantMsg: Message = {
         id: Math.random().toString(),
         sender: 'assistant',
+        role: 'assistant',
+        content: data.response,
         text: data.response,
       }
 
       setMessages([...updatedMessages, assistantMsg])
-    } catch (err) {
+    } catch (err: any) {
       console.error('Chat error:', err)
       const errorMsg: Message = {
         id: Math.random().toString(),
         sender: 'assistant',
-        text: '🙏 I apologize, but I encountered a network error while analyzing your question. Please try again.',
+        role: 'assistant',
+        content: err.message || '🙏 I encountered an error while analyzing your question. Please try again.',
+        text: err.message || '🙏 I encountered an error while analyzing your question. Please try again.',
       }
       setMessages((prev) => [...prev, errorMsg])
     } finally {
@@ -144,7 +152,7 @@ export default function KundliMatchingView({
         },
       }
 
-      const res = await fetch(`${apiBaseUrl}/api/match-kundli`, {
+      const res = await authenticatedFetch(`${apiBaseUrl}/api/match-kundli`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -155,7 +163,8 @@ export default function KundliMatchingView({
         setMatchResult(data.matching)
         setAiReport(data.ai_report)
       } else {
-        alert('Failed to compute Kundli Matching. Please check your backend connection.')
+        const errData = await res.json().catch(() => ({}))
+        alert(errData.detail || 'Failed to compute Kundli Matching. Please check your backend connection.')
       }
     } catch (err) {
       console.error('Kundli matching failed:', err)

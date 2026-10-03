@@ -49,6 +49,24 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
             req_chart_data=req.chart_data,
         )
 
+        # For matching tab, birth_details might contain person_a and person_b
+        if req.tab == "matching" and req.birth_details and "person_a" in req.birth_details and "person_b" in req.birth_details:
+            try:
+                from models.request import PersonMatchInput
+                from api.matching import resolve_person_chart
+                from services.astrology.kundli_matching import calculate_kundli_matching
+
+                p_a = PersonMatchInput(**req.birth_details["person_a"]) if isinstance(req.birth_details["person_a"], dict) else req.birth_details["person_a"]
+                p_b = PersonMatchInput(**req.birth_details["person_b"]) if isinstance(req.birth_details["person_b"], dict) else req.birth_details["person_b"]
+                chart_a, name_a = resolve_person_chart(p_a)
+                chart_b, name_b = resolve_person_chart(p_b)
+                if chart_a and chart_b:
+                    matching_result = calculate_kundli_matching(chart_a, chart_b, name_a, name_b)
+                    chart_data = {"mode": "matching", "matching": matching_result}
+                    birth_details = req.birth_details
+            except Exception as match_err:
+                print(f"[TabChat] Kundli matching resolution warning: {match_err}")
+
         print(f"[TabChat] Incoming request: tab={req.tab}, is_initial={req.is_initial}, message={req.message}")
         session = session_store.get_session(req.session_id)
         from services.memory.chat_store import chat_store
@@ -87,9 +105,8 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
 
         # Determine if this is the initial tab overview reading or a follow-up user chat question
         is_initial = bool(
-            req.is_initial
-            or req.message.startswith("Provide a detailed")
-            or len(history) == 0
+            req.is_initial is True
+            or (req.is_initial is None and (req.message.startswith("Provide a detailed") or len(history) == 0))
         )
 
         # 1. Fetch current prediction usage and tier from the database
@@ -233,12 +250,14 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
                 query=req.message,
                 chart_data=chart_data,
                 profile=profile,
+                birth_details=birth_details,
                 session=session,
                 history=history,
                 computed=computed,
                 passages=passages,
                 relationship_type=req.relationship_type,
                 sub_tab=req.sub_tab,
+                matching_result=chart_data.get("matching") if isinstance(chart_data, dict) and chart_data.get("mode") == "matching" else None,
             )
 
         # Invoke LLM

@@ -15,6 +15,7 @@ from services.prompts.tabs.dasha import get_dasha_prompt, build_dasha_context
 from services.prompts.tabs.doshas import get_doshas_prompt, build_doshas_context
 from services.prompts.tabs.strategic_insights import get_strategic_insights_prompt, build_strategic_insights_context
 from services.prompts.tabs.past_events import get_past_events_prompt, build_past_events_context
+from services.prompts.tabs.matching import get_matching_prompt, build_matching_context
 
 TAB_REGISTRY = {
     "overview":       {"system": get_overview_prompt,    "context": build_overview_context},
@@ -22,16 +23,16 @@ TAB_REGISTRY = {
     "dasha_timeline": {"system": get_dasha_prompt,       "context": build_dasha_context},
     "dasha":          {"system": get_dasha_prompt,       "context": build_dasha_context},
     "doshas":         {"system": get_doshas_prompt,      "context": build_doshas_context},
-    "matching":       {"system": get_marriage_prompt,     "context": build_marriage_context},
-    "marriage":       {"system": get_marriage_prompt,     "context": build_marriage_context},
-    "relationships":  {"system": get_marriage_prompt,     "context": build_marriage_context},
-    "relationship":   {"system": get_marriage_prompt,     "context": build_marriage_context},
-    "health":         {"system": get_health_prompt,       "context": build_health_context},
-    "food":           {"system": get_food_prompt,         "context": build_food_context},
-    "remedies":       {"system": get_remedies_prompt,     "context": build_remedies_context},
-    "finance":        {"system": get_finance_prompt,      "context": build_finance_context},
-    "personality":    {"system": get_personality_prompt,  "context": build_personality_context},
-    "spiritual":      {"system": get_spiritual_prompt,    "context": build_spiritual_context},
+    "matching":       {"system": get_matching_prompt,    "context": build_matching_context},
+    "marriage":       {"system": get_marriage_prompt,    "context": build_marriage_context},
+    "relationships":  {"system": get_marriage_prompt,    "context": build_marriage_context},
+    "relationship":   {"system": get_marriage_prompt,    "context": build_marriage_context},
+    "health":         {"system": get_health_prompt,      "context": build_health_context},
+    "food":           {"system": get_food_prompt,        "context": build_food_context},
+    "remedies":       {"system": get_remedies_prompt,    "context": build_remedies_context},
+    "finance":        {"system": get_finance_prompt,     "context": build_finance_context},
+    "personality":    {"system": get_personality_prompt, "context": build_personality_context},
+    "spiritual":      {"system": get_spiritual_prompt,   "context": build_spiritual_context},
     "strategic_insights": {"system": get_strategic_insights_prompt, "context": build_strategic_insights_context},
     "past_events":        {"system": get_past_events_prompt,        "context": build_past_events_context},
 }
@@ -189,7 +190,7 @@ def build_tab_context(tab: str, **kwargs) -> str:
     chart_data = kwargs.get("chart_data")
     profile = kwargs.get("profile")
     session = kwargs.get("session")
-    if chart_data and tab not in ["dasha", "dasha_timeline", "doshas"]:
+    if chart_data and tab not in ["dasha", "dasha_timeline", "doshas", "matching"]:
         timeline_snippet = get_dasha_dosha_prompt_context(chart_data, session=session, profile=profile)
         if timeline_snippet:
             base_context = f"{base_context}\n\n{timeline_snippet}"
