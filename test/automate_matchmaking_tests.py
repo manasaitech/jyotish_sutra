@@ -15,14 +15,17 @@ Runs in three stages from a single command:
 Usage:
   python test/automate_matchmaking_tests.py
   python test/automate_matchmaking_tests.py --no-live --probe-external
-  python test/automate_matchmaking_tests.py --strict-external
+  python test/automate_matchmaking_tests.py --probe-external --email-on-fail
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime
+import io
 import json
 import os
+import smtplib
 import socket
 import subprocess
 import sys
@@ -30,8 +33,9 @@ import time
 import unittest
 import urllib.request
 import uuid
+from email.message import EmailMessage
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -248,21 +252,83 @@ def run_external_api_checks(probe_external: bool, strict_external: bool) -> bool
     return all_ok
 
 
+def _send_failure_email(summary_lines: List[str], recipient_override: Optional[str] = None) -> None:
+    """Send an SMTP failure alert when any matchmaking test stage fails."""
+    host = os.environ.get("SMTP_HOST", "").strip()
+    port_raw = os.environ.get("SMTP_PORT", "465").strip()
+    user = os.environ.get("SMTP_USER", "").strip()
+    password = os.environ.get("SMTP_PASSWORD", "").strip()
+    sender = os.environ.get("SMTP_FROM", user).strip() or user
+    recipient = (recipient_override or os.environ.get("ALERT_EMAIL") or os.environ.get("ADMIN_EMAIL") or "").strip()
+
+    if not (host and user and password and recipient):
+        print("[ALERT] Failure email skipped: SMTP_HOST/SMTP_USER/SMTP_PASSWORD or ADMIN_EMAIL not set.")
+        return
+
+    port = int(port_raw) if port_raw.isdigit() else 465
+    msg = EmailMessage()
+    msg["Subject"] = f"[ALERT] JyotishaSutra Matchmaking Tests Failed ({datetime.datetime.now().strftime('%Y-%m-%d %H:%M')})"
+    msg["From"] = sender
+    msg["To"] = recipient
+    msg.set_content("\n".join(summary_lines))
+
+    try:
+        if port == 465:
+            with smtplib.SMTP_SSL(host, port, timeout=15) as server:
+                server.login(user, password)
+                server.send_message(msg)
+        else:
+            with smtplib.SMTP(host, port, timeout=15) as server:
+                server.starttls()
+                server.login(user, password)
+                server.send_message(msg)
+        print(f"[ALERT] Failure notification email sent to {recipient}.")
+    except Exception as exc:
+        print(f"[ALERT] Failed to send failure email: {type(exc).__name__}: {exc}")
+
+
+class _TeeBuffer(io.TextIOBase):
+    """Mirror stdout writes into an in-memory log buffer for failure alerts."""
+
+    def __init__(self, primary: Any) -> None:
+        self.primary = primary
+        self.buffer: List[str] = []
+
+    def write(self, text: str) -> int:
+        self.primary.write(text)
+        self.buffer.append(text)
+        return len(text)
+
+    def flush(self) -> None:
+        self.primary.flush()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Automate JyotishaSutra Kundli matchmaking verification.")
     parser.add_argument("--no-live", action="store_true", help="Skip booting local uvicorn HTTP server.")
     parser.add_argument("--probe-external", action="store_true", help="Probe HTTPS endpoints for all 5 external APIs.")
     parser.add_argument("--strict-external", action="store_true", help="Fail if any live external API differs from Drik.")
+    parser.add_argument("--email-on-fail", action="store_true", help="Send SMTP email alert if any stage fails.")
+    parser.add_argument("--alert-email", type=str, default=None, help="Override recipient email for failure alerts.")
     args = parser.parse_args()
 
     load_repo_dotenv()
 
-    unit_ok = run_unit_suites(probe_external=args.probe_external)
-    live_ok = True if args.no_live else run_live_api_e2e()
-    ext_ok = run_external_api_checks(probe_external=args.probe_external, strict_external=args.strict_external)
+    tee = _TeeBuffer(sys.stdout)
+    orig_stdout = sys.stdout
+    sys.stdout = tee
+    try:
+        unit_ok = run_unit_suites(probe_external=args.probe_external)
+        live_ok = True if args.no_live else run_live_api_e2e()
+        ext_ok = run_external_api_checks(probe_external=args.probe_external, strict_external=args.strict_external)
+        overall = unit_ok and live_ok and ext_ok
+        print(f"\n=== Automation Summary: unit={unit_ok}, live_e2e={live_ok}, external={ext_ok} ===")
+    finally:
+        sys.stdout = orig_stdout
 
-    overall = unit_ok and live_ok and ext_ok
-    print(f"\n=== Automation Summary: unit={unit_ok}, live_e2e={live_ok}, external={ext_ok} ===")
+    if not overall and args.email_on_fail:
+        _send_failure_email(["".join(tee.buffer)[-6000:]], recipient_override=args.alert_email)
+
     return 0 if overall else 1
 
 
