@@ -1,0 +1,83 @@
+name: Kundli Matching Automated Regression & External API Benchmark
+
+on:
+  push:
+    paths:
+      - "services/astrology/**"
+      - "backend/api/matching.py"
+      - "backend/models/request.py"
+      - "backend/tests/test_kundli_bhakoot.py"
+      - "backend/tests/test_external_apis_matching.py"
+      - "backend/tests/external_api_clients.py"
+      - "scripts/compare_external_matching_apis.py"
+      - ".github/workflows/kundli-matching-regression.yml"
+  pull_request:
+    paths:
+      - "services/astrology/**"
+      - "backend/api/matching.py"
+      - "backend/models/request.py"
+      - "backend/tests/test_kundli_bhakoot.py"
+      - "backend/tests/test_external_apis_matching.py"
+      - "backend/tests/external_api_clients.py"
+      - "scripts/compare_external_matching_apis.py"
+      - ".github/workflows/kundli-matching-regression.yml"
+  schedule:
+    # Run automatically every day at 06:00 UTC (11:30 AM IST)
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  ashtakoota-verification:
+    name: Ashtakoota 36-Guna & External API Verification
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache pip dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-matching-${{ hashFiles('requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-matching-
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Drik Panchang Ashtakoota regression tests
+        run: python -m unittest backend/tests/test_kundli_bhakoot.py -v
+
+      - name: Run external astrology API contract & live comparison tests
+        env:
+          EXTERNAL_API_PROBE: "1"
+          ASTROLOGICS_API_KEY: ${{ secrets.ASTROLOGICS_API_KEY }}
+          NAVAMSHA_API_KEY: ${{ secrets.NAVAMSHA_API_KEY }}
+          ASTROLOGY_API_USER_ID: ${{ secrets.ASTROLOGY_API_USER_ID }}
+          ASTROLOGY_API_KEY: ${{ secrets.ASTROLOGY_API_KEY }}
+          DIVINE_API_KEY: ${{ secrets.DIVINE_API_KEY }}
+          DIVINE_ACCESS_TOKEN: ${{ secrets.DIVINE_ACCESS_TOKEN }}
+          PROKERALA_CLIENT_ID: ${{ secrets.PROKERALA_CLIENT_ID }}
+          PROKERALA_CLIENT_SECRET: ${{ secrets.PROKERALA_CLIENT_SECRET }}
+        run: python -m unittest backend/tests/test_external_apis_matching.py -v
+
+      - name: Generate cross-platform comparison table
+        if: always()
+        env:
+          ASTROLOGICS_API_KEY: ${{ secrets.ASTROLOGICS_API_KEY }}
+          NAVAMSHA_API_KEY: ${{ secrets.NAVAMSHA_API_KEY }}
+          ASTROLOGY_API_USER_ID: ${{ secrets.ASTROLOGY_API_USER_ID }}
+          ASTROLOGY_API_KEY: ${{ secrets.ASTROLOGY_API_KEY }}
+          DIVINE_API_KEY: ${{ secrets.DIVINE_API_KEY }}
+          DIVINE_ACCESS_TOKEN: ${{ secrets.DIVINE_ACCESS_TOKEN }}
+          PROKERALA_CLIENT_ID: ${{ secrets.PROKERALA_CLIENT_ID }}
+          PROKERALA_CLIENT_SECRET: ${{ secrets.PROKERALA_CLIENT_SECRET }}
+        run: python scripts/compare_external_matching_apis.py --probe --markdown-summary >> "$GITHUB_STEP_SUMMARY"
