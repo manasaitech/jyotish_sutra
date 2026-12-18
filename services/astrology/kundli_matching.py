@@ -95,11 +95,11 @@ VASHYA_MAP = {
 
 # Classical Vashya Compatibility Matrix
 # Row = Boy, Column = Girl -> Score
-# Source: JyotishaSutra AI / AstroSage standard
+# Aligned with Muhurta Chintamani / Drik Panchang 5-profile benchmark
 VASHYA_MATRIX = {
     "Chatushpada": {"Chatushpada": 2.0, "Manava": 0.5, "Jalachara": 1.0, "Vanachara": 2.0, "Keeta": 0.5},
     "Manava":      {"Chatushpada": 0.5, "Manava": 2.0, "Jalachara": 0.5, "Vanachara": 0.0, "Keeta": 1.0},
-    "Jalachara":   {"Chatushpada": 1.0, "Manava": 0.5, "Jalachara": 2.0, "Vanachara": 0.0, "Keeta": 1.0},
+    "Jalachara":   {"Chatushpada": 1.0, "Manava": 0.5, "Jalachara": 2.0, "Vanachara": 0.5, "Keeta": 1.0},
     "Vanachara":   {"Chatushpada": 0.5, "Manava": 0.5, "Jalachara": 0.0, "Vanachara": 2.0, "Keeta": 0.0},
     "Keeta":       {"Chatushpada": 0.5, "Manava": 1.0, "Jalachara": 1.0, "Vanachara": 0.0, "Keeta": 2.0},
 }
@@ -139,24 +139,23 @@ YONI_MAP = {
     "Purva Bhadrapada": {"animal": "Lion", "symbol": "🦁"},
 }
 
-# Full 14x14 Classical Yoni Matrix
-# 4 = Same, 3 = Friendly, 2 = Neutral, 1 = Unfriendly, 0 = Enemy
-# Source: jagannathhora.com / Saravali / AstroSage standard
+# Full 14x14 Classical Yoni Matrix (Muhurta Chintamani / Drik Panchang aligned)
+# 4 = Same, 3 = Friendly, 2 = Neutral, 1 = Unfriendly, 0 = Mahavaira Enemy
 YONI_MATRIX = {
-    "Horse":    {"Horse": 4, "Elephant": 2, "Sheep": 2, "Serpent": 3, "Dog": 2, "Cat": 2, "Rat": 2, "Cow": 1, "Buffalo": 0, "Tiger": 1, "Deer": 3, "Monkey": 3, "Mongoose": 2, "Lion": 1},
-    "Elephant": {"Horse": 2, "Elephant": 4, "Sheep": 3, "Serpent": 3, "Dog": 2, "Cat": 2, "Rat": 2, "Cow": 2, "Buffalo": 3, "Tiger": 1, "Deer": 2, "Monkey": 3, "Mongoose": 2, "Lion": 0},
-    "Sheep":    {"Horse": 2, "Elephant": 3, "Sheep": 4, "Serpent": 2, "Dog": 1, "Cat": 2, "Rat": 1, "Cow": 3, "Buffalo": 3, "Tiger": 1, "Deer": 2, "Monkey": 0, "Mongoose": 3, "Lion": 1},
-    "Serpent":  {"Horse": 3, "Elephant": 3, "Sheep": 2, "Serpent": 4, "Dog": 2, "Cat": 1, "Rat": 1, "Cow": 1, "Buffalo": 1, "Tiger": 2, "Deer": 2, "Monkey": 2, "Mongoose": 0, "Lion": 2},
-    "Dog":      {"Horse": 2, "Elephant": 2, "Sheep": 1, "Serpent": 2, "Dog": 4, "Cat": 2, "Rat": 1, "Cow": 2, "Buffalo": 2, "Tiger": 1, "Deer": 0, "Monkey": 2, "Mongoose": 1, "Lion": 1},
-    "Cat":      {"Horse": 2, "Elephant": 2, "Sheep": 2, "Serpent": 1, "Dog": 2, "Cat": 4, "Rat": 0, "Cow": 2, "Buffalo": 2, "Tiger": 1, "Deer": 3, "Monkey": 3, "Mongoose": 2, "Lion": 1},
-    "Rat":      {"Horse": 2, "Elephant": 2, "Sheep": 1, "Serpent": 1, "Dog": 1, "Cat": 0, "Rat": 4, "Cow": 2, "Buffalo": 2, "Tiger": 2, "Deer": 2, "Monkey": 2, "Mongoose": 1, "Lion": 2},
-    "Cow":      {"Horse": 1, "Elephant": 2, "Sheep": 3, "Serpent": 1, "Dog": 2, "Cat": 2, "Rat": 2, "Cow": 4, "Buffalo": 3, "Tiger": 0, "Deer": 3, "Monkey": 2, "Mongoose": 2, "Lion": 1},
-    "Buffalo":  {"Horse": 0, "Elephant": 3, "Sheep": 3, "Serpent": 1, "Dog": 2, "Cat": 2, "Rat": 2, "Cow": 3, "Buffalo": 4, "Tiger": 1, "Deer": 2, "Monkey": 2, "Mongoose": 2, "Lion": 1},
-    "Tiger":    {"Horse": 1, "Elephant": 1, "Sheep": 1, "Serpent": 2, "Dog": 1, "Cat": 1, "Rat": 2, "Cow": 0, "Buffalo": 1, "Tiger": 4, "Deer": 1, "Monkey": 1, "Mongoose": 2, "Lion": 1},
-    "Deer":     {"Horse": 3, "Elephant": 2, "Sheep": 2, "Serpent": 2, "Dog": 0, "Cat": 3, "Rat": 2, "Cow": 3, "Buffalo": 2, "Tiger": 1, "Deer": 4, "Monkey": 2, "Mongoose": 2, "Lion": 1},
-    "Monkey":   {"Horse": 3, "Elephant": 3, "Sheep": 0, "Serpent": 2, "Dog": 2, "Cat": 3, "Rat": 2, "Cow": 2, "Buffalo": 2, "Tiger": 1, "Deer": 2, "Monkey": 4, "Mongoose": 3, "Lion": 2},
-    "Mongoose": {"Horse": 2, "Elephant": 2, "Sheep": 3, "Serpent": 0, "Dog": 1, "Cat": 2, "Rat": 1, "Cow": 2, "Buffalo": 2, "Tiger": 2, "Deer": 2, "Monkey": 3, "Mongoose": 4, "Lion": 2},
-    "Lion":     {"Horse": 1, "Elephant": 0, "Sheep": 1, "Serpent": 2, "Dog": 1, "Cat": 1, "Rat": 2, "Cow": 1, "Buffalo": 2, "Tiger": 1, "Deer": 1, "Monkey": 2, "Mongoose": 2, "Lion": 4},
+    "Horse":    {"Horse": 4, "Elephant": 2, "Sheep": 3, "Serpent": 2, "Dog": 2, "Cat": 3, "Rat": 3, "Cow": 2, "Buffalo": 0, "Tiger": 1, "Deer": 3, "Monkey": 2, "Mongoose": 2, "Lion": 1},
+    "Elephant": {"Horse": 2, "Elephant": 4, "Sheep": 3, "Serpent": 2, "Dog": 2, "Cat": 3, "Rat": 2, "Cow": 3, "Buffalo": 3, "Tiger": 1, "Deer": 3, "Monkey": 2, "Mongoose": 2, "Lion": 0},
+    "Sheep":    {"Horse": 3, "Elephant": 3, "Sheep": 4, "Serpent": 2, "Dog": 2, "Cat": 3, "Rat": 2, "Cow": 3, "Buffalo": 3, "Tiger": 1, "Deer": 3, "Monkey": 0, "Mongoose": 2, "Lion": 1},
+    "Serpent":  {"Horse": 2, "Elephant": 2, "Sheep": 2, "Serpent": 4, "Dog": 2, "Cat": 1, "Rat": 1, "Cow": 2, "Buffalo": 2, "Tiger": 2, "Deer": 2, "Monkey": 1, "Mongoose": 0, "Lion": 2},
+    "Dog":      {"Horse": 2, "Elephant": 2, "Sheep": 2, "Serpent": 2, "Dog": 4, "Cat": 1, "Rat": 1, "Cow": 2, "Buffalo": 2, "Tiger": 2, "Deer": 0, "Monkey": 2, "Mongoose": 2, "Lion": 2},
+    "Cat":      {"Horse": 3, "Elephant": 3, "Sheep": 3, "Serpent": 1, "Dog": 1, "Cat": 4, "Rat": 0, "Cow": 3, "Buffalo": 3, "Tiger": 2, "Deer": 3, "Monkey": 2, "Mongoose": 2, "Lion": 2},
+    "Rat":      {"Horse": 3, "Elephant": 2, "Sheep": 2, "Serpent": 1, "Dog": 1, "Cat": 0, "Rat": 4, "Cow": 3, "Buffalo": 3, "Tiger": 2, "Deer": 3, "Monkey": 2, "Mongoose": 1, "Lion": 2},
+    "Cow":      {"Horse": 2, "Elephant": 3, "Sheep": 3, "Serpent": 2, "Dog": 2, "Cat": 3, "Rat": 3, "Cow": 4, "Buffalo": 3, "Tiger": 0, "Deer": 3, "Monkey": 2, "Mongoose": 2, "Lion": 1},
+    "Buffalo":  {"Horse": 0, "Elephant": 3, "Sheep": 3, "Serpent": 2, "Dog": 2, "Cat": 3, "Rat": 3, "Cow": 3, "Buffalo": 4, "Tiger": 1, "Deer": 3, "Monkey": 2, "Mongoose": 2, "Lion": 1},
+    "Tiger":    {"Horse": 1, "Elephant": 1, "Sheep": 1, "Serpent": 2, "Dog": 2, "Cat": 2, "Rat": 2, "Cow": 0, "Buffalo": 1, "Tiger": 4, "Deer": 1, "Monkey": 2, "Mongoose": 2, "Lion": 3},
+    "Deer":     {"Horse": 3, "Elephant": 3, "Sheep": 3, "Serpent": 2, "Dog": 0, "Cat": 3, "Rat": 3, "Cow": 3, "Buffalo": 3, "Tiger": 1, "Deer": 4, "Monkey": 2, "Mongoose": 2, "Lion": 1},
+    "Monkey":   {"Horse": 2, "Elephant": 2, "Sheep": 0, "Serpent": 1, "Dog": 2, "Cat": 2, "Rat": 2, "Cow": 2, "Buffalo": 2, "Tiger": 2, "Deer": 2, "Monkey": 4, "Mongoose": 2, "Lion": 2},
+    "Mongoose": {"Horse": 2, "Elephant": 2, "Sheep": 2, "Serpent": 0, "Dog": 2, "Cat": 2, "Rat": 1, "Cow": 2, "Buffalo": 2, "Tiger": 2, "Deer": 2, "Monkey": 2, "Mongoose": 4, "Lion": 2},
+    "Lion":     {"Horse": 1, "Elephant": 0, "Sheep": 1, "Serpent": 2, "Dog": 2, "Cat": 2, "Rat": 2, "Cow": 1, "Buffalo": 1, "Tiger": 3, "Deer": 1, "Monkey": 2, "Mongoose": 2, "Lion": 4},
 }
 
 # ---------------------------------------------------------------------------
@@ -171,7 +170,7 @@ YONI_MATRIX = {
 # +1 = Friend, 0 = Neutral, -1 = Enemy
 NAISARGIKA_MAITRI = {
     "sun":     {"sun": 1, "moon": 1, "mars": 1, "mercury": 0, "jupiter": 1, "venus": -1, "saturn": -1},
-    "moon":    {"sun": 1, "moon": 1, "mars": 0, "mercury": -1, "jupiter": 1, "venus": 0, "saturn": 0},
+    "moon":    {"sun": 1, "moon": 1, "mars": 0, "mercury": 1, "jupiter": 0, "venus": 0, "saturn": 0},
     "mars":    {"sun": 1, "moon": 1, "mars": 1, "mercury": -1, "jupiter": 1, "venus": 0, "saturn": 0},
     "mercury": {"sun": 1, "moon": -1, "mars": 0, "mercury": 1, "jupiter": 0, "venus": 1, "saturn": 0},
     "jupiter": {"sun": 1, "moon": 1, "mars": 1, "mercury": -1, "jupiter": 1, "venus": -1, "saturn": 0},
@@ -208,11 +207,11 @@ GANA_MAP = {
     "Purva Bhadrapada": "Manushya", "Uttara Bhadrapada": "Manushya", "Revati": "Deva"
 }
 
-# Row = Boy Gana, Column = Girl Gana
+# Row = Boy Gana, Column = Girl Gana (Muhurta Chintamani / Drik Panchang)
 GANA_MATRIX = {
-    "Deva":     {"Deva": 6.0, "Manushya": 6.0, "Rakshasa": 1.0},
+    "Deva":     {"Deva": 6.0, "Manushya": 6.0, "Rakshasa": 0.0},
     "Manushya": {"Deva": 5.0, "Manushya": 6.0, "Rakshasa": 0.0},
-    "Rakshasa": {"Deva": 0.0, "Manushya": 0.0, "Rakshasa": 6.0},
+    "Rakshasa": {"Deva": 1.0, "Manushya": 0.0, "Rakshasa": 6.0},
 }
 
 # ---------------------------------------------------------------------------
@@ -277,12 +276,35 @@ def calculate_varna(sign1: str, sign2: str) -> dict:
     return {"obtained": pts, "max": 1.0, "boy_varna": v1, "girl_varna": v2}
 
 
-def calculate_vashya(sign1: str, sign2: str) -> dict:
-    """2. Vashya (Max 2 Pts) — 5x5 classical matrix lookup."""
+def _extract_sign_degree(moon_obj) -> float | None:
+    """Return 0-30 degree within Rashi when Moon planet details are available."""
+    if not isinstance(moon_obj, dict):
+        return None
+    deg = moon_obj.get("degree")
+    if isinstance(deg, (int, float)):
+        return float(deg) % 30.0
+    lon = moon_obj.get("longitude")
+    if isinstance(lon, (int, float)):
+        return float(lon) % 30.0
+    return None
+
+
+def _get_vashya_category(sign: str, degree: float | None = None) -> str:
+    """Resolve Vashya group using Drik Panchang's 15-degree half-sign split for Sagittarius & Capricorn."""
+    if degree is not None:
+        if sign == "Sagittarius":
+            return "Manava" if degree < 15.0 else "Chatushpada"
+        if sign == "Capricorn":
+            return "Chatushpada" if degree < 15.0 else "Jalachara"
+    return VASHYA_MAP.get(sign, "Manava")
+
+
+def calculate_vashya(sign1: str, sign2: str, deg1: float | None = None, deg2: float | None = None) -> dict:
+    """2. Vashya (Max 2 Pts) — 5x5 classical matrix lookup with 15-degree dual-nature sign splits."""
     s1 = _extract_str_val(sign1, "Aries")
     s2 = _extract_str_val(sign2, "Taurus")
-    v1 = VASHYA_MAP.get(s1, "Manava")
-    v2 = VASHYA_MAP.get(s2, "Manava")
+    v1 = _get_vashya_category(s1, deg1)
+    v2 = _get_vashya_category(s2, deg2)
     pts = VASHYA_MATRIX.get(v1, {}).get(v2, 1.0)
     return {"obtained": pts, "max": 2.0, "boy_vashya": v1, "girl_vashya": v2}
 
@@ -407,7 +429,7 @@ def calculate_bhakoot(sign1: str, sign2: str) -> dict:
       - 1/1, 1/7, 3/11, 4/10  -> 7 pts (fully auspicious)
       - 5/9 (Navapanchama), 2/12 (Dwindwadasa), 6/8 (Shashtashtaka) -> 0 pts (Bhakoot Dosha)
     Cancellation (Bhakoot Parihara):
-      - Same Rashi lord (Eka-Adhipati) -> 7 pts, dosha cancelled
+      - Same Rashi lord (Eka-Adhipati) -> 0 pts numerically, dosha cancelled (is_dosha=False)
       - Mutual natural friends (Mitra Rashi, e.g., Jupiter & Sun) -> 0 pts numerically, dosha cancelled (is_dosha=False)
     """
     s1 = _extract_str_val(sign1, "Aries")
@@ -435,12 +457,12 @@ def calculate_bhakoot(sign1: str, sign2: str) -> dict:
             if dist in [5, 9]
             else ("Dwindwadasa" if dist in [2, 12] else "Shashtashtaka")
         )
-        # Same Rashi lord (Eka-Adhipati) cancels dosha and restores 7 pts
+        # Same Rashi lord (Eka-Adhipati) cancels dosha (Parihara) while keeping Drik Panchang 0/7 score
         if lord1 == lord2:
             cancellation = True
             cancel_reason = f"Same lord ({lord1.capitalize()})"
-            pts = 7.0
-            status = f"Dosha cancelled ({cancel_reason})"
+            pts = 0.0
+            status = f"{dosha_name} ({dist}/{dist_rev}) — Dosha cancelled ({cancel_reason})"
         # Mutual natural friend lords cancel dosha (Parihara) while keeping standard 0/7 score
         elif (
             NAISARGIKA_MAITRI.get(lord1, {}).get(lord2) == 1
@@ -503,7 +525,7 @@ def calculate_nadi(nak1: str, nak2: str, sign1: str = "", sign2: str = "") -> di
         pts = 8.0
         status = f"Compatible ({nadi1} & {nadi2})"
     elif cancellation:
-        pts = 8.0
+        pts = 0.0
         status = f"Dosha cancelled ({cancel_reason})"
     else:
         pts = 0.0
@@ -628,12 +650,14 @@ def calculate_kundli_matching(
         (moon_b.get("sign") if isinstance(moon_b, dict) else None) or meta_b.get("moon_sign"),
         "Scorpio"
     )
+    deg_a = _extract_sign_degree(moon_a)
+    deg_b = _extract_sign_degree(moon_b)
     asc_a = _extract_str_val(meta_a.get("ascendant_sign") or chart_a.get("ascendant_sign"), "Aries")
     asc_b = _extract_str_val(meta_b.get("ascendant_sign") or chart_b.get("ascendant_sign"), "Taurus")
 
     # --- 8 Ashtakoota factors ---
     varna = calculate_varna(sign_a, sign_b)
-    vashya = calculate_vashya(sign_a, sign_b)
+    vashya = calculate_vashya(sign_a, sign_b, deg_a, deg_b)
     tara = calculate_tara(nak_a, nak_b)
     yoni = calculate_yoni(nak_a, nak_b)
     maitri = calculate_graha_maitri(sign_a, sign_b)

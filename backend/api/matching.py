@@ -9,21 +9,58 @@ from services.astrology.kundli_matching import calculate_kundli_matching
 from services.prompts.matching_prompt import MATCHING_SYSTEM_PROMPT, format_matching_context
 from services.memory.profile_store import profile_store
 from services.llm.factory import LLMFactory
+from api.chart import find_timezone_offset
+from backend.utils.date_parser import parse_date_str, parse_time_str
 
 router = APIRouter()
 
 
+def _has_complete_moon_data(chart_data: dict) -> bool:
+    """Ensure stored chart has Moon sign, Nakshatra, and degree/longitude for exact Drik alignment."""
+    if not isinstance(chart_data, dict):
+        return False
+    planets = chart_data.get("planets") or chart_data.get("raw_positions") or {}
+    moon = planets.get("moon") if isinstance(planets, dict) else None
+    meta = chart_data.get("metadata") if isinstance(chart_data.get("metadata"), dict) else {}
+    if not isinstance(moon, dict):
+        return False
+    has_sign = bool(moon.get("sign") or meta.get("moon_sign"))
+    has_nak = bool(moon.get("nakshatra") or meta.get("nakshatra"))
+    has_deg = isinstance(moon.get("degree"), (int, float)) or isinstance(moon.get("longitude"), (int, float))
+    return has_sign and has_nak and has_deg
+
+
 def resolve_person_chart(person: PersonMatchInput) -> tuple:
-    """Load profile from disk or calculate horoscope from birth details."""
+    """Load profile from disk/DB or calculate horoscope from birth details."""
     name = person.name or "Partner"
 
     if person.profile_id:
         stored = profile_store.load_profile(person.profile_id)
         if stored:
+            bd = stored.get("birth_details") or {}
+            profile_name = bd.get("name") or bd.get("fullName") or stored.get("name") or name
             natal = stored.get("natal_chart") or stored.get("chart_response") or stored
             if isinstance(natal, dict):
                 chart_data = natal.get("natal") or natal.get("chart_summary") or natal
-                profile_name = stored.get("name") or stored.get("birth_details", {}).get("fullName") or name
+                if _has_complete_moon_data(chart_data):
+                    return chart_data, profile_name
+
+            # Recompute from stored birth_details if stored chart lacked Moon longitude/nakshatra
+            if bd.get("date_of_birth"):
+                dob_str = str(bd["date_of_birth"])[:10]
+                tob_str = str(bd.get("time_of_birth") or "12:00:00")
+                lat = float(bd["latitude"]) if bd.get("latitude") is not None else (person.latitude if person.latitude is not None else 28.6139)
+                lon = float(bd["longitude"]) if bd.get("longitude") is not None else (person.longitude if person.longitude is not None else 77.2090)
+                tz_val = bd.get("timezone_offset")
+                tz_offset = float(tz_val) if tz_val is not None else find_timezone_offset(lat, lon, dob_str)[1]
+                dt_obj = parse_date_str(dob_str)
+                tm_obj = parse_time_str(tob_str)
+                chart_data = calculate_horoscope_data(
+                    year=dt_obj.year, month=dt_obj.month, day=dt_obj.day,
+                    hour=tm_obj.hour, minute=tm_obj.minute, second=tm_obj.second,
+                    lat=lat, lon=lon,
+                    timezone_offset=tz_offset,
+                )
                 return chart_data, profile_name
 
     # Fallback: calculate from provided birth parameters
@@ -31,23 +68,18 @@ def resolve_person_chart(person: PersonMatchInput) -> tuple:
     time_str = person.time_str or "12:00:00"
     lat = person.latitude if person.latitude is not None else 28.6139
     lon = person.longitude if person.longitude is not None else 77.2090
-    tz_offset = person.timezone_offset if hasattr(person, "timezone_offset") and person.timezone_offset is not None else 5.5
+    tz_offset = (
+        person.timezone_offset
+        if getattr(person, "timezone_offset", None) is not None
+        else find_timezone_offset(lat, lon, date_str)[1]
+    )
 
-    # Parse date
-    date_parts = date_str.split("-")
-    year = int(date_parts[0])
-    month = int(date_parts[1])
-    day = int(date_parts[2])
-
-    # Parse time
-    time_parts = time_str.split(":")
-    hour = int(time_parts[0])
-    minute = int(time_parts[1]) if len(time_parts) > 1 else 0
-    second = int(time_parts[2]) if len(time_parts) > 2 else 0
+    dt_obj = parse_date_str(date_str)
+    tm_obj = parse_time_str(time_str)
 
     chart_data = calculate_horoscope_data(
-        year=year, month=month, day=day,
-        hour=hour, minute=minute, second=second,
+        year=dt_obj.year, month=dt_obj.month, day=dt_obj.day,
+        hour=tm_obj.hour, minute=tm_obj.minute, second=tm_obj.second,
         lat=lat, lon=lon,
         timezone_offset=tz_offset,
     )

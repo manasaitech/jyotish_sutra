@@ -1,19 +1,31 @@
 """
-Regression test suite for Bhakoot Koota (5/9 Navapanchama & Parihara cancellation).
-All 6 test cases verify standard Ashtakoota behavior aligned with Drik Panchang,
-AstroSage, Prokerala, AstroYogi, and ClickAstro.
+Regression test suite for Ashtakoota 36-Guna Milan aligned with Drik Panchang.
+Verifies all 5 benchmark birth-chart pairs (24, 23, 16, 14, 10), Bhakoot & Nadi
+Parihara flags with strict 0-point numeric scoring, 15-degree Vashya splits,
+and BPHS Naisargika Maitri friendships.
 """
 
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
+if str(REPO_ROOT / "backend") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "backend"))
 
+from api.matching import resolve_person_chart
+from models.request import PersonMatchInput
 from services.astrology.horoscope import calculate_horoscope_data
-from services.astrology.kundli_matching import calculate_bhakoot, calculate_kundli_matching
+from services.astrology.kundli_matching import (
+    calculate_bhakoot,
+    calculate_graha_maitri,
+    calculate_kundli_matching,
+    calculate_nadi,
+    calculate_vashya,
+)
 
 
 class BhakootStandardAlignmentTests(unittest.TestCase):
@@ -59,10 +71,10 @@ class BhakootStandardAlignmentTests(unittest.TestCase):
     def test_4_navapanchama_with_mutual_friend_lords_cancels_dosha(self):
         """5/9 pairs whose Rashi lords are mutual natural friends must cancel Bhakoot Dosha."""
         friendly_5_9 = [
-            ("Sagittarius", "Leo"),   # Jupiter & Sun
-            ("Aries", "Sagittarius"), # Mars & Jupiter
-            ("Taurus", "Virgo"),      # Venus & Mercury
-            ("Cancer", "Pisces"),     # Moon & Jupiter
+            ("Sagittarius", "Leo"),    # Jupiter & Sun
+            ("Aries", "Sagittarius"),  # Mars & Jupiter
+            ("Taurus", "Virgo"),       # Venus & Mercury
+            ("Pisces", "Scorpio"),     # Jupiter & Mars
         ]
         for s1, s2 in friendly_5_9:
             res = calculate_bhakoot(s1, s2)
@@ -74,10 +86,10 @@ class BhakootStandardAlignmentTests(unittest.TestCase):
     def test_5_dwindwadasa_and_shadashtaka_with_mutual_friend_lords_cancel_dosha(self):
         """2/12 and 6/8 pairs with mutual natural friend lords also qualify for Bhakoot Parihara."""
         friendly_dosha_pairs = [
-            ("Leo", "Cancer"),       # 2/12, Sun & Moon (mutual friends)
-            ("Taurus", "Gemini"),    # 2/12, Venus & Mercury (mutual friends)
-            ("Cancer", "Sagittarius"), # 6/8, Moon & Jupiter (mutual friends)
-            ("Leo", "Pisces"),       # 6/8, Sun & Jupiter (mutual friends)
+            ("Leo", "Cancer"),      # 2/12, Sun & Moon (mutual friends)
+            ("Taurus", "Gemini"),   # 2/12, Venus & Mercury (mutual friends)
+            ("Virgo", "Libra"),     # 2/12, Mercury & Venus (mutual friends)
+            ("Leo", "Pisces"),      # 6/8, Sun & Jupiter (mutual friends)
         ]
         for s1, s2 in friendly_dosha_pairs:
             res = calculate_bhakoot(s1, s2)
@@ -85,18 +97,35 @@ class BhakootStandardAlignmentTests(unittest.TestCase):
             self.assertTrue(res["cancellation"], f"Expected cancellation for {s1}-{s2}")
             self.assertFalse(res["is_dosha"])
 
-    def test_6_rajat_chunduri_step4_astrological_score_a(self):
-        """Step 4 Astrological Score A = 100*(24/36) - 10 = 56.67 (not 67.78 from 28/36)."""
-        rajat = calculate_horoscope_data(1962, 2, 2, 11, 37, 0, 28.6519, 77.2314, 5.5)
-        chunduri = calculate_horoscope_data(1994, 7, 12, 16, 15, 0, 15.5036, 80.0444, 5.5)
+    def test_6_drik_vashya_half_sign_split_maitri_and_profile_resolution(self):
+        """Verify 15-deg Vashya split, BPHS Moon-Mercury/Moon-Jupiter Maitri, and saved profile loading."""
+        # Drik Panchang half-sign split: Sagittarius 0-15 is Manava, 15-30 is Chatushpada
+        self.assertEqual(calculate_vashya("Sagittarius", "Leo", 11.95, 9.58)["boy_vashya"], "Manava")
+        self.assertEqual(calculate_vashya("Sagittarius", "Leo", 22.0, 9.58)["boy_vashya"], "Chatushpada")
+        self.assertEqual(calculate_vashya("Capricorn", "Leo", 10.0, 9.58)["boy_vashya"], "Chatushpada")
+        self.assertEqual(calculate_vashya("Capricorn", "Leo", 20.0, 9.58)["boy_vashya"], "Jalachara")
 
-        res = calculate_kundli_matching(rajat, chunduri, "Rajat", "Chunduri")
-        guna = res["ashtakoota"]["total_score"]
-        d_mangal = 10.0  # Chunduri Manglik (7th house Taurus), Rajat Non-Manglik (10th house Capricorn)
-        score_a = round(max(0.0, min(100.0, (100.0 * (guna / 36.0)) - d_mangal)), 2)
+        # BPHS Naisargika Maitri fixes
+        self.assertEqual(calculate_graha_maitri("Cancer", "Virgo")["obtained"], 1.0)       # Moon x Mercury
+        self.assertEqual(calculate_graha_maitri("Cancer", "Sagittarius")["obtained"], 4.0)  # Moon x Jupiter
 
-        self.assertEqual(guna, 24.0)
-        self.assertEqual(score_a, 56.67)
+        # Saved profile resolution extracts birth_details["name"] and recomputes when longitude missing
+        fake_stored = {
+            "user_id": "prof-1",
+            "birth_details": {
+                "name": "Chunduri",
+                "date_of_birth": "1994-07-12",
+                "time_of_birth": "16:15:00",
+                "latitude": 15.5036,
+                "longitude": 80.0444,
+                "timezone_offset": 5.5,
+            },
+            "natal_chart": {"natal": {"metadata": {"moon_sign": "Leo", "nakshatra": "Magha"}, "planets": {"moon": {"sign": "Leo"}}}},
+        }
+        with patch("api.matching.profile_store.load_profile", return_value=fake_stored):
+            chart_b, name_b = resolve_person_chart(PersonMatchInput(profile_id="prof-1", name="Fallback"))
+        self.assertEqual(name_b, "Chunduri")
+        self.assertIsInstance(chart_b["planets"]["moon"]["longitude"], float)
 
     def test_7_different_dob_time_navapanchama_friendly_lords_vikram_sneha(self):
         """Mumbai (1992-05-14 07:25) x Jaipur (1993-03-27 21:05): Virgo-Taurus 9/5 cancels via Mercury & Venus."""
@@ -115,7 +144,7 @@ class BhakootStandardAlignmentTests(unittest.TestCase):
         self.assertIn("Venus", b["cancellation_reason"])
 
     def test_8_different_dob_time_navapanchama_active_dosha_priya_divya(self):
-        """Chennai (1995-11-02 18:40) x Hyderabad (1996-06-18 09:15): Aquarius-Gemini 5/9 stays active Dosha."""
+        """Chennai (1995-11-02 18:40) x Hyderabad (1996-06-18 09:15): Aquarius-Gemini -> 14/36 on Drik Panchang."""
         priya = calculate_horoscope_data(1995, 11, 2, 18, 40, 0, 13.0827, 80.2707, 5.5)
         divya = calculate_horoscope_data(1996, 6, 18, 9, 15, 0, 17.3850, 78.4867, 5.5)
 
@@ -124,38 +153,50 @@ class BhakootStandardAlignmentTests(unittest.TestCase):
         self.assertEqual(res["person_a_details"]["moon_sign"], "Aquarius")
         self.assertEqual(res["person_b_details"]["moon_sign"], "Gemini")
         self.assertEqual(b["obtained"], 0.0)
-        self.assertEqual(res["ashtakoota"]["total_score"], 12.0)
+        self.assertEqual(res["ashtakoota"]["total_score"], 14.0)
         self.assertTrue(b["is_dosha"])
         self.assertFalse(b["cancellation"])
 
     def test_9_different_dob_time_dwindwadasa_friendly_lords_rohan_nisha(self):
-        """Kolkata (1990-08-19 04:10) x Ahmedabad (1994-04-22 06:05): Cancer-Leo 2/12 cancels via Moon & Sun."""
+        """Kolkata (1990-08-19 04:10) x Ahmedabad (1994-04-22 06:05): Cancer-Leo -> 16/36 on Drik Panchang."""
         rohan = calculate_horoscope_data(1990, 8, 19, 4, 10, 0, 22.5726, 88.3639, 5.5)
         nisha = calculate_horoscope_data(1994, 4, 22, 6, 5, 0, 23.0225, 72.5714, 5.5)
 
         res = calculate_kundli_matching(rohan, nisha, "Rohan", "Nisha")
         b = res["ashtakoota"]["factors"]["bhakoot"]
+        nadi = res["ashtakoota"]["factors"]["nadi"]
         self.assertEqual(res["person_a_details"]["moon_sign"], "Cancer")
         self.assertEqual(res["person_b_details"]["moon_sign"], "Leo")
         self.assertEqual(b["obtained"], 0.0)
-        self.assertEqual(res["ashtakoota"]["total_score"], 22.5)
+        self.assertEqual(nadi["obtained"], 0.0)
+        self.assertTrue(nadi["cancellation"])
+        self.assertFalse(nadi["is_dosha"])
+        self.assertEqual(res["ashtakoota"]["total_score"], 16.0)
         self.assertTrue(b["cancellation"])
         self.assertFalse(b["is_dosha"])
         self.assertIn("Moon", b["cancellation_reason"])
         self.assertIn("Sun", b["cancellation_reason"])
 
-    def test_10_different_dob_time_same_lord_and_active_dosha_regressions(self):
-        """Verify same-lord cancellation (Taurus-Libra -> 7.0) and uncancelled 2/12 (Taurus-Aries -> active dosha)."""
+    def test_10_different_dob_time_arjun_sneha_and_active_dosha_regressions(self):
+        """Arjun x Sneha -> 10/36 on Drik Panchang; Same-lord Parihara & active 2/12 Dosha stay flagged."""
         sneha = calculate_horoscope_data(1993, 3, 27, 21, 5, 0, 26.9124, 75.7873, 5.5)
         arjun = calculate_horoscope_data(1991, 1, 9, 13, 50, 0, 12.9716, 77.5946, 5.5)
         pooja = calculate_horoscope_data(1997, 2, 14, 10, 45, 0, 9.9312, 76.2673, 5.5)
 
-        # Taurus (Sneha) x Libra (Arjun) -> 6/8, Same lord Venus => 7.0 pts
-        res_same_lord = calculate_kundli_matching(sneha, arjun, "Sneha", "Arjun")
-        b_same = res_same_lord["ashtakoota"]["factors"]["bhakoot"]
-        self.assertEqual(b_same["obtained"], 7.0)
+        # Arjun (Libra) x Sneha (Taurus) -> 8/6, Same lord Venus => 0/7 numerically, dosha cancelled, total 10/36
+        res_arjun_sneha = calculate_kundli_matching(arjun, sneha, "Arjun", "Sneha")
+        b_same = res_arjun_sneha["ashtakoota"]["factors"]["bhakoot"]
+        self.assertEqual(res_arjun_sneha["ashtakoota"]["total_score"], 10.0)
+        self.assertEqual(b_same["obtained"], 0.0)
         self.assertTrue(b_same["cancellation"])
         self.assertFalse(b_same["is_dosha"])
+
+        # Taurus (Sneha) x Libra (Arjun) reverse pair keeps Same lord Parihara cancellation
+        res_rev = calculate_kundli_matching(sneha, arjun, "Sneha", "Arjun")
+        b_rev = res_rev["ashtakoota"]["factors"]["bhakoot"]
+        self.assertEqual(b_rev["obtained"], 0.0)
+        self.assertTrue(b_rev["cancellation"])
+        self.assertFalse(b_rev["is_dosha"])
 
         # Taurus (Sneha) x Aries (Pooja) -> 12/2, Venus & Mars => 0.0 pts, active dosha
         res_active = calculate_kundli_matching(sneha, pooja, "Sneha", "Pooja")
@@ -163,6 +204,12 @@ class BhakootStandardAlignmentTests(unittest.TestCase):
         self.assertEqual(b_act["obtained"], 0.0)
         self.assertFalse(b_act["cancellation"])
         self.assertTrue(b_act["is_dosha"])
+
+        # Pushya Nadi exemption preserves cancellation=True while reporting raw 0/8
+        nadi_res = calculate_nadi("Pushya", "Purva Phalguni", "Cancer", "Leo")
+        self.assertEqual(nadi_res["obtained"], 0.0)
+        self.assertTrue(nadi_res["cancellation"])
+        self.assertFalse(nadi_res["is_dosha"])
 
 
 if __name__ == "__main__":

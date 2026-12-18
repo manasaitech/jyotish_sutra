@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import type { UserProfile } from '../../types/profile'
 import TabChat, { type Message } from '../dashboard/TabChat'
@@ -19,6 +19,50 @@ interface PersonFormState {
   placeName: string
   latitude: number
   longitude: number
+  placeNeedsResolve?: boolean
+}
+
+interface PlaceSuggestion {
+  place_id: number
+  display_name: string
+  lat: string
+  lon: string
+}
+
+function buildStateFromProfile(profile: UserProfile | undefined, fallback: PersonFormState): PersonFormState {
+  if (!profile) return fallback
+  const bd = profile.birthData || ({} as UserProfile['birthData'])
+  return {
+    ...fallback,
+    profileId: profile.id,
+    fullName: bd.fullName || profile.name || fallback.fullName,
+    dateOfBirth: bd.dateOfBirth ? String(bd.dateOfBirth).slice(0, 10) : fallback.dateOfBirth,
+    timeOfBirth: bd.timeOfBirth ? String(bd.timeOfBirth).slice(0, 5) : fallback.timeOfBirth,
+    placeName: bd.placeName || fallback.placeName,
+    latitude: typeof bd.latitude === 'number' ? bd.latitude : fallback.latitude,
+    longitude: typeof bd.longitude === 'number' ? bd.longitude : fallback.longitude,
+    placeNeedsResolve: false,
+  }
+}
+
+async function resolvePlaceCoordinates(query: string): Promise<{ lat: number; lon: number; displayName: string } | null> {
+  if (!query || query.trim().length < 2) return null
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query.trim())}&limit=1&addressdetails=1`,
+      { headers: { 'User-Agent': 'JyotishasutraAI-VedicAstrology-Assistant' } }
+    )
+    if (!res.ok) return null
+    const items: PlaceSuggestion[] = await res.json()
+    if (!items || items.length === 0) return null
+    return {
+      lat: parseFloat(items[0].lat),
+      lon: parseFloat(items[0].lon),
+      displayName: items[0].display_name,
+    }
+  } catch {
+    return null
+  }
 }
 
 export default function KundliMatchingView({
@@ -27,28 +71,34 @@ export default function KundliMatchingView({
   sessionId,
 }: KundliMatchingViewProps) {
   // Person A state (defaults to first profile if available)
-  const [personA, setPersonA] = useState<PersonFormState>({
-    mode: profiles.length > 0 ? 'profile' : 'manual',
-    profileId: profiles.length > 0 ? profiles[0].id : '',
-    fullName: profiles.length > 0 ? profiles[0].name : 'Partner A',
-    dateOfBirth: '1998-05-15',
-    timeOfBirth: '10:30',
-    placeName: 'New Delhi, India',
-    latitude: 28.6139,
-    longitude: 77.209,
-  })
+  const [personA, setPersonA] = useState<PersonFormState>(() =>
+    buildStateFromProfile(profiles[0], {
+      mode: profiles.length > 0 ? 'profile' : 'manual',
+      profileId: profiles.length > 0 ? profiles[0].id : '',
+      fullName: profiles.length > 0 ? profiles[0].name : 'Partner A',
+      dateOfBirth: '1998-05-15',
+      timeOfBirth: '10:30',
+      placeName: 'New Delhi, India',
+      latitude: 28.6139,
+      longitude: 77.209,
+      placeNeedsResolve: false,
+    })
+  )
 
   // Person B state (defaults to second profile if available)
-  const [personB, setPersonB] = useState<PersonFormState>({
-    mode: profiles.length > 1 ? 'profile' : 'manual',
-    profileId: profiles.length > 1 ? profiles[1].id : '',
-    fullName: profiles.length > 1 ? profiles[1].name : 'Partner B',
-    dateOfBirth: '2000-08-20',
-    timeOfBirth: '14:15',
-    placeName: 'Mumbai, India',
-    latitude: 19.076,
-    longitude: 72.8777,
-  })
+  const [personB, setPersonB] = useState<PersonFormState>(() =>
+    buildStateFromProfile(profiles[1], {
+      mode: profiles.length > 1 ? 'profile' : 'manual',
+      profileId: profiles.length > 1 ? profiles[1].id : '',
+      fullName: profiles.length > 1 ? profiles[1].name : 'Partner B',
+      dateOfBirth: '2000-08-20',
+      timeOfBirth: '14:15',
+      placeName: 'Mumbai, India',
+      latitude: 19.076,
+      longitude: 72.8777,
+      placeNeedsResolve: false,
+    })
+  )
 
   const [loading, setLoading] = useState(false)
   const [matchResult, setMatchResult] = useState<any>(null)
@@ -82,6 +132,7 @@ export default function KundliMatchingView({
           is_initial: false,
           birth_details: {
             person_a: {
+              profile_id: personA.mode === 'profile' ? personA.profileId : null,
               name: personA.fullName,
               date_str: personA.dateOfBirth,
               time_str: personA.timeOfBirth,
@@ -89,6 +140,7 @@ export default function KundliMatchingView({
               longitude: personA.longitude,
             },
             person_b: {
+              profile_id: personB.mode === 'profile' ? personB.profileId : null,
               name: personB.fullName,
               date_str: personB.dateOfBirth,
               time_str: personB.timeOfBirth,
@@ -132,23 +184,41 @@ export default function KundliMatchingView({
   const handleMatch = async () => {
     setLoading(true)
     try {
+      let resolvedA = personA
+      let resolvedB = personB
+
+      if (resolvedA.mode === 'manual' && resolvedA.placeNeedsResolve) {
+        const geo = await resolvePlaceCoordinates(resolvedA.placeName)
+        if (geo) {
+          resolvedA = { ...resolvedA, latitude: geo.lat, longitude: geo.lon, placeNeedsResolve: false }
+          setPersonA(resolvedA)
+        }
+      }
+      if (resolvedB.mode === 'manual' && resolvedB.placeNeedsResolve) {
+        const geo = await resolvePlaceCoordinates(resolvedB.placeName)
+        if (geo) {
+          resolvedB = { ...resolvedB, latitude: geo.lat, longitude: geo.lon, placeNeedsResolve: false }
+          setPersonB(resolvedB)
+        }
+      }
+
       const payload = {
         session_id: sessionId,
         person_a: {
-          profile_id: personA.mode === 'profile' ? personA.profileId : null,
-          name: personA.fullName || 'Partner A',
-          date_str: personA.dateOfBirth,
-          time_str: personA.timeOfBirth,
-          latitude: personA.latitude,
-          longitude: personA.longitude,
+          profile_id: resolvedA.mode === 'profile' ? resolvedA.profileId : null,
+          name: resolvedA.fullName || 'Partner A',
+          date_str: resolvedA.dateOfBirth,
+          time_str: resolvedA.timeOfBirth,
+          latitude: resolvedA.latitude,
+          longitude: resolvedA.longitude,
         },
         person_b: {
-          profile_id: personB.mode === 'profile' ? personB.profileId : null,
-          name: personB.fullName || 'Partner B',
-          date_str: personB.dateOfBirth,
-          time_str: personB.timeOfBirth,
-          latitude: personB.latitude,
-          longitude: personB.longitude,
+          profile_id: resolvedB.mode === 'profile' ? resolvedB.profileId : null,
+          name: resolvedB.fullName || 'Partner B',
+          date_str: resolvedB.dateOfBirth,
+          time_str: resolvedB.timeOfBirth,
+          latitude: resolvedB.latitude,
+          longitude: resolvedB.longitude,
         },
       }
 
@@ -237,11 +307,7 @@ export default function KundliMatchingView({
                 onChange={(e) => {
                   const id = e.target.value
                   const p = profiles.find((item) => item.id === id)
-                  setPersonA((prev) => ({
-                    ...prev,
-                    profileId: id,
-                    fullName: p ? p.name : prev.fullName,
-                  }))
+                  setPersonA((prev) => buildStateFromProfile(p, { ...prev, profileId: id }))
                 }}
                 className="w-full bg-background border border-outline-variant/80 rounded-2xl px-4 py-2.5 text-sm font-medium text-on-surface focus:outline-none focus:border-primary"
               >
@@ -284,16 +350,18 @@ export default function KundliMatchingView({
                   />
                 </div>
               </div>
-              <div>
-                <label className="text-[11px] font-bold text-on-surface-variant block mb-1">Birth Place</label>
-                <input
-                  type="text"
-                  value={personA.placeName}
-                  onChange={(e) => setPersonA((prev) => ({ ...prev, placeName: e.target.value }))}
-                  className="w-full bg-background border border-outline-variant/80 rounded-xl px-3 py-2 text-xs text-on-surface focus:outline-none focus:border-primary"
-                  placeholder="e.g. New Delhi, India"
-                />
-              </div>
+              <BirthPlaceAutocompleteField
+                value={personA.placeName}
+                latitude={personA.latitude}
+                longitude={personA.longitude}
+                placeholder="e.g. New Delhi, India"
+                onChangeText={(text) =>
+                  setPersonA((prev) => ({ ...prev, placeName: text, placeNeedsResolve: true }))
+                }
+                onSelectPlace={(name, lat, lon) =>
+                  setPersonA((prev) => ({ ...prev, placeName: name, latitude: lat, longitude: lon, placeNeedsResolve: false }))
+                }
+              />
             </div>
           )}
         </div>
@@ -335,11 +403,7 @@ export default function KundliMatchingView({
                 onChange={(e) => {
                   const id = e.target.value
                   const p = profiles.find((item) => item.id === id)
-                  setPersonB((prev) => ({
-                    ...prev,
-                    profileId: id,
-                    fullName: p ? p.name : prev.fullName,
-                  }))
+                  setPersonB((prev) => buildStateFromProfile(p, { ...prev, profileId: id }))
                 }}
                 className="w-full bg-background border border-outline-variant/80 rounded-2xl px-4 py-2.5 text-sm font-medium text-on-surface focus:outline-none focus:border-primary"
               >
@@ -382,16 +446,18 @@ export default function KundliMatchingView({
                   />
                 </div>
               </div>
-              <div>
-                <label className="text-[11px] font-bold text-on-surface-variant block mb-1">Birth Place</label>
-                <input
-                  type="text"
-                  value={personB.placeName}
-                  onChange={(e) => setPersonB((prev) => ({ ...prev, placeName: e.target.value }))}
-                  className="w-full bg-background border border-outline-variant/80 rounded-xl px-3 py-2 text-xs text-on-surface focus:outline-none focus:border-primary"
-                  placeholder="e.g. Mumbai, India"
-                />
-              </div>
+              <BirthPlaceAutocompleteField
+                value={personB.placeName}
+                latitude={personB.latitude}
+                longitude={personB.longitude}
+                placeholder="e.g. Mumbai, India"
+                onChangeText={(text) =>
+                  setPersonB((prev) => ({ ...prev, placeName: text, placeNeedsResolve: true }))
+                }
+                onSelectPlace={(name, lat, lon) =>
+                  setPersonB((prev) => ({ ...prev, placeName: name, latitude: lat, longitude: lon, placeNeedsResolve: false }))
+                }
+              />
             </div>
           )}
         </div>
@@ -548,6 +614,94 @@ export default function KundliMatchingView({
             loading={loadingChat}
             onSendMessage={handleSendMessage}
           />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function BirthPlaceAutocompleteField({
+  value,
+  latitude,
+  longitude,
+  placeholder,
+  onChangeText,
+  onSelectPlace,
+}: {
+  value: string
+  latitude: number
+  longitude: number
+  placeholder: string
+  onChangeText: (text: string) => void
+  onSelectPlace: (placeName: string, lat: number, lon: number) => void
+}) {
+  const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([])
+  const [showDropdown, setShowDropdown] = useState(false)
+  const [loadingGeo, setLoadingGeo] = useState(false)
+
+  useEffect(() => {
+    const trimmed = value.trim()
+    if (!trimmed || trimmed.length < 3) {
+      setSuggestions([])
+      setShowDropdown(false)
+      return
+    }
+    const timer = setTimeout(async () => {
+      setLoadingGeo(true)
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(trimmed)}&limit=5&addressdetails=1`,
+          { headers: { 'User-Agent': 'JyotishasutraAI-VedicAstrology-Assistant' } }
+        )
+        if (res.ok) {
+          const data: PlaceSuggestion[] = await res.json()
+          setSuggestions(data)
+        }
+      } catch {
+        // Silent fallback — coordinates remain intact or resolve on submit
+      } finally {
+        setLoadingGeo(false)
+      }
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [value])
+
+  return (
+    <div className="relative">
+      <div className="flex items-center justify-between mb-1">
+        <label className="text-[11px] font-bold text-on-surface-variant">Birth Place</label>
+        <span className="text-[10px] text-on-surface-variant/80">
+          {loadingGeo ? 'Searching…' : `${latitude.toFixed(2)}°N, ${longitude.toFixed(2)}°E`}
+        </span>
+      </div>
+      <input
+        type="text"
+        value={value}
+        onFocus={() => suggestions.length > 0 && setShowDropdown(true)}
+        onBlur={() => setTimeout(() => setShowDropdown(false), 180)}
+        onChange={(e) => {
+          onChangeText(e.target.value)
+          setShowDropdown(true)
+        }}
+        className="w-full bg-background border border-outline-variant/80 rounded-xl px-3 py-2 text-xs text-on-surface focus:outline-none focus:border-primary"
+        placeholder={placeholder}
+      />
+      {showDropdown && suggestions.length > 0 && (
+        <div className="absolute z-20 left-0 right-0 mt-1 max-h-44 overflow-y-auto bg-surface border border-outline-variant rounded-xl shadow-lg">
+          {suggestions.map((item) => (
+            <button
+              key={item.place_id}
+              type="button"
+              onMouseDown={(e) => {
+                e.preventDefault()
+                onSelectPlace(item.display_name, parseFloat(item.lat), parseFloat(item.lon))
+                setShowDropdown(false)
+              }}
+              className="w-full text-left px-3 py-2 text-xs text-on-surface hover:bg-primary-fixed/40 border-b border-outline-variant/30 last:border-b-0 cursor-pointer"
+            >
+              {item.display_name}
+            </button>
+          ))}
         </div>
       )}
     </div>
