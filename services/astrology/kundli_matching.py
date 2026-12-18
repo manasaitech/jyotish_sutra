@@ -401,15 +401,14 @@ def calculate_gana(nak1: str, nak2: str) -> dict:
 
 
 def calculate_bhakoot(sign1: str, sign2: str) -> dict:
-    """7. Bhakoot (Max 7 Pts) — JyotishaSutra AI-compatible scoring.
+    """7. Bhakoot (Max 7 Pts) — Standard Ashtakoota binary scoring with Bhakoot Parihara.
 
-    Scoring by Moon sign distance (JyotishaSutra AI / AstroSage standard):
+    Scoring by Moon sign distance (aligned with Drik Panchang, AstroSage, Prokerala, AstroYogi, ClickAstro):
       - 1/1, 1/7, 3/11, 4/10  -> 7 pts (fully auspicious)
-      - 5/9 (Navapanchama)     -> 4 pts (partially auspicious, relates to progeny)
-      - 2/12 (Dwindwadasa)     -> 0 pts (financial dosha)
-      - 6/8 (Shashtashtaka)    -> 0 pts (health/longevity dosha)
-    Cancellation (only for 2/12 and 6/8):
-      - Same Rashi lord => 7 pts
+      - 5/9 (Navapanchama), 2/12 (Dwindwadasa), 6/8 (Shashtashtaka) -> 0 pts (Bhakoot Dosha)
+    Cancellation (Bhakoot Parihara):
+      - Same Rashi lord (Eka-Adhipati) -> 7 pts, dosha cancelled
+      - Mutual natural friends (Mitra Rashi, e.g., Jupiter & Sun) -> 0 pts numerically, dosha cancelled (is_dosha=False)
     """
     s1 = _extract_str_val(sign1, "Aries")
     s2 = _extract_str_val(sign2, "Taurus")
@@ -430,25 +429,31 @@ def calculate_bhakoot(sign1: str, sign2: str) -> dict:
     if dist in [1, 7, 3, 11, 4, 10]:
         pts = 7.0
         status = f"Auspicious ({dist}/{dist_rev})"
-    # Navapanchama (5/9) — partially auspicious per JyotishaSutra AI
-    elif dist in [5, 9]:
-        pts = 4.0
-        status = f"Navapanchama ({dist}/{dist_rev})"
-    # True dosha: 2/12 (Dwindwadasa) or 6/8 (Shashtashtaka)
     else:
-        # Only cancel for same Rashi lord
+        dosha_name = (
+            "Navapanchama"
+            if dist in [5, 9]
+            else ("Dwindwadasa" if dist in [2, 12] else "Shashtashtaka")
+        )
+        # Same Rashi lord (Eka-Adhipati) cancels dosha and restores 7 pts
         if lord1 == lord2:
             cancellation = True
             cancel_reason = f"Same lord ({lord1.capitalize()})"
             pts = 7.0
             status = f"Dosha cancelled ({cancel_reason})"
+        # Mutual natural friend lords cancel dosha (Parihara) while keeping standard 0/7 score
+        elif (
+            NAISARGIKA_MAITRI.get(lord1, {}).get(lord2) == 1
+            and NAISARGIKA_MAITRI.get(lord2, {}).get(lord1) == 1
+        ):
+            cancellation = True
+            cancel_reason = f"Mutual friends ({lord1.capitalize()} & {lord2.capitalize()})"
+            pts = 0.0
+            status = f"{dosha_name} ({dist}/{dist_rev}) — Dosha cancelled ({cancel_reason})"
         else:
             pts = 0.0
             is_dosha = True
-            if dist in [2, 12]:
-                status = f"Dwindwadasa Dosha ({dist}/{dist_rev})"
-            else:
-                status = f"Shashtashtaka Dosha ({dist}/{dist_rev})"
+            status = f"{dosha_name} Dosha ({dist}/{dist_rev})"
 
     return {
         "obtained": pts, "max": 7.0,
