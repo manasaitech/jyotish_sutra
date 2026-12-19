@@ -529,11 +529,29 @@ def missing_credentials(spec: ProviderSpec) -> List[str]:
     return [var for var in spec.required_env_vars if not os.environ.get(var, "").strip()]
 
 
+def _retry_on_rate_limit(call_fn: Callable[[], Any], max_attempts: int = 4) -> Any:
+    """Retry transient HTTP 429 / 503 responses with bounded exponential backoff."""
+    for attempt in range(max_attempts):
+        try:
+            return call_fn()
+        except requests.HTTPError as exc:
+            status = exc.response.status_code if exc.response is not None else None
+            if status in (429, 503) and attempt + 1 < max_attempts:
+                retry_after = exc.response.headers.get("Retry-After") if exc.response is not None else None
+                try:
+                    delay = max(1.0, min(15.0, float(retry_after))) if retry_after else (1.5 * (2**attempt))
+                except ValueError:
+                    delay = 1.5 * (2**attempt)
+                time.sleep(delay)
+                continue
+            raise
+
+
 def run_provider_match(spec: ProviderSpec, couple: BenchmarkCouple, timeout: float = 20.0) -> NormalizedMatchScore:
     """Execute one live Ashtakoota matching call against a third-party API."""
     load_repo_dotenv()
     with requests.Session() as session:
-        return spec.caller(spec, couple, session, timeout)
+        return _retry_on_rate_limit(lambda: spec.caller(spec, couple, session, timeout))
 
 
 def compute_local_jyotishasutra_score(couple: BenchmarkCouple) -> float:
@@ -744,19 +762,23 @@ def fetch_drik_live(couple: BenchmarkCouple, timeout: float = 20.0) -> Normalize
                 "second_kundali_ayanamsha": "chitra-paksha",
             }
         }
-        resp = session.post(
-            "https://www.drikpanchang.com/ajax/jyotisha/horoscope-match/dp-horoscope-match-post.php",
-            headers={
-                **LIVE_REQUEST_HEADERS,
-                "Origin": "https://www.drikpanchang.com",
-                "Referer": "https://www.drikpanchang.com/jyotisha/horoscope-match/horoscope-match.html",
-                "Content-Type": "application/json; charset=utf-8",
-                "X-Requested-With": "XMLHttpRequest",
-            },
-            json=payload,
-            timeout=timeout,
-        )
-        resp.raise_for_status()
+        def _post_drik() -> requests.Response:
+            r = session.post(
+                "https://www.drikpanchang.com/ajax/jyotisha/horoscope-match/dp-horoscope-match-post.php",
+                headers={
+                    **LIVE_REQUEST_HEADERS,
+                    "Origin": "https://www.drikpanchang.com",
+                    "Referer": "https://www.drikpanchang.com/jyotisha/horoscope-match/horoscope-match.html",
+                    "Content-Type": "application/json; charset=utf-8",
+                    "X-Requested-With": "XMLHttpRequest",
+                },
+                json=payload,
+                timeout=timeout,
+            )
+            r.raise_for_status()
+            return r
+
+        resp = _retry_on_rate_limit(_post_drik)
         txt = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " | ", resp.text))
         match = re.search(r"Total Guna Milan.{0,200}?(\d+(?:\.\d+)?)\s*(?:\|\s*)+36", txt, re.I)
         if not match:

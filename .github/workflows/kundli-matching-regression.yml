@@ -32,6 +32,10 @@ permissions:
   contents: read
   issues: write
 
+concurrency:
+  group: matchmaking-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   ashtakoota-verification:
     name: Ashtakoota 36-Guna & External API Verification
