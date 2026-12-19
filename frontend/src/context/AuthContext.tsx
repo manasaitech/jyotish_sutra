@@ -13,6 +13,7 @@ import { auth } from '../firebase/firebase'
 import { setCurrentTier } from '../utils/subscriptionManager'
 import { PolicyUpdateModal } from '../components/auth/PolicyUpdateModal'
 import { authenticatedFetch } from '../utils/apiClient'
+import { clearMatchingCaches } from '../utils/matchingCache'
 
 export interface AuthUser {
   uid: string
@@ -124,6 +125,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (err: any) {
       console.error('PostgreSQL authentication sync failed:', err)
       localStorage.removeItem('astro_is_logged_in')
+      clearMatchingCaches()
       await signOut(auth)
       throw err
     }
@@ -182,6 +184,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!unsubscribed && hasSession) {
         console.warn('Session restore timed out')
         localStorage.removeItem('astro_is_logged_in')
+        clearMatchingCaches()
         setLoading(false)
       }
     }, 30000)
@@ -269,6 +272,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthUser(null)
     setToken(null)
     localStorage.removeItem('astro_is_logged_in')
+    clearMatchingCaches()
   }
 
   const getIdToken = async (): Promise<string | null> => {

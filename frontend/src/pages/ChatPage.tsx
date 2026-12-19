@@ -91,7 +91,21 @@ export default function ChatPage() {
             const nameFromBackend = data.birth_details?.fullName || data.birth_details?.name || user.displayName || 'Seeker'
             const normalizedBirthData = data.birth_details ? {
               ...data.birth_details,
-              fullName: nameFromBackend
+              fullName: nameFromBackend,
+              dateOfBirth:
+                data.birth_details.dateOfBirth ||
+                (data.birth_details.date_of_birth
+                  ? String(data.birth_details.date_of_birth).slice(0, 10)
+                  : undefined),
+              timeOfBirth:
+                data.birth_details.timeOfBirth ||
+                (data.birth_details.time_of_birth
+                  ? String(data.birth_details.time_of_birth).slice(0, 5)
+                  : undefined),
+              placeName:
+                data.birth_details.placeName ||
+                data.birth_details.place_name ||
+                data.birth_details.location,
             } : null
 
             const restoredProfile: UserProfile = {

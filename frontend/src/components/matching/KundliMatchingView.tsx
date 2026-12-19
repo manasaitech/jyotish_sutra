@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown'
 import type { UserProfile } from '../../types/profile'
 import TabChat, { type Message } from '../dashboard/TabChat'
 import { authenticatedFetch } from '../../utils/apiClient'
+import { readMatchingCache, writeMatchingCache } from '../../utils/matchingCache'
 
 interface KundliMatchingViewProps {
   profiles: UserProfile[]
@@ -29,18 +30,71 @@ interface PlaceSuggestion {
   lon: string
 }
 
-function buildStateFromProfile(profile: UserProfile | undefined, fallback: PersonFormState): PersonFormState {
-  if (!profile) return fallback
-  const bd = profile.birthData || ({} as UserProfile['birthData'])
+const DEFAULT_PERSON_A: PersonFormState = {
+  mode: 'manual',
+  profileId: '',
+  fullName: 'Partner A',
+  dateOfBirth: '1998-05-15',
+  timeOfBirth: '10:30',
+  placeName: 'New Delhi, India',
+  latitude: 28.6139,
+  longitude: 77.209,
+  placeNeedsResolve: false,
+}
+
+const DEFAULT_PERSON_B: PersonFormState = {
+  mode: 'manual',
+  profileId: '',
+  fullName: 'Partner B',
+  dateOfBirth: '2000-08-20',
+  timeOfBirth: '14:15',
+  placeName: 'Mumbai, India',
+  latitude: 19.076,
+  longitude: 72.8777,
+  placeNeedsResolve: false,
+}
+
+function buildStateFromProfile(
+  profile: UserProfile | undefined,
+  baseDefault: PersonFormState,
+  modeOverride?: 'profile' | 'manual'
+): PersonFormState {
+  if (!profile) {
+    return {
+      ...baseDefault,
+      mode: modeOverride ?? baseDefault.mode,
+    }
+  }
+  const rawBd: any = profile.birthData || {}
+  const chartBd: any = profile.chartData?.birth_details || {}
+  const dobRaw = rawBd.dateOfBirth || rawBd.date_of_birth || chartBd.dateOfBirth || chartBd.date_of_birth
+  const tobRaw = rawBd.timeOfBirth || rawBd.time_of_birth || chartBd.timeOfBirth || chartBd.time_of_birth
+  const latRaw = rawBd.latitude ?? chartBd.latitude
+  const lonRaw = rawBd.longitude ?? chartBd.longitude
+  const lat = typeof latRaw === 'number' && Number.isFinite(latRaw) ? latRaw : baseDefault.latitude
+  const lon = typeof lonRaw === 'number' && Number.isFinite(lonRaw) ? lonRaw : baseDefault.longitude
+  const rawPlace =
+    rawBd.placeName ||
+    rawBd.place_name ||
+    rawBd.location ||
+    chartBd.placeName ||
+    chartBd.place_name
+  const hasExplicitCoords = typeof latRaw === 'number' && typeof lonRaw === 'number'
+  const placeName = rawPlace
+    ? String(rawPlace)
+    : hasExplicitCoords
+      ? `${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E`
+      : baseDefault.placeName
+
   return {
-    ...fallback,
+    mode: modeOverride ?? 'profile',
     profileId: profile.id,
-    fullName: bd.fullName || profile.name || fallback.fullName,
-    dateOfBirth: bd.dateOfBirth ? String(bd.dateOfBirth).slice(0, 10) : fallback.dateOfBirth,
-    timeOfBirth: bd.timeOfBirth ? String(bd.timeOfBirth).slice(0, 5) : fallback.timeOfBirth,
-    placeName: bd.placeName || fallback.placeName,
-    latitude: typeof bd.latitude === 'number' ? bd.latitude : fallback.latitude,
-    longitude: typeof bd.longitude === 'number' ? bd.longitude : fallback.longitude,
+    fullName: rawBd.fullName || rawBd.name || profile.name || baseDefault.fullName,
+    dateOfBirth: dobRaw ? String(dobRaw).slice(0, 10) : baseDefault.dateOfBirth,
+    timeOfBirth: tobRaw ? String(tobRaw).slice(0, 5) : baseDefault.timeOfBirth,
+    placeName,
+    latitude: lat,
+    longitude: lon,
     placeNeedsResolve: false,
   }
 }
@@ -70,43 +124,74 @@ export default function KundliMatchingView({
   apiBaseUrl,
   sessionId,
 }: KundliMatchingViewProps) {
-  // Person A state (defaults to first profile if available)
-  const [personA, setPersonA] = useState<PersonFormState>(() =>
-    buildStateFromProfile(profiles[0], {
-      mode: profiles.length > 0 ? 'profile' : 'manual',
-      profileId: profiles.length > 0 ? profiles[0].id : '',
-      fullName: profiles.length > 0 ? profiles[0].name : 'Partner A',
-      dateOfBirth: '1998-05-15',
-      timeOfBirth: '10:30',
-      placeName: 'New Delhi, India',
-      latitude: 28.6139,
-      longitude: 77.209,
-      placeNeedsResolve: false,
-    })
-  )
+  const initialCache = readMatchingCache<PersonFormState, Message>(sessionId)
 
-  // Person B state (defaults to second profile if available)
-  const [personB, setPersonB] = useState<PersonFormState>(() =>
-    buildStateFromProfile(profiles[1], {
-      mode: profiles.length > 1 ? 'profile' : 'manual',
-      profileId: profiles.length > 1 ? profiles[1].id : '',
-      fullName: profiles.length > 1 ? profiles[1].name : 'Partner B',
-      dateOfBirth: '2000-08-20',
-      timeOfBirth: '14:15',
-      placeName: 'Mumbai, India',
-      latitude: 19.076,
-      longitude: 72.8777,
-      placeNeedsResolve: false,
-    })
-  )
+  // Person A state (restored from valid session cache or first profile)
+  const [personA, setPersonA] = useState<PersonFormState>(() => {
+    if (initialCache?.personA) return initialCache.personA
+    return buildStateFromProfile(profiles[0], DEFAULT_PERSON_A, profiles.length > 0 ? 'profile' : 'manual')
+  })
+
+  // Person B state (restored from valid session cache or second profile)
+  const [personB, setPersonB] = useState<PersonFormState>(() => {
+    if (initialCache?.personB) return initialCache.personB
+    const secondProfile = profiles[1] || profiles[0]
+    return buildStateFromProfile(secondProfile, DEFAULT_PERSON_B, profiles.length > 0 ? 'profile' : 'manual')
+  })
 
   const [loading, setLoading] = useState(false)
-  const [matchResult, setMatchResult] = useState<any>(null)
-  const [aiReport, setAiReport] = useState<string>('')
+  const [matchResult, setMatchResult] = useState<any>(() => initialCache?.matchResult || null)
+  const [aiReport, setAiReport] = useState<string>(() => initialCache?.aiReport || '')
 
   // Chat State
-  const [messages, setMessages] = useState<Message[]>([])
+  const [messages, setMessages] = useState<Message[]>(() => initialCache?.messages || [])
   const [loadingChat, setLoadingChat] = useState(false)
+
+  // Re-hydrate when sessionId changes or expires
+  useEffect(() => {
+    const cached = readMatchingCache<PersonFormState, Message>(sessionId)
+    if (cached) {
+      setPersonA(cached.personA)
+      setPersonB(cached.personB)
+      setMatchResult(cached.matchResult)
+      setAiReport(cached.aiReport || '')
+      setMessages(cached.messages || [])
+    } else {
+      setMatchResult(null)
+      setAiReport('')
+      setMessages([])
+    }
+  }, [sessionId])
+
+  // Sync newly loaded profiles independently for Partner A & B when no session cache exists
+  useEffect(() => {
+    if (profiles.length === 0) return
+    const hasCached = Boolean(readMatchingCache<PersonFormState, Message>(sessionId))
+    if (hasCached) return
+
+    setPersonA((prev) => {
+      if (prev.mode === 'manual' && prev.profileId === '') {
+        return buildStateFromProfile(profiles[0], DEFAULT_PERSON_A, 'profile')
+      }
+      if (prev.mode === 'profile') {
+        const matched = profiles.find((p) => p.id === prev.profileId) || profiles[0]
+        return buildStateFromProfile(matched, DEFAULT_PERSON_A, 'profile')
+      }
+      return prev
+    })
+
+    setPersonB((prev) => {
+      const targetDefault = profiles[1] || profiles[0]
+      if (prev.mode === 'manual' && prev.profileId === '') {
+        return buildStateFromProfile(targetDefault, DEFAULT_PERSON_B, 'profile')
+      }
+      if (prev.mode === 'profile') {
+        const matched = profiles.find((p) => p.id === prev.profileId) || targetDefault
+        return buildStateFromProfile(matched, DEFAULT_PERSON_B, 'profile')
+      }
+      return prev
+    })
+  }, [profiles, sessionId])
 
   const handleSendMessage = async (text: string) => {
     const userMsg: Message = {
@@ -165,7 +250,19 @@ export default function KundliMatchingView({
         text: data.response,
       }
 
-      setMessages([...updatedMessages, assistantMsg])
+      const nextMessages = [...updatedMessages, assistantMsg]
+      setMessages(nextMessages)
+      if (matchResult) {
+        writeMatchingCache({
+          sessionId,
+          personA,
+          personB,
+          matchResult,
+          aiReport,
+          messages: nextMessages,
+          cachedAt: Date.now(),
+        })
+      }
     } catch (err: any) {
       console.error('Chat error:', err)
       const errorMsg: Message = {
@@ -232,6 +329,16 @@ export default function KundliMatchingView({
         const data = await res.json()
         setMatchResult(data.matching)
         setAiReport(data.ai_report)
+        setMessages([])
+        writeMatchingCache({
+          sessionId,
+          personA: resolvedA,
+          personB: resolvedB,
+          matchResult: data.matching,
+          aiReport: data.ai_report || '',
+          messages: [],
+          cachedAt: Date.now(),
+        })
       } else {
         const errData = await res.json().catch(() => ({}))
         alert(errData.detail || 'Failed to compute Kundli Matching. Please check your backend connection.')
@@ -280,7 +387,12 @@ export default function KundliMatchingView({
             {profiles.length > 0 && (
               <div className="flex bg-surface-variant/40 p-1 rounded-xl text-xs font-semibold">
                 <button
-                  onClick={() => setPersonA((prev) => ({ ...prev, mode: 'profile' }))}
+                  onClick={() =>
+                    setPersonA((prev) => {
+                      const matched = profiles.find((item) => item.id === prev.profileId) || profiles[0]
+                      return buildStateFromProfile(matched, DEFAULT_PERSON_A, 'profile')
+                    })
+                  }
                   className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
                     personA.mode === 'profile' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'
                   }`}
@@ -288,7 +400,15 @@ export default function KundliMatchingView({
                   Saved Profile
                 </button>
                 <button
-                  onClick={() => setPersonA((prev) => ({ ...prev, mode: 'manual' }))}
+                  onClick={() =>
+                    setPersonA((prev) => {
+                      if (prev.mode === 'profile') {
+                        const matched = profiles.find((item) => item.id === prev.profileId) || profiles[0]
+                        return buildStateFromProfile(matched, DEFAULT_PERSON_A, 'manual')
+                      }
+                      return { ...prev, mode: 'manual' }
+                    })
+                  }
                   className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
                     personA.mode === 'manual' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'
                   }`}
@@ -300,14 +420,14 @@ export default function KundliMatchingView({
           </div>
 
           {personA.mode === 'profile' && profiles.length > 0 ? (
-            <div>
+            <div className="space-y-2">
               <label className="text-xs font-bold text-on-surface-variant block mb-1.5">Select Profile</label>
               <select
                 value={personA.profileId}
                 onChange={(e) => {
                   const id = e.target.value
                   const p = profiles.find((item) => item.id === id)
-                  setPersonA((prev) => buildStateFromProfile(p, { ...prev, profileId: id }))
+                  setPersonA(buildStateFromProfile(p, DEFAULT_PERSON_A, 'profile'))
                 }}
                 className="w-full bg-background border border-outline-variant/80 rounded-2xl px-4 py-2.5 text-sm font-medium text-on-surface focus:outline-none focus:border-primary"
               >
@@ -317,6 +437,9 @@ export default function KundliMatchingView({
                   </option>
                 ))}
               </select>
+              <p className="text-[11px] text-on-surface-variant px-1 truncate">
+                {personA.fullName} · {personA.dateOfBirth} · {personA.timeOfBirth} · {personA.placeName}
+              </p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -376,7 +499,13 @@ export default function KundliMatchingView({
             {profiles.length > 0 && (
               <div className="flex bg-surface-variant/40 p-1 rounded-xl text-xs font-semibold">
                 <button
-                  onClick={() => setPersonB((prev) => ({ ...prev, mode: 'profile' }))}
+                  onClick={() =>
+                    setPersonB((prev) => {
+                      const matched =
+                        profiles.find((item) => item.id === prev.profileId) || profiles[1] || profiles[0]
+                      return buildStateFromProfile(matched, DEFAULT_PERSON_B, 'profile')
+                    })
+                  }
                   className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
                     personB.mode === 'profile' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'
                   }`}
@@ -384,7 +513,16 @@ export default function KundliMatchingView({
                   Saved Profile
                 </button>
                 <button
-                  onClick={() => setPersonB((prev) => ({ ...prev, mode: 'manual' }))}
+                  onClick={() =>
+                    setPersonB((prev) => {
+                      if (prev.mode === 'profile') {
+                        const matched =
+                          profiles.find((item) => item.id === prev.profileId) || profiles[1] || profiles[0]
+                        return buildStateFromProfile(matched, DEFAULT_PERSON_B, 'manual')
+                      }
+                      return { ...prev, mode: 'manual' }
+                    })
+                  }
                   className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
                     personB.mode === 'manual' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'
                   }`}
@@ -396,14 +534,14 @@ export default function KundliMatchingView({
           </div>
 
           {personB.mode === 'profile' && profiles.length > 0 ? (
-            <div>
+            <div className="space-y-2">
               <label className="text-xs font-bold text-on-surface-variant block mb-1.5">Select Profile</label>
               <select
                 value={personB.profileId}
                 onChange={(e) => {
                   const id = e.target.value
                   const p = profiles.find((item) => item.id === id)
-                  setPersonB((prev) => buildStateFromProfile(p, { ...prev, profileId: id }))
+                  setPersonB(buildStateFromProfile(p, DEFAULT_PERSON_B, 'profile'))
                 }}
                 className="w-full bg-background border border-outline-variant/80 rounded-2xl px-4 py-2.5 text-sm font-medium text-on-surface focus:outline-none focus:border-primary"
               >
@@ -413,6 +551,9 @@ export default function KundliMatchingView({
                   </option>
                 ))}
               </select>
+              <p className="text-[11px] text-on-surface-variant px-1 truncate">
+                {personB.fullName} · {personB.dateOfBirth} · {personB.timeOfBirth} · {personB.placeName}
+              </p>
             </div>
           ) : (
             <div className="space-y-3">
