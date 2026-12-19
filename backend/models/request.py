@@ -50,7 +50,7 @@ class PersonMatchInput(BaseModel):
     time_str: Optional[str] = "12:00:00"
     latitude: Optional[float] = 28.6139
     longitude: Optional[float] = 77.2090
-    timezone_offset: Optional[float] = 5.5
+    timezone_offset: Optional[float] = None
 
 class KundliMatchRequest(BaseModel):
     session_id: str
