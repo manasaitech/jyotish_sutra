@@ -1,5 +1,11 @@
 import datetime
-from services.astrology.swiss_ephemeris import datetime_to_jd, get_sidereal_positions, get_house_cusps, get_lahiri_ayanamsa
+from services.astrology.swiss_ephemeris import (
+    MATCHING_SIDEREAL_MODE,
+    datetime_to_jd,
+    get_sidereal_positions,
+    get_house_cusps,
+    get_lahiri_ayanamsa,
+)
 from services.astrology.planets import get_planet_details
 from services.astrology.houses import calculate_planet_houses, get_house_lordships
 from services.astrology.nakshatra import get_all_planet_nakshatras
@@ -9,7 +15,8 @@ from services.astrology.doshas import check_manglik, check_kaal_sarp, check_sade
 def calculate_horoscope_data(
     year: int, month: int, day: int,
     hour: int, minute: int, second: int,
-    lat: float, lon: float, timezone_offset: float
+    lat: float, lon: float, timezone_offset: float,
+    sidereal_mode: int | None = None,
 ) -> dict:
     """Orchestrate the calculation of the full sidereal birth chart and horoscope details."""
     
@@ -21,13 +28,13 @@ def calculate_horoscope_data(
     
     # 2. Calculate Julian Day Number
     jd = datetime_to_jd(utc_dt.year, utc_dt.month, utc_dt.day, utc_decimal_hour)
-    ayanamsa = get_lahiri_ayanamsa(jd)
+    ayanamsa = get_lahiri_ayanamsa(jd, sidereal_mode=sidereal_mode)
     
     # 3. Calculate sidereal positions of all planets
-    planet_positions = get_sidereal_positions(jd)
+    planet_positions = get_sidereal_positions(jd, sidereal_mode=sidereal_mode)
     
     # 4. Calculate true Sidereal Ascendant and House Cusps
-    ascendant, house_cusps = get_house_cusps(jd, lat, lon)
+    ascendant, house_cusps = get_house_cusps(jd, lat, lon, sidereal_mode=sidereal_mode)
     
     # 5. Extract planet properties (Sanskrit name, sign, degree, dignity)
     planet_details = get_planet_details(planet_positions)
@@ -56,7 +63,7 @@ def calculate_horoscope_data(
     # Sade Sati - requires current transit of Saturn
     today = datetime.date.today()
     jd_today = datetime_to_jd(today.year, today.month, today.day, 12.0)
-    transit_positions = get_sidereal_positions(jd_today)
+    transit_positions = get_sidereal_positions(jd_today, sidereal_mode=sidereal_mode)
     saturn_transit = transit_positions.get("saturn", 0.0)
     sade_sati = check_sade_sati(planet_positions["moon"], saturn_transit)
     
@@ -83,3 +90,17 @@ def calculate_horoscope_data(
 
     
     return chart_context
+
+
+def calculate_matching_horoscope_data(
+    year: int, month: int, day: int,
+    hour: int, minute: int, second: int,
+    lat: float, lon: float, timezone_offset: float,
+) -> dict:
+    """Calculate birth chart using Drik-aligned Chitra-Paksha (VP285) solely for Matchmaking."""
+    return calculate_horoscope_data(
+        year=year, month=month, day=day,
+        hour=hour, minute=minute, second=second,
+        lat=lat, lon=lon, timezone_offset=timezone_offset,
+        sidereal_mode=MATCHING_SIDEREAL_MODE,
+    )
