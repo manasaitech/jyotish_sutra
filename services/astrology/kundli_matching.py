@@ -97,7 +97,7 @@ VASHYA_MAP = {
 # Row = Boy, Column = Girl -> Score
 # Aligned with Muhurta Chintamani / Drik Panchang 5-profile benchmark
 VASHYA_MATRIX = {
-    "Chatushpada": {"Chatushpada": 2.0, "Manava": 0.5, "Jalachara": 1.0, "Vanachara": 2.0, "Keeta": 0.5},
+    "Chatushpada": {"Chatushpada": 2.0, "Manava": 0.5, "Jalachara": 1.0, "Vanachara": 0.0, "Keeta": 0.5},
     "Manava":      {"Chatushpada": 0.5, "Manava": 2.0, "Jalachara": 0.5, "Vanachara": 0.0, "Keeta": 1.0},
     "Jalachara":   {"Chatushpada": 1.0, "Manava": 0.5, "Jalachara": 2.0, "Vanachara": 0.5, "Keeta": 1.0},
     "Vanachara":   {"Chatushpada": 0.5, "Manava": 0.5, "Jalachara": 0.0, "Vanachara": 2.0, "Keeta": 0.0},

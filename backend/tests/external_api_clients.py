@@ -10,10 +10,20 @@ against five third-party Vedic astrology APIs:
 from __future__ import annotations
 
 import base64
+from contextlib import contextmanager
+import datetime
 import os
+import random
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 import requests
 
@@ -21,6 +31,24 @@ import requests
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_TIMEZONE_HOURS = 5.5
 DEFAULT_TIMEZONE_ISO = "+05:30"
+LIVE_REQUEST_HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+
+_CITY_COORDS: Tuple[Tuple[str, float, float], ...] = (
+    ("Delhi", 28.6519, 77.2314),
+    ("Mumbai", 19.0728, 72.8825),
+    ("Jaipur", 26.9197, 75.7878),
+    ("Kolkata", 22.5625, 88.3631),
+    ("Ahmedabad", 23.0258, 72.5872),
+    ("Chennai", 13.0878, 80.2783),
+    ("Hyderabad", 17.3842, 78.4564),
+    ("Bengaluru", 12.9719, 77.5936),
+    ("Pune", 18.5204, 73.8567),
+    ("Lucknow", 26.8467, 80.9462),
+    ("Varanasi", 25.3176, 82.9739),
+    ("Indore", 22.7196, 75.8577),
+    ("Bhopal", 23.2599, 77.4126),
+    ("Kochi", 9.9312, 76.2673),
+)
 
 
 @dataclass(frozen=True)
@@ -125,6 +153,7 @@ def _canonical_koota_name(raw_name: str) -> str:
         "vasya": "vashya",
         "tara": "tara",
         "dina": "tara",
+        "tara_dina": "tara",
         "yoni": "yoni",
         "graha_maitri": "graha_maitri",
         "maitri": "graha_maitri",
@@ -536,3 +565,285 @@ def probe_endpoint_reachability(spec: ProviderSpec, timeout: float = 10.0) -> in
     with requests.Session() as session:
         resp = session.request(method, spec.endpoint_url, timeout=timeout)
         return resp.status_code
+
+
+def generate_random_couples(count: int = 2, seed: Optional[int] = None) -> List[BenchmarkCouple]:
+    """Generate fresh unseen synthetic birth pairs across Indian cities for real-time testing."""
+    rng = random.Random(seed)
+    couples: List[BenchmarkCouple] = []
+    for idx in range(count):
+        c1, lat1, lon1 = rng.choice(_CITY_COORDS)
+        c2, lat2, lon2 = rng.choice(_CITY_COORDS)
+        d1 = datetime.date(1986, 1, 1) + datetime.timedelta(days=rng.randint(0, 6200))
+        d2 = datetime.date(1988, 1, 1) + datetime.timedelta(days=rng.randint(0, 6200))
+        h1, m1 = rng.randint(0, 23), rng.randint(0, 59)
+        h2, m2 = rng.randint(0, 23), rng.randint(0, 59)
+        vara = BenchmarkPerson(f"Vara_{idx+1}", d1.isoformat(), f"{h1:02d}:{m1:02d}", c1, lat1, lon1)
+        kanya = BenchmarkPerson(f"Kanya_{idx+1}", d2.isoformat(), f"{h2:02d}:{m2:02d}", c2, lat2, lon2)
+        couples.append(BenchmarkCouple(f"Random#{idx+1} ({c1} x {c2})", vara, kanya, drik_total=-1.0))
+    return couples
+
+
+def fetch_jyotishasutra_http(
+    couple: BenchmarkCouple,
+    base_url: str = "http://127.0.0.1:8000",
+    timeout: float = 60.0,
+) -> NormalizedMatchScore:
+    """Fetch a real-time Ashtakoota score from a running JyotishaSutra HTTP backend."""
+    url = base_url.rstrip("/") + "/api/match-kundli"
+    payload = {
+        "session_id": f"realtime-{couple.vara.name}-{couple.kanya.name}",
+        "person_a": {
+            "name": couple.vara.name,
+            "date_str": couple.vara.date,
+            "time_str": f"{couple.vara.time}:00",
+            "latitude": couple.vara.latitude,
+            "longitude": couple.vara.longitude,
+        },
+        "person_b": {
+            "name": couple.kanya.name,
+            "date_str": couple.kanya.date,
+            "time_str": f"{couple.kanya.time}:00",
+            "latitude": couple.kanya.latitude,
+            "longitude": couple.kanya.longitude,
+        },
+    }
+    resp = requests.post(url, json=payload, timeout=timeout)
+    resp.raise_for_status()
+    data = resp.json()
+    ash = data["matching"]["ashtakoota"]
+    kootas = {
+        _canonical_koota_name(name): float(details["obtained"])
+        for name, details in ash.get("factors", {}).items()
+    }
+    return NormalizedMatchScore("JyotishaSutra HTTP", float(ash["total_score"]), kootas, data)
+
+
+@contextmanager
+def temporary_jyotishasutra_server(host: str = "127.0.0.1", startup_timeout: float = 75.0) -> Iterator[str]:
+    """Boot uvicorn backend.main:app on an ephemeral local port and tear it down cleanly."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind((host, 0))
+        port = int(sock.getsockname()[1])
+
+    base_url = f"http://{host}:{port}"
+    err_file = tempfile.TemporaryFile(mode="w+", encoding="utf-8")
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "backend.main:app", "--host", host, "--port", str(port)],
+        cwd=str(REPO_ROOT),
+        stdout=subprocess.DEVNULL,
+        stderr=err_file,
+        text=True,
+    )
+    try:
+        deadline = time.time() + startup_timeout
+        while time.time() < deadline:
+            try:
+                if requests.get(f"{base_url}/", timeout=2.0).status_code == 200:
+                    break
+            except Exception:
+                time.sleep(0.5)
+        else:
+            err_file.seek(0)
+            stderr_tail = err_file.read()[-800:]
+            raise RuntimeError(f"uvicorn failed to become ready on {base_url}: {stderr_tail}")
+        yield base_url
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except Exception:
+            proc.kill()
+        err_file.close()
+
+
+_geo_lock = threading.Lock()
+_drik_geo_cache: Dict[str, Dict[str, Any]] = {}
+_prokerala_geo_cache: Dict[str, Tuple[str, str]] = {}
+
+
+def _drik_geo_lookup(city: str, session: requests.Session, timeout: float) -> Dict[str, Any]:
+    with _geo_lock:
+        cached = _drik_geo_cache.get(city)
+    if cached is not None:
+        return cached
+    search_term = "Cochin" if city.strip().lower() == "kochi" else city
+    resp = session.get(
+        "https://www.drikpanchang.com/ajax/geo/dp-city-search.php",
+        params={"search": search_term, "prime-geo": "false"},
+        headers=LIVE_REQUEST_HEADERS,
+        timeout=timeout,
+    )
+    resp.raise_for_status()
+    geonames = resp.json().get("geonames", [])
+    if not geonames:
+        raise ValueError(f"Drik Panchang geo lookup returned no match for city: {city}")
+    india = [g for g in geonames if g.get("country") == "India"]
+    chosen = india[0] if india else geonames[0]
+    with _geo_lock:
+        _drik_geo_cache[city] = chosen
+    return chosen
+
+
+def _drik_koota_extract(clean_pipes_text: str) -> Dict[str, float]:
+    koota_map: Dict[str, float] = {}
+    for label, key in (
+        ("Varna", "varna"),
+        ("Vashya", "vashya"),
+        ("Tara", "tara"),
+        ("Yoni", "yoni"),
+        ("Maitri", "graha_maitri"),
+        ("Gana", "gana"),
+        ("Bhakuta", "bhakoot"),
+        ("Nadi", "nadi"),
+    ):
+        m = re.search(
+            rf'\|\s*{label}\s*(?:\|\s*)+\d+(?:\.\d+)?\s*(?:\|\s*)+(\d+(?:\.\d+)?)\s*\|',
+            clean_pipes_text,
+            re.I,
+        )
+        if m:
+            koota_map[key] = float(m.group(1))
+    return koota_map
+
+
+def fetch_drik_live(couple: BenchmarkCouple, timeout: float = 20.0) -> NormalizedMatchScore:
+    """Query Drik Panchang live in real time and return total Guna score + Kootas."""
+    with requests.Session() as session:
+        g1 = _drik_geo_lookup(couple.vara.place, session, timeout)
+        g2 = _drik_geo_lookup(couple.kanya.place, session, timeout)
+        d1 = "/".join(reversed(couple.vara.date.split("-")))
+        d2 = "/".join(reversed(couple.kanya.date.split("-")))
+        payload = {
+            "dp_payload": {
+                "kundali_id": -100,
+                "kundali_name": couple.vara.name,
+                "kundali_date": d1,
+                "kundali_time": f"{couple.vara.time}:00",
+                "kundali_city": g1["city"],
+                "kundali_state": g1["state"],
+                "kundali_country": g1["country"],
+                "kundali_latitude": g1["latitude"],
+                "kundali_longitude": g1["longitude"],
+                "kundali_elevation": g1["elevation"],
+                "kundali_olson_timezone": g1["olson_timezone"],
+                "kundali_timezone_offset": g1["timezone_offset"],
+                "kundali_ayanamsha": "chitra-paksha",
+                "second_kundali_id": -100,
+                "second_kundali_name": couple.kanya.name,
+                "second_kundali_date": d2,
+                "second_kundali_time": f"{couple.kanya.time}:00",
+                "second_kundali_city": g2["city"],
+                "second_kundali_state": g2["state"],
+                "second_kundali_country": g2["country"],
+                "second_kundali_latitude": g2["latitude"],
+                "second_kundali_longitude": g2["longitude"],
+                "second_kundali_elevation": g2["elevation"],
+                "second_kundali_olson_timezone": g2["olson_timezone"],
+                "second_kundali_timezone_offset": g2["timezone_offset"],
+                "second_kundali_ayanamsha": "chitra-paksha",
+            }
+        }
+        resp = session.post(
+            "https://www.drikpanchang.com/ajax/jyotisha/horoscope-match/dp-horoscope-match-post.php",
+            headers={
+                **LIVE_REQUEST_HEADERS,
+                "Origin": "https://www.drikpanchang.com",
+                "Referer": "https://www.drikpanchang.com/jyotisha/horoscope-match/horoscope-match.html",
+                "Content-Type": "application/json; charset=utf-8",
+                "X-Requested-With": "XMLHttpRequest",
+            },
+            json=payload,
+            timeout=timeout,
+        )
+        resp.raise_for_status()
+        txt = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " | ", resp.text))
+        match = re.search(r"Total Guna Milan.{0,200}?(\d+(?:\.\d+)?)\s*(?:\|\s*)+36", txt, re.I)
+        if not match:
+            raise ValueError(f"Could not parse Drik Panchang Guna score from response: {txt[:300]}")
+        banner_total = float(match.group(1))
+        kootas = _drik_koota_extract(txt)
+        koota_sum = round(sum(kootas.values()), 2) if len(kootas) == 8 else banner_total
+        return NormalizedMatchScore(
+            "Drik Panchang (Live)",
+            banner_total,
+            kootas,
+            {"koota_sum": koota_sum, "html_length": len(resp.text)},
+        )
+
+
+def _prokerala_geo_lookup(city: str, session: requests.Session, timeout: float) -> Tuple[str, str]:
+    with _geo_lock:
+        cached = _prokerala_geo_cache.get(city)
+    if cached is not None:
+        return cached
+    resp = session.get(
+        "https://www.prokerala.com/astrology/search.php",
+        params={"q": city},
+        headers=LIVE_REQUEST_HEADERS,
+        timeout=timeout,
+    )
+    resp.raise_for_status()
+    rows = resp.json()
+    if not rows:
+        raise ValueError(f"Prokerala geo lookup returned no match for city: {city}")
+    india_rows = [r for r in rows if "|India|IN|" in r]
+    parts = (india_rows[0] if india_rows else rows[0]).split("|")
+    label = ", ".join(p for p in (parts[1], parts[2], parts[3]) if p)
+    result = (parts[0], label)
+    with _geo_lock:
+        _prokerala_geo_cache[city] = result
+    return result
+
+
+def _prokerala_split_dt(date_str: str, time_str: str) -> Tuple[str, str, str, str, str, str]:
+    year, month, day = (str(int(x)) for x in date_str.split("-"))
+    hour24, minute = (int(x) for x in time_str.split(":")[:2])
+    ampm = "am" if hour24 < 12 else "pm"
+    hour12 = hour24 % 12 or 12
+    return year, month, day, str(hour12), f"{minute:02d}", ampm
+
+
+def fetch_prokerala_web_live(couple: BenchmarkCouple, timeout: float = 20.0) -> NormalizedMatchScore:
+    """Query Prokerala Web Kundali Matching live without an API key."""
+    with requests.Session() as session:
+        bloc, blabel = _prokerala_geo_lookup(couple.vara.place, session, timeout)
+        gloc, glabel = _prokerala_geo_lookup(couple.kanya.place, session, timeout)
+        by, bm, bd, bh, bmi, bap = _prokerala_split_dt(couple.vara.date, couple.vara.time)
+        gy, gm, gd, gh, gmi, gap = _prokerala_split_dt(couple.kanya.date, couple.kanya.time)
+        resp = session.post(
+            "https://www.prokerala.com/astrology/kundali-matching/",
+            headers={**LIVE_REQUEST_HEADERS, "Referer": "https://www.prokerala.com/astrology/kundali-matching/"},
+            data={
+                "compatibility_system": "Guna Milan",
+                "bname": couple.vara.name,
+                "blocation": blabel,
+                "bloc": bloc,
+                "byear": by,
+                "bmonth": bm,
+                "bday": bd,
+                "bhour": bh,
+                "bmin": bmi,
+                "bapm": bap,
+                "bgender": "male",
+                "gname": couple.kanya.name,
+                "glocation": glabel,
+                "gloc": gloc,
+                "gyear": gy,
+                "gmonth": gm,
+                "gday": gd,
+                "ghour": gh,
+                "gmin": gmi,
+                "gapm": gap,
+                "ggender": "female",
+                "p": "1",
+            },
+            timeout=timeout,
+        )
+        resp.raise_for_status()
+        txt = re.sub(r"\s+", " ", re.sub(r"<script.*?</script>|<style.*?</style>|<[^>]+>", " ", resp.text, flags=re.S))
+        match = re.search(r"(?:Your Gun Milan Score|Total Guna Milan Points)\s+(\d+(?:\.\d+)?)\s*/\s*36", txt, re.I)
+        if not match:
+            raise ValueError("Could not parse Prokerala web Guna score from HTML response.")
+        total = float(match.group(1))
+        return NormalizedMatchScore("Prokerala Web (Live)", total, {}, {"html_length": len(resp.text)})

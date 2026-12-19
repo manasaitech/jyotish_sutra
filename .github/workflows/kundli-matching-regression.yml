@@ -90,7 +90,7 @@ jobs:
           DIVINE_ACCESS_TOKEN: ${{ secrets.DIVINE_ACCESS_TOKEN }}
           PROKERALA_CLIENT_ID: ${{ secrets.PROKERALA_CLIENT_ID }}
           PROKERALA_CLIENT_SECRET: ${{ secrets.PROKERALA_CLIENT_SECRET }}
-        run: python scripts/compare_external_matching_apis.py --probe --markdown-summary >> "$GITHUB_STEP_SUMMARY"
+        run: python scripts/compare_external_matching_apis.py --no-live-server --probe --markdown-summary >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload matchmaking test log artifact
         if: always()
