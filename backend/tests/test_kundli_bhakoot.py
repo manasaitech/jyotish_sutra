@@ -16,9 +16,15 @@ if str(REPO_ROOT) not in sys.path:
 if str(REPO_ROOT / "backend") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "backend"))
 
-from api.matching import resolve_person_chart
+from api.matching import resolve_matching_timezone_offset, resolve_person_chart
 from models.request import PersonMatchInput
-from services.astrology.horoscope import calculate_horoscope_data
+from services.astrology.horoscope import calculate_horoscope_data, calculate_matching_horoscope_data
+from services.astrology.swiss_ephemeris import (
+    DEFAULT_SIDEREAL_MODE,
+    MATCHING_SIDEREAL_MODE,
+    datetime_to_jd,
+    get_lahiri_ayanamsa,
+)
 from services.astrology.kundli_matching import (
     calculate_bhakoot,
     calculate_graha_maitri,
@@ -253,6 +259,53 @@ class BhakootStandardAlignmentTests(unittest.TestCase):
         self.assertEqual(res_near["ashtakoota"]["factors"]["bhakoot"]["obtained"], 0.0)
         self.assertEqual(res_near["ashtakoota"]["factors"]["nadi"]["obtained"], 0.0)
         self.assertEqual(res_near["ashtakoota"]["total_score"], 21.0)
+
+    def test_12_matchmaking_isolated_vp285_and_historical_timezone(self):
+        """Matchmaking uses VP285 + historical Olson TZ without altering other tabs' SIDM_LAHIRI."""
+        std_chart = calculate_horoscope_data(1992, 5, 14, 7, 25, 0, 19.0728, 72.8825, 5.5)
+        match_chart = calculate_matching_horoscope_data(1992, 5, 14, 7, 25, 0, 19.0728, 72.8825, 5.5)
+
+        # Matchmaking Moon shifts by ~0.0064 deg to match Drik VP285 while default chart stays on SIDM_LAHIRI
+        jd = datetime_to_jd(1992, 5, 14, 1.0 + 55.0 / 60.0)
+        self.assertAlmostEqual(std_chart["metadata"]["ayanamsa"], get_lahiri_ayanamsa(jd, DEFAULT_SIDEREAL_MODE), places=6)
+        self.assertAlmostEqual(match_chart["metadata"]["ayanamsa"], get_lahiri_ayanamsa(jd, MATCHING_SIDEREAL_MODE), places=6)
+        self.assertNotAlmostEqual(
+            std_chart["planets"]["moon"]["longitude"],
+            match_chart["planets"]["moon"]["longitude"],
+            places=3,
+        )
+        # Verify global SwissEph ayanamsha was restored to SIDM_LAHIRI for all other tabs
+        self.assertAlmostEqual(get_lahiri_ayanamsa(jd), get_lahiri_ayanamsa(jd, DEFAULT_SIDEREAL_MODE), places=7)
+
+        # Historical India War Time (1943 -> +6.5 UTC) vs post-1945 IST (+5.5 UTC)
+        self.assertEqual(resolve_matching_timezone_offset(28.6519, 77.2314, "1943-06-15", "12:00:00"), 6.5)
+        self.assertEqual(resolve_matching_timezone_offset(28.6519, 77.2314, "1992-05-14", "07:25:00"), 5.5)
+
+        # Saved profiles recompute via Drik VP285 for matchmaking without overwriting saved natal_chart
+        saved_profile = {
+            "name": "Vikram",
+            "birth_details": {
+                "name": "Vikram",
+                "date_of_birth": "1992-05-14",
+                "time_of_birth": "07:25:00",
+                "latitude": 19.0728,
+                "longitude": 72.8825,
+            },
+            "natal_chart": std_chart,
+        }
+        with patch("api.matching.profile_store.load_profile", return_value=saved_profile):
+            resolved, pname = resolve_person_chart(PersonMatchInput(profile_id="saved-vikram"))
+        self.assertEqual(pname, "Vikram")
+        self.assertAlmostEqual(
+            resolved["planets"]["moon"]["longitude"],
+            match_chart["planets"]["moon"]["longitude"],
+            places=6,
+        )
+        self.assertAlmostEqual(
+            saved_profile["natal_chart"]["planets"]["moon"]["longitude"],
+            std_chart["planets"]["moon"]["longitude"],
+            places=6,
+        )
 
 
 if __name__ == "__main__":

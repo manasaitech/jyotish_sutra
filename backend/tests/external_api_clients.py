@@ -555,18 +555,18 @@ def run_provider_match(spec: ProviderSpec, couple: BenchmarkCouple, timeout: flo
 
 
 def compute_local_jyotishasutra_score(couple: BenchmarkCouple) -> float:
-    """Compute Ashtakoota Guna Milan total score using the local JyotishaSutra engine."""
-    from services.astrology.horoscope import calculate_horoscope_data
+    """Compute Ashtakoota Guna Milan total score using the local JyotishaSutra Matchmaking engine."""
+    from services.astrology.horoscope import calculate_matching_horoscope_data
     from services.astrology.kundli_matching import calculate_kundli_matching
 
-    chart_a = calculate_horoscope_data(
+    chart_a = calculate_matching_horoscope_data(
         *couple.vara.ymd_hm,
         0,
         couple.vara.latitude,
         couple.vara.longitude,
         couple.vara.timezone,
     )
-    chart_b = calculate_horoscope_data(
+    chart_b = calculate_matching_horoscope_data(
         *couple.kanya.ymd_hm,
         0,
         couple.kanya.latitude,

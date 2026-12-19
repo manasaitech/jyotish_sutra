@@ -2,9 +2,11 @@
 Kundli Matching (Gun Milan) API Router.
 """
 
+from datetime import datetime
+import pytz
 from fastapi import APIRouter, HTTPException
 from models.request import KundliMatchRequest, PersonMatchInput
-from services.astrology.horoscope import calculate_horoscope_data
+from services.astrology.horoscope import calculate_matching_horoscope_data
 from services.astrology.kundli_matching import calculate_kundli_matching
 from services.prompts.matching_prompt import MATCHING_SYSTEM_PROMPT, format_matching_context
 from services.memory.profile_store import profile_store
@@ -13,6 +15,26 @@ from api.chart import find_timezone_offset
 from backend.utils.date_parser import parse_date_str, parse_time_str
 
 router = APIRouter()
+_INDIA_TZ = pytz.timezone("Asia/Kolkata")
+
+
+def resolve_matching_timezone_offset(
+    lat: float,
+    lon: float,
+    date_str: str,
+    time_str: str = "12:00:00",
+) -> float:
+    """Resolve historical Olson UTC offset for Matchmaking (handles pre-1945 India War Time/LMT)."""
+    if 68.0 <= lon <= 89.0 and 8.0 <= lat <= 35.0:
+        dt_obj = parse_date_str(date_str)
+        tm_obj = parse_time_str(time_str)
+        naive_dt = datetime(dt_obj.year, dt_obj.month, dt_obj.day, tm_obj.hour, tm_obj.minute, tm_obj.second)
+        localized = _INDIA_TZ.localize(naive_dt, is_dst=None)
+        offset = localized.utcoffset()
+        if offset is not None:
+            return offset.total_seconds() / 3600.0
+        return 5.5
+    return find_timezone_offset(lat, lon, date_str)[1]
 
 
 def _has_complete_moon_data(chart_data: dict) -> bool:
@@ -31,7 +53,7 @@ def _has_complete_moon_data(chart_data: dict) -> bool:
 
 
 def resolve_person_chart(person: PersonMatchInput) -> tuple:
-    """Load profile from disk/DB or calculate horoscope from birth details."""
+    """Resolve Drik-aligned chart for Matchmaking without altering saved/other-tab charts."""
     name = person.name or "Partner"
 
     if person.profile_id:
@@ -39,29 +61,35 @@ def resolve_person_chart(person: PersonMatchInput) -> tuple:
         if stored:
             bd = stored.get("birth_details") or {}
             profile_name = bd.get("name") or bd.get("fullName") or stored.get("name") or name
-            natal = stored.get("natal_chart") or stored.get("chart_response") or stored
-            if isinstance(natal, dict):
-                chart_data = natal.get("natal") or natal.get("chart_summary") or natal
-                if _has_complete_moon_data(chart_data):
-                    return chart_data, profile_name
 
-            # Recompute from stored birth_details if stored chart lacked Moon longitude/nakshatra
+            # Recompute matchmaking chart using Drik Chitra-Paksha (VP285) whenever birth_details exist
+            # so Overview/D1/D9/Dasha tabs stay untouched while Matchmaking matches Drik Panchang.
             if bd.get("date_of_birth"):
                 dob_str = str(bd["date_of_birth"])[:10]
                 tob_str = str(bd.get("time_of_birth") or "12:00:00")
                 lat = float(bd["latitude"]) if bd.get("latitude") is not None else (person.latitude if person.latitude is not None else 28.6139)
                 lon = float(bd["longitude"]) if bd.get("longitude") is not None else (person.longitude if person.longitude is not None else 77.2090)
                 tz_val = bd.get("timezone_offset")
-                tz_offset = float(tz_val) if tz_val is not None else find_timezone_offset(lat, lon, dob_str)[1]
+                tz_offset = (
+                    float(tz_val)
+                    if tz_val is not None
+                    else resolve_matching_timezone_offset(lat, lon, dob_str, tob_str)
+                )
                 dt_obj = parse_date_str(dob_str)
                 tm_obj = parse_time_str(tob_str)
-                chart_data = calculate_horoscope_data(
+                chart_data = calculate_matching_horoscope_data(
                     year=dt_obj.year, month=dt_obj.month, day=dt_obj.day,
                     hour=tm_obj.hour, minute=tm_obj.minute, second=tm_obj.second,
                     lat=lat, lon=lon,
                     timezone_offset=tz_offset,
                 )
                 return chart_data, profile_name
+
+            natal = stored.get("natal_chart") or stored.get("chart_response") or stored
+            if isinstance(natal, dict):
+                chart_data = natal.get("natal") or natal.get("chart_summary") or natal
+                if _has_complete_moon_data(chart_data):
+                    return chart_data, profile_name
 
     # Fallback: calculate from provided birth parameters
     date_str = person.date_str or "2000-01-01"
@@ -71,13 +99,13 @@ def resolve_person_chart(person: PersonMatchInput) -> tuple:
     tz_offset = (
         person.timezone_offset
         if getattr(person, "timezone_offset", None) is not None
-        else find_timezone_offset(lat, lon, date_str)[1]
+        else resolve_matching_timezone_offset(lat, lon, date_str, time_str)
     )
 
     dt_obj = parse_date_str(date_str)
     tm_obj = parse_time_str(time_str)
 
-    chart_data = calculate_horoscope_data(
+    chart_data = calculate_matching_horoscope_data(
         year=dt_obj.year, month=dt_obj.month, day=dt_obj.day,
         hour=tm_obj.hour, minute=tm_obj.minute, second=tm_obj.second,
         lat=lat, lon=lon,
