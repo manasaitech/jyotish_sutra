@@ -216,11 +216,13 @@ class ExternalMatchingApisTests(unittest.TestCase):
                 local_total = compute_local_jyotishasutra_score(couple)
                 drik_live = fetch_drik_live(couple)
                 self.assertEqual(len(drik_live.kootas), 8, msg=f"Drik missing kootas: {drik_live.kootas}")
-                self.assertLessEqual(
-                    abs(local_total - drik_live.total),
-                    2.0,
+                self.assertEqual(
+                    local_total,
+                    drik_live.total,
                     msg=(
-                        f"Random couple real-time divergence vs Drik for {couple.label}: "
+                        f"Random couple real-time divergence vs Drik for {couple.label} "
+                        f"[{couple.vara.place} {couple.vara.date} {couple.vara.time} x "
+                        f"{couple.kanya.place} {couple.kanya.date} {couple.kanya.time}]: "
                         f"JyotishaSutra={local_total}, DrikLive={drik_live.total} ({drik_live.kootas})"
                     ),
                 )

@@ -112,10 +112,9 @@ def main() -> int:
                     try:
                         drik_live = drik_fut.result()
                         delta = js_score - drik_live.total
-                        tol = 1e-6 if couple.drik_total >= 0 else 2.0
                         marker = "OK" if abs(delta) < 1e-6 else f"{delta:+.1f}"
                         row["Drik (Live)"] = f"{drik_live.total:.1f} ({marker})"
-                        if abs(delta) > tol:
+                        if abs(delta) > 1e-6:
                             mismatches += 1
                     except Exception as exc:
                         row["Drik (Live)"] = f"ERR ({type(exc).__name__})"

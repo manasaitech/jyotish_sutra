@@ -25,6 +25,7 @@ from services.astrology.kundli_matching import (
     calculate_kundli_matching,
     calculate_nadi,
     calculate_vashya,
+    calculate_yoni,
 )
 
 
@@ -210,6 +211,48 @@ class BhakootStandardAlignmentTests(unittest.TestCase):
         self.assertEqual(nadi_res["obtained"], 0.0)
         self.assertTrue(nadi_res["cancellation"])
         self.assertFalse(nadi_res["is_dosha"])
+
+    def test_11_drik_vashya_yoni_abhijit_nadi_floor_rules(self):
+        """Verify exact Drik Vashya matrix, Yoni Abhijit overlay, Nadi 8-pt cancellations, and .5 floor."""
+        # Drik symmetric Vashya matrix checks
+        self.assertEqual(calculate_vashya("Taurus", "Virgo")["obtained"], 1.0)
+        self.assertEqual(calculate_vashya("Taurus", "Pisces")["obtained"], 1.0)
+        self.assertEqual(calculate_vashya("Virgo", "Pisces")["obtained"], 0.5)
+        self.assertEqual(calculate_vashya("Leo", "Pisces")["obtained"], 1.0)
+        self.assertEqual(calculate_vashya("Scorpio", "Pisces")["obtained"], 1.0)
+
+        # Drik Yoni matrix (including directional asymmetry) + Abhijit span
+        self.assertEqual(calculate_yoni("Mula", "Shravana", "Sagittarius", "Capricorn", 17.0, 10.7)["obtained"], 1.0)
+        self.assertEqual(calculate_yoni("Mula", "Shravana", "Sagittarius", "Capricorn", 17.0, 11.2)["obtained"], 2.0)
+        self.assertEqual(calculate_yoni("Jyeshtha", "Hasta")["obtained"], 2.0)
+        self.assertEqual(calculate_yoni("Hasta", "Jyeshtha")["obtained"], 3.0)
+        self.assertEqual(calculate_yoni("Hasta", "Revati")["obtained"], 2.0)
+        self.assertEqual(calculate_yoni("Revati", "Hasta")["obtained"], 3.0)
+
+        # Real chart Abhijit boundary couple: Mumbai 1995-12-22 09:53 x Indore 2000-06-20 10:15 -> 16/36 (16.5 floored)
+        c_a = calculate_horoscope_data(1995, 12, 22, 9, 53, 0, 19.0728, 72.8825, 5.5)
+        c_b = calculate_horoscope_data(2000, 6, 20, 10, 15, 0, 22.7196, 75.8577, 5.5)
+        abhi_res = calculate_kundli_matching(c_a, c_b, "Boy", "Girl")
+        self.assertEqual(abhi_res["ashtakoota"]["factors"]["yoni"]["girl_animal"], "Mongoose")
+        self.assertEqual(abhi_res["ashtakoota"]["factors"]["yoni"]["obtained"], 1.0)
+        self.assertEqual(abhi_res["ashtakoota"]["exact_total"], 16.5)
+        self.assertEqual(abhi_res["ashtakoota"]["total_score"], 16.0)
+
+        # Drik Nadi 8-point cancellation & 3°20′ Same-Nakshatra/Same-Rashi rules
+        self.assertEqual(calculate_nadi("Krittika", "Krittika", "Aries", "Taurus")["obtained"], 8.0)
+        self.assertEqual(calculate_nadi("Revati", "Shravana", "Pisces", "Capricorn")["obtained"], 0.0)
+        self.assertEqual(calculate_nadi("Ashlesha", "Pushya", "Cancer", "Cancer")["obtained"], 8.0)
+        self.assertEqual(calculate_nadi("Rohini", "Rohini", "Taurus", "Taurus", 1, 2)["obtained"], 8.0)
+        self.assertEqual(calculate_nadi("Rohini", "Rohini", "Taurus", "Taurus", 1, 1)["obtained"], 0.0)
+        # Exact 3°20′ (10/3°) threshold on Rohini (Taurus): 41.49 vs 44.84 -> 36/36; 41.58 vs 44.84 -> 21/36
+        c_r1 = calculate_horoscope_data(1995, 1, 13, 4, 0, 0, 28.6519, 77.2314, 5.5)
+        c_r_far = calculate_horoscope_data(1995, 1, 12, 21, 12, 0, 28.6519, 77.2314, 5.5)
+        c_r_near = calculate_horoscope_data(1995, 1, 12, 21, 24, 0, 28.6519, 77.2314, 5.5)
+        self.assertEqual(calculate_kundli_matching(c_r1, c_r_far)["ashtakoota"]["total_score"], 36.0)
+        res_near = calculate_kundli_matching(c_r1, c_r_near)
+        self.assertEqual(res_near["ashtakoota"]["factors"]["bhakoot"]["obtained"], 0.0)
+        self.assertEqual(res_near["ashtakoota"]["factors"]["nadi"]["obtained"], 0.0)
+        self.assertEqual(res_near["ashtakoota"]["total_score"], 21.0)
 
 
 if __name__ == "__main__":
