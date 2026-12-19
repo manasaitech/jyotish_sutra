@@ -63,16 +63,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run automated matchmaking test suite (unit, contract, reachability & external diffs)
+      - name: Run automated matchmaking test suite (Drik parity & configured APIs)
         env:
           ASTROLOGICS_API_KEY: ${{ secrets.ASTROLOGICS_API_KEY }}
           NAVAMSHA_API_KEY: ${{ secrets.NAVAMSHA_API_KEY }}
-          ASTROLOGY_API_USER_ID: ${{ secrets.ASTROLOGY_API_USER_ID }}
-          ASTROLOGY_API_KEY: ${{ secrets.ASTROLOGY_API_KEY }}
-          DIVINE_API_KEY: ${{ secrets.DIVINE_API_KEY }}
-          DIVINE_ACCESS_TOKEN: ${{ secrets.DIVINE_ACCESS_TOKEN }}
-          PROKERALA_CLIENT_ID: ${{ secrets.PROKERALA_CLIENT_ID }}
-          PROKERALA_CLIENT_SECRET: ${{ secrets.PROKERALA_CLIENT_SECRET }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
@@ -88,12 +82,6 @@ jobs:
         env:
           ASTROLOGICS_API_KEY: ${{ secrets.ASTROLOGICS_API_KEY }}
           NAVAMSHA_API_KEY: ${{ secrets.NAVAMSHA_API_KEY }}
-          ASTROLOGY_API_USER_ID: ${{ secrets.ASTROLOGY_API_USER_ID }}
-          ASTROLOGY_API_KEY: ${{ secrets.ASTROLOGY_API_KEY }}
-          DIVINE_API_KEY: ${{ secrets.DIVINE_API_KEY }}
-          DIVINE_ACCESS_TOKEN: ${{ secrets.DIVINE_ACCESS_TOKEN }}
-          PROKERALA_CLIENT_ID: ${{ secrets.PROKERALA_CLIENT_ID }}
-          PROKERALA_CLIENT_SECRET: ${{ secrets.PROKERALA_CLIENT_SECRET }}
         run: python scripts/compare_external_matching_apis.py --no-live-server --probe --markdown-summary >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload matchmaking test log artifact

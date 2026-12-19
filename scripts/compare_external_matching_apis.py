@@ -1,16 +1,12 @@
 """Real-time cross-platform Ashtakoota verification runner.
 
-Queries ALL available engines in real time without hardcoded expected scores:
-  1. JyotishaSutra Live HTTP (`POST /api/match-kundli`, local ephemeral uvicorn or --jyotisha-url)
-  2. Drik Panchang Live Web (`drikpanchang.com` real-time calculation)
-  3. Prokerala Web Live (`prokerala.com` real-time calculation)
-  4. Any configured developer API keys in `.env` (`NAVAMSHA_API_KEY`, `ASTROLOGICS_API_KEY`, etc.)
-
-Also supports generating unseen random birth profiles (`--random N`) every run.
+Queries JyotishaSutra alongside live Drik Panchang and configured available APIs
+(`ASTROLOGICS_API_KEY` & `NAVAMSHA_API_KEY`), without hardcoded expected scores.
+Exits non-zero under --strict ONLY if live Drik Panchang differs from JyotishaSutra.
 
 Usage:
   python scripts/compare_external_matching_apis.py
-  python scripts/compare_external_matching_apis.py --random 3 --strict
+  python scripts/compare_external_matching_apis.py --random 10 --strict
   python scripts/compare_external_matching_apis.py --jyotisha-url http://127.0.0.1:8000
 """
 
@@ -34,7 +30,6 @@ from backend.tests.external_api_clients import (  # noqa: E402
     compute_local_jyotishasutra_score,
     fetch_drik_live,
     fetch_jyotishasutra_http,
-    fetch_prokerala_web_live,
     generate_random_couples,
     load_repo_dotenv,
     missing_credentials,
@@ -43,13 +38,15 @@ from backend.tests.external_api_clients import (  # noqa: E402
     temporary_jyotishasutra_server,
 )
 
+ACTIVE_PROVIDER_KEYS = {"astrologics", "navamsha"}
+
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Real-time Ashtakoota comparison across JyotishaSutra and external websites/APIs.")
-    parser.add_argument("--probe", action="store_true", help="Probe HTTPS reachability for all 5 developer APIs.")
+    parser = argparse.ArgumentParser(description="Real-time Ashtakoota comparison across JyotishaSutra, Drik, and configured APIs.")
+    parser.add_argument("--probe", action="store_true", help="Probe HTTPS reachability for configured active APIs.")
     parser.add_argument("--jyotisha-url", type=str, default=None, help="Existing JyotishaSutra backend URL (default: start ephemeral uvicorn).")
     parser.add_argument("--no-live-server", action="store_true", help="Use in-process Python engine instead of HTTP /api/match-kundli.")
-    parser.add_argument("--skip-live-web", action="store_true", help="Skip live Drik Panchang and Prokerala Web calls.")
+    parser.add_argument("--skip-live-web", action="store_true", help="Skip live Drik Panchang calls.")
     parser.add_argument("--random", type=int, default=2, help="Number of unseen random Indian city couples to include (default: 2).")
     parser.add_argument("--random-only", action="store_true", help="Run ONLY randomly generated couples (zero fixed couples).")
     parser.add_argument("--strict", action="store_true", help="Exit 1 if JyotishaSutra differs from Drik Panchang Live.")
@@ -58,20 +55,21 @@ def main() -> int:
 
     load_repo_dotenv()
 
-    if args.probe:
-        print("=== External Developer API Endpoint Reachability ===")
-        for spec in PROVIDERS:
+    active_specs = [spec for spec in PROVIDERS if spec.key in ACTIVE_PROVIDER_KEYS]
+    configured = [spec for spec in active_specs if not missing_credentials(spec)]
+    unconfigured = [(spec, missing_credentials(spec)) for spec in active_specs if missing_credentials(spec)]
+
+    if args.probe and configured:
+        print("=== Configured External API Endpoint Reachability ===")
+        for spec in configured:
             try:
                 status = probe_endpoint_reachability(spec)
                 print(f"  [REACHABLE]   {spec.display_name:16s} -> {spec.method:4s} {spec.endpoint_url} (HTTP {status})")
             except Exception as exc:
                 print(f"  [UNREACHABLE] {spec.display_name:16s} -> {type(exc).__name__}: {exc}")
 
-    configured = [spec for spec in PROVIDERS if not missing_credentials(spec)]
-    unconfigured = [(spec, missing_credentials(spec)) for spec in PROVIDERS if missing_credentials(spec)]
-
     if unconfigured:
-        print("\n=== Unconfigured Developer API Keys (optional, live websites run without them) ===")
+        print("\n=== Unconfigured Active API Keys ===")
         for spec, miss in unconfigured:
             print(f"  - {spec.display_name:16s}: missing {', '.join(miss)} | {spec.free_tier} | {spec.signup_url}")
 
@@ -102,7 +100,6 @@ def main() -> int:
                     couple,
                 )
                 drik_fut = pool.submit(fetch_drik_live, couple) if not args.skip_live_web else None
-                pk_fut = pool.submit(fetch_prokerala_web_live, couple) if not args.skip_live_web else None
                 api_futs = {spec.display_name: pool.submit(run_provider_match, spec, couple) for spec in configured}
 
                 js_score = js_fut.result()
@@ -120,13 +117,6 @@ def main() -> int:
                         row["Drik (Live)"] = f"ERR ({type(exc).__name__})"
                         mismatches += 1
 
-                    try:
-                        pk_live = pk_fut.result()
-                        pk_delta = pk_live.total - js_score
-                        row["ProkeralaWeb (Live)"] = f"{pk_live.total:.1f} ({pk_delta:+.1f})"
-                    except Exception as exc:
-                        row["ProkeralaWeb (Live)"] = f"ERR ({type(exc).__name__})"
-
                 for display_name, fut in api_futs.items():
                     try:
                         res = fut.result()
@@ -140,7 +130,7 @@ def main() -> int:
 
     headers = ["Couple", js_col]
     if not args.skip_live_web:
-        headers.extend(["Drik (Live)", "ProkeralaWeb (Live)"])
+        headers.append("Drik (Live)")
     headers.extend(f"{s.display_name} (Live)" for s in configured)
 
     print("\n=== Real-Time Ashtakoota 36-Guna Comparison (No Hardcoded Scores) ===")

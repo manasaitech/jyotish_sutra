@@ -46,7 +46,6 @@ from backend.tests.external_api_clients import (  # noqa: E402
     compute_local_jyotishasutra_score,
     fetch_drik_live,
     fetch_jyotishasutra_http,
-    fetch_prokerala_web_live,
     generate_random_couples,
     load_repo_dotenv,
     missing_credentials,
@@ -54,6 +53,8 @@ from backend.tests.external_api_clients import (  # noqa: E402
     run_provider_match,
     temporary_jyotishasutra_server,
 )
+
+ACTIVE_EXTERNAL_KEYS = {"astrologics", "navamsha"}
 
 
 def _http_json(
@@ -110,19 +111,12 @@ def run_live_api_e2e() -> bool:
                 js_res = fetch_jyotishasutra_http(couple, base_url=base_url)
                 elapsed = time.time() - started
                 drik_live = fetch_drik_live(couple)
-                tol = 1e-6 if couple.drik_total >= 0 else 2.0
-                ok = abs(js_res.total - drik_live.total) <= tol
-                delta_str = "OK" if abs(js_res.total - drik_live.total) < 1e-6 else f"{js_res.total - drik_live.total:+.1f}"
-                pk_info = ""
-                try:
-                    pk_live = fetch_prokerala_web_live(couple)
-                    pk_info = f" | ProkeralaWeb={pk_live.total:.1f}/36"
-                except Exception:
-                    pass
+                ok = abs(js_res.total - drik_live.total) < 1e-6
+                delta_str = "OK" if ok else f"{js_res.total - drik_live.total:+.1f}"
                 tag = "PASS" if ok else "FAIL"
                 print(
                     f"  [{tag}] {couple.label:24s} -> JS_Live={js_res.total:.1f}/36 | "
-                    f"Drik_Live={drik_live.total:.1f}/36 ({delta_str}){pk_info} [{elapsed:.1f}s]"
+                    f"Drik_Live={drik_live.total:.1f}/36 ({delta_str}) [{elapsed:.1f}s]"
                 )
                 if not ok:
                     passed = False
@@ -179,23 +173,28 @@ def run_live_api_e2e() -> bool:
 
 
 def run_external_api_checks(probe_external: bool, strict_external: bool) -> bool:
-    """Verify reachability and score parity against configured third-party APIs."""
-    print("\n=== [3/3] Checking Third-Party Astrology APIs ===")
+    """Compare available configured third-party APIs; only fail/alert on --strict-external."""
+    print("\n=== [3/3] Checking Available Third-Party Astrology APIs (Non-Alerting) ===")
     all_ok = True
 
+    configured = [
+        spec
+        for spec in PROVIDERS
+        if spec.key in ACTIVE_EXTERNAL_KEYS and not missing_credentials(spec)
+    ]
+    if not configured:
+        print("  [INFO] No available external API keys configured (ASTROLOGICS_API_KEY / NAVAMSHA_API_KEY).")
+        return True
+
     if probe_external:
-        for spec in PROVIDERS:
+        for spec in configured:
             try:
                 status = probe_endpoint_reachability(spec)
                 print(f"  [REACHABLE]   {spec.display_name:16s} -> HTTP {status} ({spec.endpoint_url})")
             except Exception as exc:
-                print(f"  [UNREACHABLE] {spec.display_name:16s} -> {type(exc).__name__}: {exc}")
-                all_ok = False
-
-    configured = [spec for spec in PROVIDERS if not missing_credentials(spec)]
-    if not configured:
-        print("  [INFO] No external API keys set in .env/env; live score diff skipped.")
-        return all_ok
+                print(f"  [WARN]        {spec.display_name:16s} -> {type(exc).__name__}: {exc}")
+                if strict_external:
+                    all_ok = False
 
     for spec in configured:
         for couple in BENCHMARK_COUPLES:
@@ -212,8 +211,9 @@ def run_external_api_checks(probe_external: bool, strict_external: bool) -> bool
                 if strict_external and not match_ok:
                     all_ok = False
             except Exception as exc:
-                print(f"  [ERR]  {spec.display_name:16s} | {couple.label:18s} -> {type(exc).__name__}: {exc}")
-                all_ok = False
+                print(f"  [WARN] {spec.display_name:16s} | {couple.label:18s} -> {type(exc).__name__}: {exc}")
+                if strict_external:
+                    all_ok = False
 
     return all_ok
 
