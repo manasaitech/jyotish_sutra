@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import { useDesign } from '../../context/DesignContext'
 import { getAuthHeader } from '../../utils/apiClient'
 
 const API_BASE_URL =
@@ -125,6 +126,7 @@ const compressImageOnClient = (file: File, maxW = 1200, maxH = 1200, quality = 0
 
 export default function FeedbackWidget() {
   const { user } = useAuth()
+  const { activeDesign } = useDesign()
   const location = useLocation()
 
   const [isOpen, setIsOpen] = useState(false)
@@ -145,6 +147,16 @@ export default function FeedbackWidget() {
       }
     }
   }, [screenshotPreview])
+
+  // Allow design_2 sidebar / mobile menu to open feedback modal directly
+  useEffect(() => {
+    const handler = () => setIsOpen(true)
+    window.addEventListener('jyotishasutra:open-feedback', handler)
+    return () => window.removeEventListener('jyotishasutra:open-feedback', handler)
+  }, [])
+
+  const isDesign2Dashboard =
+    activeDesign === 'design_2' && location.pathname.startsWith('/dashboard')
 
   // Don't render floating widget if user is not authenticated
   if (!user) return null
@@ -266,17 +278,19 @@ export default function FeedbackWidget() {
 
   return (
     <>
-      {/* Floating Button */}
-      <button
-        onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 z-[49] flex items-center justify-center gap-2 px-5 py-3.5 rounded-full bg-primary hover:bg-primary-container text-white font-bold text-xs sm:text-sm shadow-lg hover:shadow-xl transition-all scale-100 hover:scale-105 active:scale-95 cursor-pointer border border-primary/20"
-        title="Send feedback or report a bug"
-      >
-        <span className="material-symbols-outlined text-lg sm:text-xl" style={{ fontVariationSettings: "'FILL' 1" }}>
-          rate_review
-        </span>
-        <span>Feedback</span>
-      </button>
+      {/* Floating Button (hidden on design_2 dashboard so it never overlaps inputs/bottom nav; accessible from sidebar) */}
+      {!isDesign2Dashboard && (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="fixed bottom-6 right-6 z-[49] flex items-center justify-center gap-2 px-5 py-3.5 rounded-full bg-primary hover:bg-primary-container text-white font-bold text-xs sm:text-sm shadow-lg hover:shadow-xl transition-all scale-100 hover:scale-105 active:scale-95 cursor-pointer border border-primary/20"
+          title="Send feedback or report a bug"
+        >
+          <span className="material-symbols-outlined text-lg sm:text-xl" style={{ fontVariationSettings: "'FILL' 1" }}>
+            rate_review
+          </span>
+          <span>Feedback</span>
+        </button>
+      )}
 
       {/* Modal Overlay */}
       {isOpen && (

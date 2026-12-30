@@ -10,6 +10,10 @@ import { formatSignWithHindi } from '../utils/hindiMapping'
 import { authenticatedFetch } from '../utils/apiClient'
 import { getCurrentTier } from '../utils/subscriptionManager'
 import { FEATURE_FLAGS } from '../config/featureFlags'
+import { useDesign } from '../context/DesignContext'
+import { resolveEffectiveDesign } from '../designs/registry'
+import HomeDashboardV2 from '../designs/design_2/HomeDashboardV2'
+import DashboardShellV2 from '../designs/design_2/DashboardShellV2'
 
 interface DashboardPageProps {
   chartData: any
@@ -160,8 +164,52 @@ export default function DashboardPage({
     nakshatra: chartData?.metadata?.nakshatra || chartData?.nakshatra || 'Pushya',
   }
 
+  const { activeDesign } = useDesign()
+  const effectiveDesign = resolveEffectiveDesign(activeDesign, activeTab)
+
   const activeProfile = profiles.find((p) => p.id === activeProfileId) || profiles[0]
   const displayName = birthData?.fullName || (birthData as any)?.name || activeProfile?.name || chartData?.name || 'Seeker'
+
+  if (effectiveDesign === 'design_2') {
+    if (activeTab === 'overview') {
+      return (
+        <HomeDashboardV2
+          chartData={chartData}
+          computed={computed || chartData?.computed}
+          birthData={birthData}
+          sessionId={`${sessionId}_${userId}`}
+          userId={userId}
+          apiBaseUrl={apiBaseUrl}
+          profiles={profiles}
+          activeProfileId={activeProfileId}
+          onOpenProfile={onOpenProfile}
+          onOpenPricing={onOpenPricing}
+          tabCache={tabCache}
+          onUpdateCacheByKey={handleUpdateCacheByKey}
+          historyLoaded={historyLoaded}
+        />
+      )
+    }
+
+    return (
+      <DashboardShellV2
+        activeTab={activeTab}
+        chartData={chartData}
+        computed={computed || chartData?.computed}
+        birthData={birthData}
+        sessionId={`${sessionId}_${userId}`}
+        userId={userId}
+        apiBaseUrl={apiBaseUrl}
+        profiles={profiles}
+        activeProfileId={activeProfileId}
+        onOpenProfile={onOpenProfile}
+        onOpenPricing={onOpenPricing}
+        tabCache={tabCache}
+        onUpdateCacheByKey={handleUpdateCacheByKey}
+        historyLoaded={historyLoaded}
+      />
+    )
+  }
 
   return (
     <div className="min-h-screen bg-background flex flex-col">

@@ -1,0 +1,445 @@
+/*
+ * Design 2 Scoped Theme Tokens & Smooth Roundish Utilities
+ * - Color tokens apply under [data-design="design_2"] across the entire app (including public landing page).
+ * - Typography & smooth/roundish dashboard rules are scoped under [data-design="design_2"] .d2-studio
+ *   so the public landing page keeps its original fonts (Inter / EB Garamond) and style with design_2 colors.
+ */
+
+[data-design="design_2"] {
+  /* Core Palette Tokens (Blue + Red + Warm Ivory/Gold — zero purple) */
+  --d2-bg-page: #FFFDF7;
+  --d2-bg-card: #FFFFFF;
+  --d2-bg-subtle: #F0F6FF;
+  --d2-bg-ai: #EFF6FF;
+  --d2-bg-ai-card: #FFFFFF;
+
+  --d2-primary: #2563EB;
+  --d2-primary-hover: #1D4ED8;
+  --d2-primary-soft: #DBEAFE;
+
+  --d2-accent: #FFC83D;
+  --d2-accent-soft: #FFF6D6;
+  --d2-accent-border: #F2CC5C;
+
+  --d2-amber: #9A631A;
+  --d2-amber-bg: #FDF6E9;
+  --d2-amber-border: #EFE0C1;
+
+  --d2-coral: #DC2626;
+  --d2-coral-deep: #B91C1C;
+  --d2-coral-soft: #FEE2E2;
+  --d2-coral-bg: #FEF2F2;
+  --d2-coral-border: #FECACA;
+
+  --d2-success: #0F7A4F;
+  --d2-success-bg: #DDF8EA;
+  --d2-success-border: #B3ECCF;
+
+  --d2-text-main: #0F172A;
+  --d2-text-secondary: #475569;
+  --d2-text-on-primary: #FFFFFF;
+
+  --d2-border: #D6E4F7;
+  --d2-border-subtle: #E8F0FC;
+
+  /* Home & Landing Feature Tile Moods (Red, Blue, Gold, Mint) */
+  --d2-tile-lavender-bg: #EBF3FF;
+  --d2-tile-lavender-ink: #0F172A;
+  --d2-tile-lavender-sub: #334155;
+  --d2-tile-lavender-icon: #1D4ED8;
+
+  --d2-tile-gold-bg: #FFE680;
+  --d2-tile-gold-ink: #0F172A;
+  --d2-tile-gold-sub: #4E3C00;
+  --d2-tile-gold-icon: #7C5200;
+
+  --d2-tile-mint-bg: #DDF8EA;
+  --d2-tile-mint-ink: #0F172A;
+  --d2-tile-mint-sub: #165B3F;
+  --d2-tile-mint-icon: #0F7A4F;
+
+  --d2-tile-blush-bg: #FEE2E2;
+  --d2-tile-blush-ink: #0F172A;
+  --d2-tile-blush-sub: #7F1D1D;
+  --d2-tile-blush-icon: #DC2626;
+
+  --d2-tile-rose-bg: #DC2626;
+  --d2-tile-rose-ink: #FFFFFF;
+  --d2-tile-rose-sub: #FEE2E2;
+  --d2-tile-rose-icon: #FFFFFF;
+
+  --d2-tile-coral-bg: #FFEDE8;
+  --d2-tile-coral-ink: #0F172A;
+  --d2-tile-coral-sub: #7F1D1D;
+  --d2-tile-coral-icon: #B91C1C;
+
+  --d2-tile-royal-bg: #2563EB;
+  --d2-tile-royal-ink: #FFFFFF;
+  --d2-tile-royal-sub: #DBEAFE;
+  --d2-tile-royal-icon: #FFD147;
+
+  /* Tailwind v4 Semantic Color Overrides (scoped to design_2 only) */
+  --color-primary: #2563EB;
+  --color-primary-container: #1D4ED8;
+  --color-on-primary: #FFFFFF;
+  --color-background: #FFFDF7;
+  --color-on-background: #0F172A;
+  --color-surface: #FFFFFF;
+  --color-on-surface: #0F172A;
+  --color-surface-variant: #EFF6FF;
+  --color-on-surface-variant: #475569;
+  --color-outline-variant: #D6E4F7;
+  --color-primary-fixed: #DBEAFE;
+  --color-on-primary-fixed: #0F172A;
+  --color-secondary-container: #F0F6FF;
+  --color-on-secondary-container: #475569;
+  --color-tertiary-fixed: #FFF6D6;
+  --color-on-tertiary-fixed: #0F172A;
+  --color-inverse-surface: #0F172A;
+  --shadow-primary-soft: 0 10px 36px -10px rgba(29, 78, 216, 0.16);
+  --gradient-free: linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 100%);
+
+  /* Spacing & Smooth Roundish Radius Tokens */
+  --d2-radius-sm: 0.875rem;
+  --d2-radius-md: 1.125rem;
+  --d2-radius-lg: 1.5rem;
+  --d2-radius-xl: 1.75rem;
+  --d2-radius-2xl: 2rem;
+  --d2-radius-pill: 9999px;
+
+  --d2-space-xs: 0.375rem;
+  --d2-space-sm: 0.625rem;
+  --d2-space-md: 1rem;
+  --d2-space-lg: 1.25rem;
+
+  /* Elevation Tokens */
+  --d2-shadow-card: 0 4px 20px rgba(15, 23, 42, 0.045);
+  --d2-shadow-elevated: 0 14px 36px rgba(15, 23, 42, 0.085);
+  --d2-shadow-pill: 0 6px 16px rgba(29, 78, 216, 0.22);
+
+  /* Dashboard Typography Tokens — matches original Inter + EB Garamond */
+  --d2-font-sans: "Inter", sans-serif;
+  --d2-font-display: "EB Garamond", serif;
+}
+
+/* Public page smooth-roundish refinements under design_2 */
+[data-design="design_2"] .celestial-card {
+  box-shadow: var(--d2-shadow-card);
+  border-radius: var(--d2-radius-xl);
+}
+
+[data-design="design_2"] .celestial-card::after {
+  background: radial-gradient(circle, rgba(29, 78, 216, 0.05) 0%, transparent 70%);
+}
+
+[data-design="design_2"] .glass {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: var(--d2-border);
+}
+
+/* Dashboard Studio Smooth Roundish Styling (preserves original Inter + EB Garamond fonts) */
+[data-design="design_2"] .d2-studio {
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.48;
+  color: var(--d2-text-main);
+  background-color: var(--d2-bg-page);
+}
+
+[data-design="design_2"] .d2-studio .d2-display,
+[data-design="design_2"] .d2-studio h1,
+[data-design="design_2"] .d2-studio h2,
+[data-design="design_2"] .d2-studio h3,
+[data-design="design_2"] .d2-studio .font-display {
+  font-family: var(--font-display);
+}
+
+[data-design="design_2"] .d2-card {
+  background-color: var(--d2-bg-card);
+  border: 1px solid var(--d2-border);
+  border-radius: var(--d2-radius-xl);
+  box-shadow: var(--d2-shadow-card);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 240ms ease;
+}
+
+[data-design="design_2"] .d2-ai-panel {
+  background-color: var(--d2-bg-ai);
+  border: 1px solid var(--d2-border);
+  border-radius: var(--d2-radius-xl);
+  box-shadow: var(--d2-shadow-card);
+}
+
+[data-design="design_2"] .d2-studio .celestial-card {
+  background: var(--d2-bg-card);
+  border: 1px solid var(--d2-border);
+  border-radius: var(--d2-radius-xl);
+  box-shadow: var(--d2-shadow-card);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 240ms ease;
+}
+
+[data-design="design_2"] .d2-studio .glass {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: var(--d2-border);
+  border-radius: var(--d2-radius-xl);
+  box-shadow: var(--d2-shadow-card) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+[data-design="design_2"] .d2-studio button,
+[data-design="design_2"] .d2-studio a {
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-design="design_2"] .d2-scroll-thin::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+[data-design="design_2"] .d2-scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+[data-design="design_2"] .d2-scroll-thin::-webkit-scrollbar-thumb {
+  background: var(--d2-border);
+  border-radius: var(--d2-radius-pill);
+}
+
+[data-design="design_2"] .d2-markdown p {
+  margin-bottom: 0.5rem;
+}
+
+[data-design="design_2"] .d2-markdown p:last-child {
+  margin-bottom: 0;
+}
+
+[data-design="design_2"] .d2-markdown ul,
+[data-design="design_2"] .d2-markdown ol {
+  padding-left: 1.15rem;
+  margin-bottom: 0.5rem;
+}
+
+[data-design="design_2"] .d2-markdown li {
+  margin-bottom: 0.25rem;
+}
+
+/* Editorial Markdown Reading Styling inside design_2 (Relationships, Free tier, non-structured readings) */
+[data-design="design_2"] .d2-studio .markdown-container h2,
+[data-design="design_2"] .d2-studio .markdown-container h3 {
+  font-family: var(--font-display);
+  color: var(--d2-primary);
+  font-weight: 700;
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: var(--d2-radius-md);
+  background-color: var(--d2-bg-subtle);
+  border: 1px solid var(--d2-border);
+}
+
+[data-design="design_2"] .d2-studio .markdown-container h2:first-child,
+[data-design="design_2"] .d2-studio .markdown-container h3:first-child {
+  margin-top: 0;
+}
+
+[data-design="design_2"] .d2-studio .markdown-container ul {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 0;
+  list-style: none;
+  margin: 0.65rem 0 1rem;
+}
+
+[data-design="design_2"] .d2-studio .markdown-container ul li {
+  padding: 0.7rem 0.95rem;
+  border-radius: var(--d2-radius-md);
+  background-color: var(--d2-bg-page);
+  border: 1px solid var(--d2-border-subtle);
+  color: var(--d2-text-main);
+  line-height: 1.5;
+}
+
+[data-design="design_2"] .d2-studio .markdown-container strong {
+  color: var(--d2-text-main);
+  font-weight: 600;
+}
+
+/* Smooth GPU-accelerated left sidebar transitions under design_2 */
+[data-design="design_2"] .d2-sidebar-spacer {
+  transition: width 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-design="design_2"] .d2-sidebar {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  transition:
+    width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 280ms ease;
+  will-change: width, box-shadow;
+}
+
+[data-design="design_2"] .d2-sidebar-pill {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 1rem;
+  transition:
+    background-color 220ms ease,
+    color 220ms ease,
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+}
+
+[data-design="design_2"] .d2-sidebar-pill[data-active="false"]:hover {
+  background-color: var(--d2-bg-subtle);
+  color: var(--d2-text-main);
+}
+
+[data-design="design_2"] .d2-sidebar-icon-pos {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+[data-design="design_2"] .d2-sidebar-pill[data-expanded="false"] .d2-sidebar-icon-pos {
+  transform: translate3d(20px, 5px, 0);
+}
+
+[data-design="design_2"] .d2-sidebar-pill[data-expanded="true"] .d2-sidebar-icon-pos {
+  transform: translate3d(14px, 12px, 0);
+}
+
+[data-design="design_2"] .d2-sidebar-pill-sm {
+  height: 40px;
+}
+
+[data-design="design_2"] .d2-sidebar-pill-sm[data-expanded="false"] .d2-sidebar-icon-pos {
+  transform: translate3d(20px, 10px, 0);
+}
+
+[data-design="design_2"] .d2-sidebar-pill-sm[data-expanded="true"] .d2-sidebar-icon-pos {
+  transform: translate3d(14px, 10px, 0);
+}
+
+[data-design="design_2"] .d2-sidebar-mini-label {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 3px;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition:
+    opacity 150ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-design="design_2"] .d2-sidebar-pill[data-expanded="true"] .d2-sidebar-mini-label {
+  opacity: 0;
+  transform: translate3d(0, 4px, 0);
+  pointer-events: none;
+}
+
+[data-design="design_2"] .d2-sidebar-full-label {
+  position: absolute;
+  left: 44px;
+  right: 14px;
+  top: 50%;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition:
+    opacity 220ms ease,
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-design="design_2"] .d2-sidebar-pill[data-expanded="false"] .d2-sidebar-full-label,
+[data-design="design_2"] .d2-sidebar-pill-sm[data-expanded="false"] .d2-sidebar-full-label {
+  opacity: 0;
+  transform: translate3d(-8px, -50%, 0);
+  pointer-events: none;
+}
+
+[data-design="design_2"] .d2-sidebar-pill[data-expanded="true"] .d2-sidebar-full-label,
+[data-design="design_2"] .d2-sidebar-pill-sm[data-expanded="true"] .d2-sidebar-full-label {
+  opacity: 1;
+  transform: translate3d(0, -50%, 0);
+}
+
+@keyframes d2PopIn {
+  from {
+    opacity: 0;
+    transform: translate3d(-8px, 4px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+[data-design="design_2"] .d2-pop-in {
+  animation: d2PopIn 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-design="design_2"] .d2-sidebar,
+  [data-design="design_2"] .d2-sidebar-spacer,
+  [data-design="design_2"] .d2-sidebar-pill,
+  [data-design="design_2"] .d2-sidebar-icon-pos,
+  [data-design="design_2"] .d2-sidebar-mini-label,
+  [data-design="design_2"] .d2-sidebar-full-label,
+  [data-design="design_2"] .d2-pop-in {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
+}
+
+/* Sticky Top Header with smooth translucent glassmorphism on scroll */
+[data-design="design_2"] .d2-sticky-header {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 30;
+  border-radius: 1.375rem;
+  border: 1px solid transparent;
+  background-color: rgba(255, 253, 247, 0);
+  padding: 0.125rem 0;
+  transition:
+    background-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    backdrop-filter 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-design="design_2"] .d2-sticky-header[data-scrolled="true"] {
+  background-color: rgba(255, 253, 247, 0.72);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  border-color: rgba(214, 228, 247, 0.88);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+  padding: 0.5rem 1rem;
+}
+
+/* Public Footer keeps original soft-tinted structure under design_2 color tokens */

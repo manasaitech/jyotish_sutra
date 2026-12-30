@@ -17,6 +17,7 @@ from db.models.storage import FileAsset
 from db.models.notifications import Notification
 from db.models.analytics import UserAnalyticsEvent, AIAnalytics
 from db.models.audit import AuditLog
+from db.models.system import SystemSetting
 
 __all__ = [
     "Base",
@@ -54,4 +55,5 @@ __all__ = [
     "UserAnalyticsEvent",
     "AIAnalytics",
     "AuditLog",
+    "SystemSetting",
 ]

@@ -17,6 +17,10 @@ interface Navagraha {
   house: number // 1 to 12
 }
 
+interface HeroKundliChartProps {
+  variant?: 'design_1' | 'design_2'
+}
+
 // 9 Navagraha planets with color coding matching the Gochar chart
 const INITIAL_NAVAGRAHAS: Navagraha[] = [
   { id: 'sun', nameHi: 'सूर्य', nameEn: 'Sun', short: 'Su', color: '#D97706', bgColor: '#FEF3C7', borderColor: '#F59E0B', house: 1 },
@@ -62,8 +66,17 @@ const SIGN_POSITIONS: { num: number; x: number; y: number }[] = [
   { num: 12, x: 300, y: 38 },
 ]
 
-export default function HeroKundliChart() {
-  const [navagrahas, setNavagrahas] = useState<Navagraha[]>(INITIAL_NAVAGRAHAS)
+export default function HeroKundliChart({ variant = 'design_1' }: HeroKundliChartProps) {
+  const isV2 = variant === 'design_2'
+  const [navagrahas, setNavagrahas] = useState<Navagraha[]>(() =>
+    isV2
+      ? INITIAL_NAVAGRAHAS.map((g) =>
+        g.id === 'venus'
+          ? { ...g, color: '#BE123C', bgColor: '#FFE4E6', borderColor: '#FB7185' }
+          : g
+      )
+      : INITIAL_NAVAGRAHAS
+  )
   const [visiblePlanetsCount, setVisiblePlanetsCount] = useState(0)
 
   // 1. Initial Load: Reveal planets one by one after line animation finishes
@@ -88,7 +101,7 @@ export default function HeroKundliChart() {
         const targetIdx = Math.floor(Math.random() * prevGrahas.length)
         const updated = [...prevGrahas]
         const currentHouse = updated[targetIdx].house
-        
+
         // Pick a new house (1-12) different from current house
         let nextHouse = Math.floor(Math.random() * 12) + 1
         if (nextHouse === currentHouse) {
@@ -130,21 +143,41 @@ export default function HeroKundliChart() {
     planetsByHouse[p.house].push(p)
   })
 
+  const strokeColor = isV2 ? 'var(--d2-primary, #2563EB)' : 'var(--color-primary, #E67E22)'
+  const signFill = isV2 ? 'var(--d2-text-secondary, #475569)' : 'var(--color-on-surface-variant, #B37D4E)'
+
   return (
     <div className="relative w-full max-w-lg aspect-square">
-      {/* Decorative corner brackets */}
-      <div className="absolute -top-3 -left-3 w-10 h-10 border-t-2 border-l-2 border-primary opacity-60" />
-      <div className="absolute -bottom-3 -right-3 w-10 h-10 border-b-2 border-r-2 border-primary opacity-60" />
-
-      {/* Outer frame with subtle shadow */}
+      {/* Decorative corner brackets (red/coral in design_2 so border is not blue) */}
       <div
-        className="w-full h-full p-3 sm:p-4 bg-surface/50 backdrop-blur-sm"
-        style={{ border: '1.5px solid #E9DFC8', boxShadow: '0 10px 40px -10px rgba(230, 126, 34, 0.12)' }}
+        className="absolute -top-3 -left-3 w-10 h-10 border-t-2 border-l-2 border-primary opacity-70"
+        style={isV2 ? { borderColor: 'var(--d2-coral)' } : undefined}
+      />
+      <div
+        className="absolute -bottom-3 -right-3 w-10 h-10 border-b-2 border-r-2 border-primary opacity-70"
+        style={isV2 ? { borderColor: 'var(--d2-coral)' } : undefined}
+      />
+
+      {/* Outer frame with light pink border & soft shadow in design_2 */}
+      <div
+        className="w-full h-full p-3 sm:p-4 bg-surface/50 backdrop-blur-sm hero-kundli-frame"
+        style={
+          isV2
+            ? {
+              border: '2px solid var(--d2-coral-border)',
+              backgroundColor: 'var(--d2-bg-card)',
+              boxShadow: '0 14px 36px -10px rgba(220, 38, 38, 0.12)',
+            }
+            : {
+              border: '1.5px solid var(--color-outline-variant, #E9DFC8)',
+              boxShadow: '0 10px 40px -10px rgba(230, 126, 34, 0.12)',
+            }
+        }
       >
         <svg
           viewBox="0 0 400 400"
           className="w-full h-full select-none"
-          style={{ filter: 'drop-shadow(0 1px 2px rgba(230,126,34,0.08))' }}
+          style={{ filter: isV2 ? 'none' : 'drop-shadow(0 1px 2px rgba(230,126,34,0.08))' }}
         >
           {/* ── Grid Lines (Line-by-line single run on page load) ── */}
           {lines.map((line, idx) => {
@@ -159,7 +192,7 @@ export default function HeroKundliChart() {
                 y1={line.y1}
                 x2={line.x2}
                 y2={line.y2}
-                stroke="#E67E22"
+                stroke={strokeColor}
                 strokeWidth="2"
                 strokeLinecap="butt"
                 strokeDasharray={len}
@@ -191,7 +224,7 @@ export default function HeroKundliChart() {
               dominantBaseline="central"
               className="font-bold"
               fontSize="11"
-              fill="#B37D4E"
+              fill={signFill}
               opacity="0"
             >
               {sp.num}
@@ -213,7 +246,7 @@ export default function HeroKundliChart() {
             textAnchor="middle"
             dominantBaseline="central"
             fontSize="28"
-            fill="#E67E22"
+            fill={strokeColor}
             opacity="0"
             className="font-display"
           >
@@ -269,8 +302,9 @@ export default function HeroKundliChart() {
 
       {/* Floating annotation labels */}
       <div
-        className="absolute right-1 sm:-right-6 top-1/4 bg-surface/90 backdrop-blur-sm px-2 py-0.5 sm:px-2.5 sm:py-1 border border-outline-variant text-[9px] sm:text-[11px] tracking-[0.1em] uppercase italic text-on-surface font-extrabold shadow-sm rounded-md"
+        className="absolute right-0 sm:-right-8 top-[22%] bg-surface/95 backdrop-blur-sm px-2.5 py-1 border text-[9px] sm:text-[11px] tracking-[0.1em] uppercase italic text-on-surface font-extrabold shadow-sm rounded-full z-10"
         style={{
+          borderColor: isV2 ? 'var(--d2-coral-border)' : 'var(--color-outline-variant)',
           opacity: 0,
           animation: 'fadeSlideLeft 0.5s ease-out 2.8s forwards',
         }}
@@ -278,8 +312,9 @@ export default function HeroKundliChart() {
         Lagna: Mesha
       </div>
       <div
-        className="absolute left-1 sm:-left-6 bottom-1/4 bg-surface/90 backdrop-blur-sm px-2 py-0.5 sm:px-2.5 sm:py-1 border border-outline-variant text-[9px] sm:text-[11px] tracking-[0.1em] uppercase italic text-on-surface font-extrabold shadow-sm rounded-md"
+        className="absolute left-0 sm:-left-10 bottom-[10%] bg-surface/95 backdrop-blur-sm px-2.5 py-1 border text-[9px] sm:text-[11px] tracking-[0.1em] uppercase italic text-on-surface font-extrabold shadow-sm rounded-full z-10"
         style={{
+          borderColor: isV2 ? 'var(--d2-coral-border)' : 'var(--color-outline-variant)',
           opacity: 0,
           animation: 'fadeSlideRight 0.5s ease-out 3.2s forwards',
         }}

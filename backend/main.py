@@ -27,6 +27,7 @@ from api.feedback import router as feedback_router
 from api.campaign import router as campaign_router
 from api.webinar import router as webinar_router
 from api.prediction_history import router as prediction_history_router
+from api.design_config import router as design_config_router, ensure_system_settings_table
 
 IS_PRODUCTION = os.getenv("ENV") == "production"
 
@@ -95,6 +96,7 @@ app.include_router(feedback_router, prefix="/api", tags=["Prediction Feedback"])
 app.include_router(campaign_router, prefix="/api", tags=["Campaigns & Promotions"])
 app.include_router(webinar_router, prefix="/api", tags=["Webinar & Masterclass"])
 app.include_router(prediction_history_router, prefix="/api", tags=["Prediction History"])
+app.include_router(design_config_router, prefix="/api", tags=["Design Configuration"])
 
 from fastapi.staticfiles import StaticFiles
 # Mount static directory for uploaded screenshots fallback
@@ -108,6 +110,7 @@ def on_startup():
         from api.feedback import _ensure_feedback_table_exists, _ensure_app_feedback_table_exists
         _ensure_feedback_table_exists()
         _ensure_app_feedback_table_exists()
+        ensure_system_settings_table()
     except Exception as e:
         print(f"[Startup DB] Note: {e}")
 

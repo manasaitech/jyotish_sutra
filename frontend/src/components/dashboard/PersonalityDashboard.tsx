@@ -5,7 +5,7 @@ interface PersonalityDashboardProps {
   computed?: any
 }
 
-interface TemperamentDefinition {
+export interface TemperamentDefinition {
   id: string
   name: string
   devanagari: string
@@ -20,7 +20,7 @@ interface TemperamentDefinition {
   recommendations: string
 }
 
-const TEMPERAMENTS: TemperamentDefinition[] = [
+export const TEMPERAMENTS: TemperamentDefinition[] = [
   {
     id: 'choleric',
     name: 'Choleric',
@@ -79,8 +79,7 @@ const TEMPERAMENTS: TemperamentDefinition[] = [
   }
 ]
 
-export default function PersonalityDashboard({ chartData, computed }: PersonalityDashboardProps) {
-  // Dynamic Astrological Four Temperaments Calculation Engine
+export function computeTemperamentScores(chartData: any, computed?: any): Record<string, number> {
   const fireSigns = ['Aries', 'Leo', 'Sagittarius']
   const airSigns = ['Gemini', 'Libra', 'Aquarius']
   const earthSigns = ['Taurus', 'Virgo', 'Capricorn']
@@ -91,7 +90,6 @@ export default function PersonalityDashboard({ chartData, computed }: Personalit
   let earthPts = 0
   let waterPts = 0
 
-  // 1. Ascendant / Lagna sign weighting (+3 points)
   const ascSign =
     chartData?.metadata?.ascendant_sign ||
     chartData?.ascendant_sign ||
@@ -103,7 +101,6 @@ export default function PersonalityDashboard({ chartData, computed }: Personalit
   else if (earthSigns.includes(ascSign)) earthPts += 3
   else if (waterSigns.includes(ascSign)) waterPts += 3
 
-  // 2. Planets signs weighting (+2 for Sun/Moon, +1 for others)
   const planetsObj = chartData?.planets || chartData?.raw_positions || {}
   Object.entries(planetsObj).forEach(([pName, pData]: [string, any]) => {
     const s = typeof pData === 'string' ? pData : pData?.sign || ''
@@ -118,7 +115,6 @@ export default function PersonalityDashboard({ chartData, computed }: Personalit
     else if (waterSigns.includes(s)) waterPts += weight
   })
 
-  // 3. Fallback check from computed.elements if present
   if (computed?.elements) {
     const e = computed.elements
     if (e.Fire) firePts += Math.round(e.Fire / 10)
@@ -127,7 +123,6 @@ export default function PersonalityDashboard({ chartData, computed }: Personalit
     if (e.Water) waterPts += Math.round(e.Water / 10)
   }
 
-  // Fallback defaults if chart data is completely missing
   if (firePts + airPts + earthPts + waterPts === 0) {
     firePts = 4
     airPts = 3
@@ -141,12 +136,16 @@ export default function PersonalityDashboard({ chartData, computed }: Personalit
   const earthScore = Math.round((earthPts / totalPts) * 100)
   const waterScore = Math.max(0, 100 - (fireScore + airScore + earthScore))
 
-  const scoresMap: Record<string, number> = {
+  return {
     choleric: fireScore,
     sanguine: airScore,
     melancholic: earthScore,
-    phlegmatic: waterScore
+    phlegmatic: waterScore,
   }
+}
+
+export default function PersonalityDashboard({ chartData, computed }: PersonalityDashboardProps) {
+  const scoresMap = computeTemperamentScores(chartData, computed)
 
   // Find dominant & secondary temperaments
   const sortedTemps = [...TEMPERAMENTS].sort((a, b) => (scoresMap[b.id] || 0) - (scoresMap[a.id] || 0))

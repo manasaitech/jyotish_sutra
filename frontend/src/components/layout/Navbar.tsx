@@ -5,6 +5,7 @@ import { TIER_CONFIG } from '../../config/subscriptionConfig'
 import { Link } from 'react-router-dom'
 import ExpertConsultationModal from '../expert/ExpertConsultationModal'
 import { useAuth } from '../../context/AuthContext'
+import { isAdminEmail } from '../../designs/registry'
 
 interface NavbarProps {
   profiles?: UserProfile[]
@@ -56,7 +57,7 @@ export default function Navbar({
         {/* Navigation & Profile Section Trigger */}
         <div className="flex items-center gap-1 sm:gap-3 shrink-0">
           {/* Admin Panel Button */}
-          {user && user.email === 'anmol dixit091@gmail.com' && (
+          {user && isAdminEmail(user.email) && (
             <Link
               to="/admin/campaigns"
               className="flex items-center gap-1 px-1.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-2xl border border-amber-500/40 text-amber-500 hover:bg-amber-500/10 font-bold text-[10px] sm:text-xs shadow-xs transition-all cursor-pointer shrink-0 no-underline"

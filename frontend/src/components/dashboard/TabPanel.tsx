@@ -24,6 +24,16 @@ import KundliMatchingView from '../matching/KundliMatchingView'
 import DashaTimelineView from '../dasha/DashaTimelineView'
 import StructuredReportView from './StructuredReportView'
 import DoshasTimelineView from '../doshas/DoshasTimelineView'
+import LoveDashboardV2 from '../../designs/design_2/LoveDashboardV2'
+import CareerDashboardV2 from '../../designs/design_2/CareerDashboardV2'
+import HealthDashboardV2 from '../../designs/design_2/HealthDashboardV2'
+import DietDashboardV2 from '../../designs/design_2/DietDashboardV2'
+import RemediesDashboardV2 from '../../designs/design_2/RemediesDashboardV2'
+import FinanceDashboardV2 from '../../designs/design_2/FinanceDashboardV2'
+import PersonalityDashboardV2 from '../../designs/design_2/PersonalityDashboardV2'
+import DoshasDashboardV2 from '../../designs/design_2/DoshasDashboardV2'
+import LifePatternDashboardV2 from '../../designs/design_2/LifePatternDashboardV2'
+import SoulInsightsDashboardV2 from '../../designs/design_2/SoulInsightsDashboardV2'
 import type { StructuredReport } from '../../types/structuredReport'
 import type { UserProfile } from '../../types/profile'
 import { SCIENTIFIC_REFERENCE_LINKS } from '../../config/scientificreference'
@@ -35,6 +45,7 @@ import {
 } from '../../config/subscriptionConfig'
 import { getCurrentTier } from '../../utils/subscriptionManager'
 import { useAuth } from '../../context/AuthContext'
+import { useDesign } from '../../context/DesignContext'
 import { FEATURE_FLAGS } from '../../config/featureFlags'
 
 export interface TabCacheItem {
@@ -73,8 +84,10 @@ export default function TabPanel({
   historyLoaded = true,
 }: TabPanelProps) {
   const { user, updatePredictionCount } = useAuth()
+  const { activeDesign } = useDesign()
   const [relationshipTarget, setRelationshipTarget] = useState<RelationshipTarget>('spouse')
   const [careerSubTab, setCareerSubTab] = useState<CareerSubTab>('overview')
+  const [showExtendedDashaAnalysis, setShowExtendedDashaAnalysis] = useState(false)
 
   const currentTier = getCurrentTier()
   const isTabAllowed = isTabAllowedForTier(tab, currentTier)
@@ -84,10 +97,10 @@ export default function TabPanel({
   const isAllowed = isTabAllowed && isTargetAllowed && isSubTabAllowed
 
   // Freemium gating: non-overview tabs on free tier show curiosity prompts (except matching and doshas which remain free as they are)
-  const isFreemiumGated = FEATURE_FLAGS.freePredictionLimitEnabled && 
-                          currentTier === 'free' && 
-                          tab !== 'matching' &&
-                          tab !== 'doshas'
+  const isFreemiumGated = FEATURE_FLAGS.freePredictionLimitEnabled &&
+    currentTier === 'free' &&
+    tab !== 'matching' &&
+    tab !== 'doshas'
 
   // Auto-select first allowed relationship target if current choice is locked for user's tier
   useEffect(() => {
@@ -342,8 +355,17 @@ export default function TabPanel({
 
     return (
       <>
-        {/* SummaryCards */}
-        <SummaryCards tab={tab} chartData={chartData} computed={computed} birthData={birthData} structuredData={structuredData} />
+        {/* SummaryCards (compact single-strip for Career under design_2) */}
+        {!(activeDesign === 'design_2' && tab === 'dasha_timeline') && (
+          <SummaryCards
+            tab={tab}
+            chartData={chartData}
+            computed={computed}
+            birthData={birthData}
+            structuredData={structuredData}
+            compact={activeDesign === 'design_2' && tab === 'career' && Boolean(structuredData)}
+          />
+        )}
 
         {/* Overview Tab Features */}
         {tab === 'overview' && (
@@ -401,188 +423,205 @@ export default function TabPanel({
         )}
 
         {/* Tab AI Initial Reading Card */}
-        <div className={
-          isFreemiumGated && !initialReading && messages.length === 0 && !loadingInitial
-            ? "relative rounded-3xl p-6 sm:p-8 border border-primary/20 shadow-lg overflow-hidden glass min-h-[460px] flex flex-col justify-between"
-            : "relative rounded-3xl p-6 sm:p-8 border border-primary/20 shadow-lg overflow-hidden glass"
-        }
-        style={{ backdropFilter: 'blur(20px)', boxShadow: '0px 15px 35px rgba(230, 126, 34, 0.08)' }}>
-          {/* Ambient orange glow for glassmorphism */}
-          <div className="absolute -bottom-24 left-1/2 -translate-x-1/2 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none z-0" />
+        {(() => {
+          const isDesign2Structured =
+            activeDesign === 'design_2' &&
+            Boolean(initialReading) &&
+            Boolean(structuredData) &&
+            (tab as string) !== 'doshas'
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 relative z-10">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-primary-fixed rounded-2xl flex items-center justify-center text-primary font-bold shadow-xs shrink-0">
-                <span className="material-symbols-outlined text-2xl" style={{ fontVariationSettings: "'FILL' 1" }}>
-                  auto_awesome
-                </span>
-              </div>
-              <div>
-                <h3 className="font-display text-xl sm:text-2xl font-bold text-primary">
-                  {displayTitle} Horoscope Analysis
-                </h3>
-                <p className="text-xs text-on-surface-variant">Personalized Vedic Insights & Guidance</p>
-              </div>
-            </div>
-            {scientificLink && (
-              <a
-                href={scientificLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-primary/10 hover:bg-primary/20 text-primary hover:text-primary-container rounded-xl text-xs font-semibold shadow-xs transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer self-start sm:self-auto border border-primary/25"
-              >
-                <span className="material-symbols-outlined text-base">science</span>
-                <span>Scientific explanation for these predictions</span>
-              </a>
-            )}
-          </div>
+          const containerClass = isDesign2Structured
+            ? 'relative space-y-4'
+            : isFreemiumGated && !initialReading && messages.length === 0 && !loadingInitial
+              ? 'relative rounded-3xl p-6 sm:p-8 border border-primary/20 shadow-lg overflow-hidden glass min-h-[460px] flex flex-col justify-between'
+              : 'relative rounded-3xl p-6 sm:p-8 border border-primary/20 shadow-lg overflow-hidden glass'
 
-          {loadingInitial ? (
-            <div className="py-8 relative z-10">
-              <AstroLoader
-                fullscreen={false}
-                size="md"
-                message="Consulting Vedic Ephemeris & Reading Planetary Alignments..."
-              />
-            </div>
-          ) : !initialReading ? (
-            /* History still loading from backend — show loading spinner, NOT "Generate" */
-            !historyLoaded ? (
-              <div className="py-8 relative z-10">
-                <AstroLoader
-                  fullscreen={false}
-                  size="md"
-                  message="Restoring your saved predictions..."
-                />
-              </div>
-            ) : isFreemiumGated && messages.length === 0 ? (
-              // Glassmorphic lock card body
-              <div className="relative w-full flex-1 flex flex-col justify-between min-h-[300px] z-10">
-                {/* 1. Blurred Mock Content */}
-                <div className="relative w-full flex-1 flex flex-col md:flex-row gap-6 py-4 select-none pointer-events-none filter blur-[8px] opacity-35">
-                  <div className="flex-1 space-y-4">
-                    <div className="space-y-2">
-                      <div className="h-4 bg-on-background/80 rounded w-1/4" />
-                      <div className="h-3 bg-on-background/60 rounded w-full" />
-                      <div className="h-3 bg-on-background/60 rounded w-5/6" />
-                      <div className="h-3 bg-on-background/60 rounded w-4/5" />
-                    </div>
-                    <div className="space-y-2 pt-2">
-                      <div className="h-4 bg-on-background/80 rounded w-1/3" />
-                      <div className="h-3 bg-on-background/60 rounded w-full" />
-                      <div className="h-3 bg-on-background/60 rounded w-11/12" />
-                    </div>
-                  </div>
-                  <div className="w-full md:w-1/3 space-y-4">
-                    <div className="h-4 bg-on-background/80 rounded w-1/2" />
-                    <div className="space-y-2">
-                      <div className="h-3 bg-on-background/60 rounded w-full" />
-                      <div className="h-3 bg-on-background/60 rounded w-full" />
-                      <div className="h-3 bg-on-background/60 rounded w-full" />
-                    </div>
-                  </div>
-                </div>
+          const containerStyle = isDesign2Structured
+            ? undefined
+            : { backdropFilter: 'blur(20px)', boxShadow: '0px 15px 35px rgba(230, 126, 34, 0.08)' }
 
-                {/* 2. Absolute Gated Overlay (centered) */}
-                <div className="absolute inset-0 flex items-center justify-center p-4">
-                  <div className="text-center space-y-5 max-w-md mx-auto">
-                    <div className="w-16 h-16 rounded-full bg-primary/10 border border-primary/25 mx-auto flex items-center justify-center text-primary shadow-xs" style={{ boxShadow: '0 0 15px rgba(230,126,34,0.15)' }}>
-                      <span className="material-symbols-outlined text-3xl" style={{ fontVariationSettings: "'FILL' 1" }}>lock</span>
-                    </div>
-                    <div className="space-y-2.5">
-                      <h4 className="text-lg sm:text-xl font-bold font-display text-on-background">Unlock Your {displayTitle} Analysis</h4>
-                      <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed font-sans font-normal">
-                        Your personalized {displayTitle.toLowerCase()} insights are ready. Use 1 free query to reveal your complete analysis.
-                      </p>
-                      <p className="text-xs font-semibold text-primary uppercase tracking-wider font-sans mt-3">
-                        Free Queries Remaining: {Math.max(0, 3 - (user?.predictionRequestsUsed || 0))} / 3
-                      </p>
-                    </div>
-                    
-                    {user?.predictionRequestsUsed && user.predictionRequestsUsed >= 3 ? (
-                      <div className="bg-primary/10 border border-primary/25 rounded-2xl p-5 text-center space-y-3.5 max-w-md mx-auto pointer-events-auto">
-                        <p className="text-xs sm:text-sm font-semibold text-primary leading-relaxed font-sans">
-                          You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra.
-                        </p>
-                        <button
-                          onClick={onOpenPricing}
-                          className="w-full px-6 py-3 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs transition-all cursor-pointer shadow-md tracking-wider uppercase"
-                        >
-                          Upgrade Plan
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => fetchTabReading()}
-                        className="px-6 py-3.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs sm:text-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-md inline-flex items-center gap-2 tracking-wider uppercase pointer-events-auto"
-                      >
-                        <span className="material-symbols-outlined text-base">bolt</span>
-                        <span>Generate {displayTitle} Prediction</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              // Standard card (free/overview/unrestricted)
-              <div className="py-8 text-center space-y-6 max-w-lg mx-auto animate-fade-in-up relative z-10">
-                <div className="w-16 h-16 rounded-full bg-primary/10 border border-primary/20 mx-auto flex items-center justify-center text-primary shadow-xs">
-                  <span className="material-symbols-outlined text-3xl" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
-                </div>
-                <div className="space-y-2">
-                  <h4 className="text-lg sm:text-xl font-bold font-display text-on-background">Unlock Your {displayTitle} Analysis</h4>
-                  <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed font-sans font-light">
-                    Receive a detailed Vedic reading analyzing your planetary configurations, house activations, and customized guidance for this domain.
-                  </p>
-                </div>
-                <button
-                  onClick={() => fetchTabReading()}
-                  className="px-6 py-3.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs sm:text-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-md inline-flex items-center gap-2 tracking-wider uppercase"
-                >
-                  <span className="material-symbols-outlined text-base">bolt</span>
-                  <span>Generate {displayTitle} Prediction</span>
-                </button>
-              </div>
-            )
-          ) : (
-            <div className="relative z-10">
-              {/* Render structured report if available, otherwise fall back to markdown */}
-              {structuredData ? (
-                (tab as string) === 'doshas' ? (
-                  <DoshaDashboard report={structuredData as any} />
-                ) : (
-                  <StructuredReportView report={structuredData} />
-                )
-              ) : (
-                <div className="markdown-container text-sm leading-relaxed text-on-background">
-                  <ReactMarkdown>{initialReading}</ReactMarkdown>
-                </div>
+          return (!(activeDesign === 'design_2' && tab === 'dasha_timeline') || showExtendedDashaAnalysis) && (
+            <div id="dasha-full-horoscope-report" className={containerClass} style={containerStyle}>
+              {/* Ambient orange glow for glassmorphism (design_1 & non-structured fallback) */}
+              {!isDesign2Structured && (
+                <div className="absolute -bottom-24 left-1/2 -translate-x-1/2 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none z-0" />
               )}
 
-              {/* Regenerate Prediction Button */}
-              <div className="flex justify-end mt-4 mb-2">
-                <button
-                  onClick={() => fetchTabReading()}
-                  disabled={loadingInitial}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-variant/40 hover:bg-surface-variant/70 text-on-surface-variant text-xs font-semibold transition-all cursor-pointer border border-outline-variant/50 disabled:opacity-50"
-                  title="Generate a fresh prediction (will call AI again)"
-                >
-                  <span className="material-symbols-outlined text-sm">refresh</span>
-                  <span>Regenerate</span>
-                </button>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 relative z-10">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-primary-fixed rounded-2xl flex items-center justify-center text-primary font-bold shadow-xs shrink-0">
+                    <span className="material-symbols-outlined text-2xl" style={{ fontVariationSettings: "'FILL' 1" }}>
+                      auto_awesome
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="font-display text-xl sm:text-2xl font-bold text-primary">
+                      {displayTitle} Horoscope Analysis
+                    </h3>
+                    <p className="text-xs text-on-surface-variant">Personalized Vedic Insights & Guidance</p>
+                  </div>
+                </div>
+                {scientificLink && (
+                  <a
+                    href={scientificLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-primary/10 hover:bg-primary/20 text-primary hover:text-primary-container rounded-xl text-xs font-semibold shadow-xs transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer self-start sm:self-auto border border-primary/25"
+                  >
+                    <span className="material-symbols-outlined text-base">science</span>
+                    <span>Scientific explanation for these predictions</span>
+                  </a>
+                )}
               </div>
 
-              <PredictionFeedbackCard
-                tab={tab}
-                userPrompt={`Initial ${displayTitle} Horoscope Analysis`}
-                aiResponse={initialReading}
-                birthData={birthData}
-                userId={userId}
-                sessionId={sessionId}
-              />
+              {loadingInitial ? (
+                <div className="py-8 relative z-10">
+                  <AstroLoader
+                    fullscreen={false}
+                    size="md"
+                    message="Consulting Vedic Ephemeris & Reading Planetary Alignments..."
+                  />
+                </div>
+              ) : !initialReading ? (
+                /* History still loading from backend — show loading spinner, NOT "Generate" */
+                !historyLoaded ? (
+                  <div className="py-8 relative z-10">
+                    <AstroLoader
+                      fullscreen={false}
+                      size="md"
+                      message="Restoring your saved predictions..."
+                    />
+                  </div>
+                ) : isFreemiumGated && messages.length === 0 ? (
+                  // Glassmorphic lock card body
+                  <div className="relative w-full flex-1 flex flex-col justify-between min-h-[300px] z-10">
+                    {/* 1. Blurred Mock Content */}
+                    <div className="relative w-full flex-1 flex flex-col md:flex-row gap-6 py-4 select-none pointer-events-none filter blur-[8px] opacity-35">
+                      <div className="flex-1 space-y-4">
+                        <div className="space-y-2">
+                          <div className="h-4 bg-on-background/80 rounded w-1/4" />
+                          <div className="h-3 bg-on-background/60 rounded w-full" />
+                          <div className="h-3 bg-on-background/60 rounded w-5/6" />
+                          <div className="h-3 bg-on-background/60 rounded w-4/5" />
+                        </div>
+                        <div className="space-y-2 pt-2">
+                          <div className="h-4 bg-on-background/80 rounded w-1/3" />
+                          <div className="h-3 bg-on-background/60 rounded w-full" />
+                          <div className="h-3 bg-on-background/60 rounded w-11/12" />
+                        </div>
+                      </div>
+                      <div className="w-full md:w-1/3 space-y-4">
+                        <div className="h-4 bg-on-background/80 rounded w-1/2" />
+                        <div className="space-y-2">
+                          <div className="h-3 bg-on-background/60 rounded w-full" />
+                          <div className="h-3 bg-on-background/60 rounded w-full" />
+                          <div className="h-3 bg-on-background/60 rounded w-full" />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 2. Absolute Gated Overlay (centered) */}
+                    <div className="absolute inset-0 flex items-center justify-center p-4">
+                      <div className="text-center space-y-5 max-w-md mx-auto">
+                        <div className="w-16 h-16 rounded-full bg-primary/10 border border-primary/25 mx-auto flex items-center justify-center text-primary shadow-xs" style={{ boxShadow: '0 0 15px rgba(230,126,34,0.15)' }}>
+                          <span className="material-symbols-outlined text-3xl" style={{ fontVariationSettings: "'FILL' 1" }}>lock</span>
+                        </div>
+                        <div className="space-y-2.5">
+                          <h4 className="text-lg sm:text-xl font-bold font-display text-on-background">Unlock Your {displayTitle} Analysis</h4>
+                          <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed font-sans font-normal">
+                            Your personalized {displayTitle.toLowerCase()} insights are ready. Use 1 free query to reveal your complete analysis.
+                          </p>
+                          <p className="text-xs font-semibold text-primary uppercase tracking-wider font-sans mt-3">
+                            Free Queries Remaining: {Math.max(0, 3 - (user?.predictionRequestsUsed || 0))} / 3
+                          </p>
+                        </div>
+
+                        {user?.predictionRequestsUsed && user.predictionRequestsUsed >= 3 ? (
+                          <div className="bg-primary/10 border border-primary/25 rounded-2xl p-5 text-center space-y-3.5 max-w-md mx-auto pointer-events-auto">
+                            <p className="text-xs sm:text-sm font-semibold text-primary leading-relaxed font-sans">
+                              You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra.
+                            </p>
+                            <button
+                              onClick={onOpenPricing}
+                              className="w-full px-6 py-3 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs transition-all cursor-pointer shadow-md tracking-wider uppercase"
+                            >
+                              Upgrade Plan
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => fetchTabReading()}
+                            className="px-6 py-3.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs sm:text-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-md inline-flex items-center gap-2 tracking-wider uppercase pointer-events-auto"
+                          >
+                            <span className="material-symbols-outlined text-base">bolt</span>
+                            <span>Generate {displayTitle} Prediction</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  // Standard card (free/overview/unrestricted)
+                  <div className="py-8 text-center space-y-6 max-w-lg mx-auto animate-fade-in-up relative z-10">
+                    <div className="w-16 h-16 rounded-full bg-primary/10 border border-primary/20 mx-auto flex items-center justify-center text-primary shadow-xs">
+                      <span className="material-symbols-outlined text-3xl" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
+                    </div>
+                    <div className="space-y-2">
+                      <h4 className="text-lg sm:text-xl font-bold font-display text-on-background">Unlock Your {displayTitle} Analysis</h4>
+                      <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed font-sans font-light">
+                        Receive a detailed Vedic reading analyzing your planetary configurations, house activations, and customized guidance for this domain.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => fetchTabReading()}
+                      className="px-6 py-3.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold text-xs sm:text-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-md inline-flex items-center gap-2 tracking-wider uppercase"
+                    >
+                      <span className="material-symbols-outlined text-base">bolt</span>
+                      <span>Generate {displayTitle} Prediction</span>
+                    </button>
+                  </div>
+                )
+              ) : (
+                <div className="relative z-10">
+                  {/* Render structured report if available, otherwise fall back to markdown */}
+                  {structuredData ? (
+                    (tab as string) === 'doshas' ? (
+                      <DoshaDashboard report={structuredData as any} />
+                    ) : (
+                      <StructuredReportView report={structuredData} />
+                    )
+                  ) : (
+                    <div className="markdown-container text-sm leading-relaxed text-on-background">
+                      <ReactMarkdown>{initialReading}</ReactMarkdown>
+                    </div>
+                  )}
+
+                  {/* Regenerate Prediction Button */}
+                  <div className="flex justify-end mt-4 mb-2">
+                    <button
+                      onClick={() => fetchTabReading()}
+                      disabled={loadingInitial}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-variant/40 hover:bg-surface-variant/70 text-on-surface-variant text-xs font-semibold transition-all cursor-pointer border border-outline-variant/50 disabled:opacity-50"
+                      title="Generate a fresh prediction (will call AI again)"
+                    >
+                      <span className="material-symbols-outlined text-sm">refresh</span>
+                      <span>Regenerate</span>
+                    </button>
+                  </div>
+
+                  <PredictionFeedbackCard
+                    tab={tab}
+                    userPrompt={`Initial ${displayTitle} Horoscope Analysis`}
+                    aiResponse={initialReading}
+                    birthData={birthData}
+                    userId={userId}
+                    sessionId={sessionId}
+                  />
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          )
+        })()}
 
         {/* Tab Dedicated Chat Section */}
         <TabChat
@@ -610,11 +649,25 @@ export default function TabPanel({
           birthData={birthData}
           chartData={chartData}
           onOpenPricing={onOpenPricing}
+          isFullReportOpen={showExtendedDashaAnalysis}
+          onOpenFullReport={() => {
+            setShowExtendedDashaAnalysis((prev) => {
+              const next = !prev
+              if (next) {
+                setTimeout(() => {
+                  document
+                    .getElementById('dasha-full-horoscope-report')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }, 80)
+              }
+              return next
+            })
+          }}
         />
       )}
 
-      {/* Doshas Dedicated Tab View */}
-      {tab === 'doshas' && isTabAllowed && (
+      {/* Doshas Dedicated Tab View (design_1) */}
+      {activeDesign !== 'design_2' && tab === 'doshas' && isTabAllowed && (
         <DoshasTimelineView
           sessionId={sessionId}
           userId={userId}
@@ -634,24 +687,305 @@ export default function TabPanel({
         />
       )}
 
-      {/* Marriage Tab Relationship Target Selector (Always rendered if Marriage tab is allowed) */}
-      {tab === 'marriage' && isTabAllowed && (
-        <RelationshipTargetSelector
-          selectedTarget={relationshipTarget}
-          onSelectTarget={setRelationshipTarget}
+      {/* Design 2 Love & Career Bento Dashboards */}
+      {activeDesign === 'design_2' && tab === 'marriage' && isTabAllowed ? (
+        <>
+          <LoveDashboardV2
+            selectedTarget={relationshipTarget}
+            onSelectTarget={setRelationshipTarget}
+            chartData={chartData}
+            birthData={birthData}
+            sessionId={sessionId}
+            userId={userId}
+            apiBaseUrl={apiBaseUrl}
+            initialReading={initialReading}
+            structuredData={structuredData}
+            loadingInitial={loadingInitial}
+            historyLoaded={historyLoaded}
+            isFreemiumGated={isFreemiumGated}
+            freeQueriesUsed={user?.predictionRequestsUsed || 0}
+            onGenerate={() => fetchTabReading()}
+            onOpenPricing={onOpenPricing}
+          />
+          <TabChat
+            tab={tab}
+            tabName={displayTitle}
+            sessionId={sessionId}
+            userId={userId}
+            birthData={birthData}
+            messages={messages.filter(m => !(m.role === 'user' && (m.content || m.text || '').startsWith('Provide a detailed')))}
+            loading={loadingChat}
+            onSendMessage={handleSendMessage}
+            onOpenPricing={onOpenPricing}
+          />
+        </>
+      ) : activeDesign === 'design_2' && tab === 'career' && isTabAllowed ? (
+        <>
+          <CareerDashboardV2
+            activeSubTab={careerSubTab}
+            onSubTabChange={setCareerSubTab}
+            chartData={chartData}
+            computed={computed}
+            birthData={birthData}
+            sessionId={sessionId}
+            userId={userId}
+            apiBaseUrl={apiBaseUrl}
+            initialReading={initialReading}
+            structuredData={structuredData}
+            loadingInitial={loadingInitial}
+            historyLoaded={historyLoaded}
+            isFreemiumGated={isFreemiumGated}
+            freeQueriesUsed={user?.predictionRequestsUsed || 0}
+            onGenerate={() => fetchTabReading()}
+            onOpenPricing={onOpenPricing}
+          />
+          <TabChat
+            tab={tab}
+            tabName={displayTitle}
+            sessionId={sessionId}
+            userId={userId}
+            birthData={birthData}
+            messages={messages.filter(m => !(m.role === 'user' && (m.content || m.text || '').startsWith('Provide a detailed')))}
+            loading={loadingChat}
+            onSendMessage={handleSendMessage}
+            onOpenPricing={onOpenPricing}
+          />
+        </>
+      ) : activeDesign === 'design_2' && tab === 'health' && isTabAllowed ? (
+        <>
+          <HealthDashboardV2
+            chartData={chartData}
+            computed={computed}
+            birthData={birthData}
+            sessionId={sessionId}
+            userId={userId}
+            apiBaseUrl={apiBaseUrl}
+            initialReading={initialReading}
+            structuredData={structuredData}
+            loadingInitial={loadingInitial}
+            historyLoaded={historyLoaded}
+            isFreemiumGated={isFreemiumGated}
+            freeQueriesUsed={user?.predictionRequestsUsed || 0}
+            onGenerate={() => fetchTabReading()}
+            onOpenPricing={onOpenPricing}
+          />
+          <TabChat
+            tab={tab}
+            tabName={displayTitle}
+            sessionId={sessionId}
+            userId={userId}
+            birthData={birthData}
+            messages={messages.filter(m => !(m.role === 'user' && (m.content || m.text || '').startsWith('Provide a detailed')))}
+            loading={loadingChat}
+            onSendMessage={handleSendMessage}
+            onOpenPricing={onOpenPricing}
+          />
+        </>
+      ) : activeDesign === 'design_2' && tab === 'food' && isTabAllowed ? (
+        <>
+          <DietDashboardV2
+            chartData={chartData}
+            computed={computed}
+            birthData={birthData}
+            sessionId={sessionId}
+            userId={userId}
+            apiBaseUrl={apiBaseUrl}
+            initialReading={initialReading}
+            structuredData={structuredData}
+            loadingInitial={loadingInitial}
+            historyLoaded={historyLoaded}
+            isFreemiumGated={isFreemiumGated}
+            freeQueriesUsed={user?.predictionRequestsUsed || 0}
+            onGenerate={() => fetchTabReading()}
+            onOpenPricing={onOpenPricing}
+          />
+          <TabChat
+            tab={tab}
+            tabName={displayTitle}
+            sessionId={sessionId}
+            userId={userId}
+            birthData={birthData}
+            messages={messages.filter(m => !(m.role === 'user' && (m.content || m.text || '').startsWith('Provide a detailed')))}
+            loading={loadingChat}
+            onSendMessage={handleSendMessage}
+            onOpenPricing={onOpenPricing}
+          />
+        </>
+      ) : activeDesign === 'design_2' && tab === 'remedies' && isTabAllowed ? (
+        <>
+          <RemediesDashboardV2
+            chartData={chartData}
+            computed={computed}
+            birthData={birthData}
+            sessionId={sessionId}
+            userId={userId}
+            apiBaseUrl={apiBaseUrl}
+            initialReading={initialReading}
+            structuredData={structuredData}
+            loadingInitial={loadingInitial}
+            historyLoaded={historyLoaded}
+            isFreemiumGated={isFreemiumGated}
+            freeQueriesUsed={user?.predictionRequestsUsed || 0}
+            onGenerate={() => fetchTabReading()}
+            onOpenPricing={onOpenPricing}
+          />
+          <TabChat
+            tab={tab}
+            tabName={displayTitle}
+            sessionId={sessionId}
+            userId={userId}
+            birthData={birthData}
+            messages={messages.filter(m => !(m.role === 'user' && (m.content || m.text || '').startsWith('Provide a detailed')))}
+            loading={loadingChat}
+            onSendMessage={handleSendMessage}
+            onOpenPricing={onOpenPricing}
+          />
+        </>
+      ) : activeDesign === 'design_2' && tab === 'finance' && isTabAllowed ? (
+        <>
+          <FinanceDashboardV2
+            chartData={chartData}
+            birthData={birthData}
+            sessionId={sessionId}
+            userId={userId}
+            apiBaseUrl={apiBaseUrl}
+            initialReading={initialReading}
+            structuredData={structuredData}
+            loadingInitial={loadingInitial}
+            historyLoaded={historyLoaded}
+            isFreemiumGated={isFreemiumGated}
+            freeQueriesUsed={user?.predictionRequestsUsed || 0}
+            onGenerate={() => fetchTabReading()}
+            onOpenPricing={onOpenPricing}
+          />
+          <TabChat
+            tab={tab}
+            tabName={displayTitle}
+            sessionId={sessionId}
+            userId={userId}
+            birthData={birthData}
+            messages={messages.filter(m => !(m.role === 'user' && (m.content || m.text || '').startsWith('Provide a detailed')))}
+            loading={loadingChat}
+            onSendMessage={handleSendMessage}
+            onOpenPricing={onOpenPricing}
+          />
+        </>
+      ) : activeDesign === 'design_2' && tab === 'personality' && isTabAllowed ? (
+        <>
+          <PersonalityDashboardV2
+            chartData={chartData}
+            computed={computed}
+            birthData={birthData}
+            sessionId={sessionId}
+            userId={userId}
+            apiBaseUrl={apiBaseUrl}
+            initialReading={initialReading}
+            structuredData={structuredData}
+            loadingInitial={loadingInitial}
+            historyLoaded={historyLoaded}
+            isFreemiumGated={isFreemiumGated}
+            freeQueriesUsed={user?.predictionRequestsUsed || 0}
+            onGenerate={() => fetchTabReading()}
+            onOpenPricing={onOpenPricing}
+          />
+          <TabChat
+            tab={tab}
+            tabName={displayTitle}
+            sessionId={sessionId}
+            userId={userId}
+            birthData={birthData}
+            messages={messages.filter(m => !(m.role === 'user' && (m.content || m.text || '').startsWith('Provide a detailed')))}
+            loading={loadingChat}
+            onSendMessage={handleSendMessage}
+            onOpenPricing={onOpenPricing}
+          />
+        </>
+      ) : activeDesign === 'design_2' && tab === 'doshas' && isTabAllowed ? (
+        <DoshasDashboardV2
+          sessionId={sessionId}
+          userId={userId}
+          birthData={birthData}
+          chartData={chartData}
+          apiBaseUrl={apiBaseUrl}
         />
-      )}
+      ) : activeDesign === 'design_2' && tab === 'strategic_insights' && isTabAllowed ? (
+        <>
+          <LifePatternDashboardV2
+            chartData={chartData}
+            userId={userId}
+            apiBaseUrl={apiBaseUrl}
+          />
+          <TabChat
+            tab={tab}
+            tabName={displayTitle}
+            sessionId={sessionId}
+            userId={userId}
+            birthData={birthData}
+            messages={messages.filter(m => !(m.role === 'user' && (m.content || m.text || '').startsWith('Provide a detailed')))}
+            loading={loadingChat}
+            onSendMessage={handleSendMessage}
+            onOpenPricing={onOpenPricing}
+          />
+        </>
+      ) : activeDesign === 'design_2' &&
+        (tab === 'wounds_trauma' ||
+          tab === 'gifts_talents' ||
+          tab === 'soul_growth' ||
+          tab === 'spiritual' ||
+          tab === 'past_events') &&
+        isTabAllowed ? (
+        <>
+          <SoulInsightsDashboardV2
+            tab={tab}
+            displayTitle={displayTitle}
+            chartData={chartData}
+            birthData={birthData}
+            sessionId={sessionId}
+            userId={userId}
+            apiBaseUrl={apiBaseUrl}
+            initialReading={initialReading}
+            structuredData={structuredData}
+            loadingInitial={loadingInitial}
+            historyLoaded={historyLoaded}
+            isFreemiumGated={isFreemiumGated}
+            freeQueriesUsed={user?.predictionRequestsUsed || 0}
+            onGenerate={() => fetchTabReading()}
+            onOpenPricing={onOpenPricing}
+          />
+          <TabChat
+            tab={tab}
+            tabName={displayTitle}
+            sessionId={sessionId}
+            userId={userId}
+            birthData={birthData}
+            messages={messages.filter(m => !(m.role === 'user' && (m.content || m.text || '').startsWith('Provide a detailed')))}
+            loading={loadingChat}
+            onSendMessage={handleSendMessage}
+            onOpenPricing={onOpenPricing}
+          />
+        </>
+      ) : (
+        <>
+          {/* Marriage Tab Relationship Target Selector (design_1) */}
+          {tab === 'marriage' && isTabAllowed && (
+            <RelationshipTargetSelector
+              selectedTarget={relationshipTarget}
+              onSelectTarget={setRelationshipTarget}
+            />
+          )}
 
-      {/* Career Sub-Tab Navigation */}
-      {tab === 'career' && isTabAllowed && (
-        <CareerSubTabNavigation
-          activeSubTab={careerSubTab}
-          onSubTabChange={setCareerSubTab}
-        />
-      )}
+          {/* Career Sub-Tab Navigation */}
+          {tab === 'career' && isTabAllowed && (
+            <CareerSubTabNavigation
+              activeSubTab={careerSubTab}
+              onSubTabChange={setCareerSubTab}
+            />
+          )}
 
-      {/* Standard Tab View Content for Non-Matching Tabs */}
-      {renderMainContent()}
+          {/* Standard Tab View Content for Non-Matching Tabs */}
+          {renderMainContent()}
+        </>
+      )}
     </div>
   )
 }

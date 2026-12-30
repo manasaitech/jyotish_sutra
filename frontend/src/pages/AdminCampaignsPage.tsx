@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { useDesign } from '../context/DesignContext'
+import { DESIGN_REGISTRY, type DesignId } from '../designs/registry'
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ||
@@ -50,6 +52,9 @@ interface AggregatedAnalytics {
 
 export default function AdminCampaignsPage() {
   const { user } = useAuth()
+  const { configuredDesign, activeDesign, refreshDesignConfig } = useDesign()
+  const [designSaving, setDesignSaving] = useState(false)
+  const [designNotice, setDesignNotice] = useState<string | null>(null)
   
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [loading, setLoading] = useState(true)
@@ -219,6 +224,36 @@ export default function AdminCampaignsPage() {
     setTimeout(() => setCopiedLink(false), 2000)
   }
 
+  const handleSwitchDesign = async (targetDesign: DesignId) => {
+    if (!user?.token || designSaving) return
+    try {
+      setDesignSaving(true)
+      setDesignNotice(null)
+      const res = await fetch(`${API_BASE_URL}/api/admin/design`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${user.token}`,
+        },
+        body: JSON.stringify({ active_design: targetDesign }),
+      })
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData.detail || 'Failed to switch design.')
+      }
+      await refreshDesignConfig()
+      setDesignNotice(
+        targetDesign === 'design_3'
+          ? 'Saved design_3 in DB (reserved/unbuilt — users automatically fall back to design_1).'
+          : `Active design switched to ${targetDesign}. Normal users will see it on their next page load.`
+      )
+    } catch (err: any) {
+      alert(err.message || 'Failed to switch design.')
+    } finally {
+      setDesignSaving(false)
+    }
+  }
+
   if (loading && campaigns.length === 0) {
     return <div className="text-center py-20 text-on-surface-variant font-serif">Aligning admin cosmos...</div>
   }
@@ -257,6 +292,89 @@ export default function AdminCampaignsPage() {
           <span>{error}</span>
         </div>
       )}
+
+      {/* UI DESIGN SWITCHER (FEATURE FLAG) */}
+      <div className="bg-surface border border-outline-variant/60 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold font-serif text-on-surface flex items-center gap-2">
+              <span className="material-symbols-outlined text-primary">palette</span>
+              Live UI Design Switcher
+            </h2>
+            <p className="text-xs text-on-surface-variant">
+              Stored in PostgreSQL (<code className="font-mono">platform.system_settings.active_design</code>). Changes apply on users&apos; next page load without redeploy.
+            </p>
+          </div>
+          <div className="text-xs font-semibold text-on-surface-variant">
+            Stored: <span className="text-primary font-bold">{configuredDesign}</span> · Live Effective:{' '}
+            <span className="text-primary font-bold">{activeDesign}</span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {(Object.keys(DESIGN_REGISTRY) as DesignId[]).map((id) => {
+            const entry = DESIGN_REGISTRY[id]
+            const isSelected = configuredDesign === id
+            return (
+              <div
+                key={id}
+                className={`p-4 rounded-2xl border flex flex-col justify-between gap-3 transition-all ${
+                  isSelected
+                    ? 'border-primary bg-primary-fixed/40 shadow-xs'
+                    : 'border-outline-variant/60 bg-background/50'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-on-surface">{entry.label}</span>
+                    <span
+                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                        entry.built
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {entry.built ? 'Built' : 'Reserved'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-on-surface-variant mt-1">{entry.description}</p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={designSaving || isSelected}
+                    onClick={() => handleSwitchDesign(id)}
+                    className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-60 ${
+                      isSelected
+                        ? 'bg-primary text-white'
+                        : 'bg-surface border border-outline-variant hover:border-primary text-on-surface'
+                    }`}
+                  >
+                    {isSelected ? 'Active' : designSaving ? 'Saving...' : `Activate ${id}`}
+                  </button>
+                  {entry.built && (
+                    <a
+                      href={`/dashboard?design=${id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="py-2 px-3 rounded-xl border border-outline-variant hover:border-primary text-xs font-semibold text-primary no-underline"
+                    >
+                      Preview
+                    </a>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+
+        {designNotice && (
+          <div className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+            {designNotice}
+          </div>
+        )}
+      </div>
 
       {/* SYSTEM METRICS SUMMARY */}
       {analytics && (

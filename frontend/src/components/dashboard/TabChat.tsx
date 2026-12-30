@@ -11,6 +11,8 @@ import {
 } from '../../utils/subscriptionManager'
 import { getChatLimitForTier } from '../../config/subscriptionConfig'
 import { useAuth } from '../../context/AuthContext'
+import { useDesign } from '../../context/DesignContext'
+import FloatingJyotishBotV2 from '../../designs/design_2/FloatingJyotishBotV2'
 
 export interface Message {
   id?: string
@@ -32,7 +34,7 @@ interface TabChatProps {
   onOpenPricing?: () => void
 }
 
-const TAB_SUGGESTIONS: Record<string, string[]> = {
+export const TAB_SUGGESTIONS: Record<string, string[]> = {
   overview: [
     '🔮 When will my luckiest period start and what major changes will it bring?',
     '👑 What is the single most powerful planetary placement in my chart?',
@@ -196,6 +198,7 @@ export default function TabChat({
   loading,
   onOpenPricing,
 }: TabChatProps) {
+  const { activeDesign } = useDesign()
   const [input, setInput] = useState('')
 
   const { user } = useAuth()
@@ -218,10 +221,27 @@ export default function TabChat({
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    if (activeDesign === 'design_2') return
     if (messagesEndRef.current) {
       messagesEndRef.current.scrollIntoView({ behavior: 'smooth' })
     }
-  }, [messages, loading])
+  }, [messages, loading, activeDesign])
+
+  if (activeDesign === 'design_2') {
+    return (
+      <FloatingJyotishBotV2
+        tab={tab}
+        tabName={tabName}
+        sessionId={sessionId}
+        userId={userId}
+        birthData={birthData}
+        messages={messages}
+        onSendMessage={onSendMessage}
+        loading={loading}
+        onOpenPricing={onOpenPricing}
+      />
+    )
+  }
 
   const handleSend = () => {
     if (!input.trim() || loading || limitReached) return

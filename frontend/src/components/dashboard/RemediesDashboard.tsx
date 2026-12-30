@@ -7,7 +7,7 @@ interface RemediesDashboardProps {
   birthData?: any
 }
 
-interface PlanetRemedyData {
+export interface PlanetRemedyData {
   id: string
   name: string
   sanskrit: string
@@ -28,7 +28,7 @@ interface PlanetRemedyData {
   practice: string
 }
 
-const PLANET_REMEDIES_DATABASE: Record<string, PlanetRemedyData> = {
+export const PLANET_REMEDIES_DATABASE: Record<string, PlanetRemedyData> = {
   sun: {
     id: 'sun',
     name: 'Sun',
@@ -221,7 +221,7 @@ interface ChantingInstruction {
   precautions: string
 }
 
-const CHANTING_INSTRUCTIONS: Record<string, ChantingInstruction> = {
+export const CHANTING_INSTRUCTIONS: Record<string, ChantingInstruction> = {
   sun: {
     whenToChant: 'Sundays, preferably starting during the waxing moon phase (Shukla Paksha).',
     howManyTimes: '108 times (1 Mala) per session. (Planetary total target is 7,000 times).',

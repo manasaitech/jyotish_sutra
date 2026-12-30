@@ -16,6 +16,8 @@
  */
 
 import { useState } from 'react'
+import { useDesign } from '../../context/DesignContext'
+import StructuredReportV2 from '../../designs/design_2/StructuredReportV2'
 import type {
   StructuredReport,
   ReportHeader,
@@ -53,8 +55,13 @@ interface StructuredReportViewProps {
 }
 
 export default function StructuredReportView({ report }: StructuredReportViewProps) {
+  const { activeDesign } = useDesign()
   const r = report?.report
   if (!r) return null
+
+  if (activeDesign === 'design_2') {
+    return <StructuredReportV2 report={report} />
+  }
 
   return (
     <div className="space-y-5 animate-fade-in-up">

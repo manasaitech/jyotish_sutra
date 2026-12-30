@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import ReactMarkdown from 'react-markdown'
+import { useDesign } from '../../context/DesignContext'
+import DashaTimelineV2 from '../../designs/design_2/DashaTimelineV2'
 
 const backendUrl =
   import.meta.env.VITE_BACKEND_URL ||
@@ -121,9 +123,19 @@ interface Props {
   birthData?: any
   chartData?: any
   onOpenPricing?: () => void
+  onOpenFullReport?: () => void
+  isFullReportOpen?: boolean
 }
 
-export default function DashaTimelineView({ sessionId, userId, birthData, chartData }: Props) {
+export default function DashaTimelineView({
+  sessionId,
+  userId,
+  birthData,
+  chartData,
+  onOpenFullReport,
+  isFullReportOpen,
+}: Props) {
+  const { activeDesign } = useDesign()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [data, setData] = useState<DashaPackage | null>(null)
@@ -212,6 +224,18 @@ export default function DashaTimelineView({ sessionId, userId, birthData, chartD
           Try Again
         </button>
       </div>
+    )
+  }
+
+  if (activeDesign === 'design_2') {
+    return (
+      <DashaTimelineV2
+        data={data}
+        expandedPlanet={expandedPlanet}
+        setExpandedPlanet={setExpandedPlanet}
+        onOpenFullReport={onOpenFullReport}
+        isFullReportOpen={isFullReportOpen}
+      />
     )
   }
 

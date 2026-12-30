@@ -1,6 +1,7 @@
 import type { TabType } from './TabNavigation'
 import { formatSignWithHindi, formatPlanetWithHindi } from '../../utils/hindiMapping'
 import { getCurrentDashaFromChart } from '../../utils/dashaCalculator'
+import { useDesign } from '../../context/DesignContext'
 
 interface SummaryCardItem {
   label: string
@@ -16,10 +17,59 @@ interface SummaryCardsProps {
   computed?: any
   birthData?: any
   structuredData?: any
+  compact?: boolean
 }
 
-export default function SummaryCards({ tab, chartData, computed, birthData, structuredData }: SummaryCardsProps) {
-  const cards = getCardsForTab(tab, chartData, computed, birthData, structuredData)
+export default function SummaryCards({
+  tab,
+  chartData,
+  computed,
+  birthData,
+  structuredData,
+  compact = false,
+}: SummaryCardsProps) {
+  const { activeDesign } = useDesign()
+  const rawCards = getCardsForTab(tab, chartData, computed, birthData, structuredData)
+  const cards =
+    activeDesign === 'design_2'
+      ? rawCards.map((c) => ({
+          ...c,
+          value: typeof c.value === 'string' ? c.value.replace(/\s*\([^)]*[\u0900-\u097F][^)]*\)/g, '') : c.value,
+          subtext:
+            typeof c.subtext === 'string'
+              ? c.subtext
+                  .replace(/\s*\([^)]*[\u0900-\u097F][^)]*\)/g, '')
+                  .replace(/^Sign:\s*N\/A$/i, 'Karma & Status')
+              : c.subtext,
+        }))
+      : rawCards
+
+  if (compact) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        {cards.map((card, i) => (
+          <div
+            key={i}
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs"
+            style={{
+              backgroundColor: 'var(--d2-bg-card)',
+              borderColor: 'var(--d2-border)',
+            }}
+          >
+            {card.icon && (
+              <span className="material-symbols-outlined text-sm" style={{ color: 'var(--d2-primary)' }}>
+                {card.icon}
+              </span>
+            )}
+            <span style={{ color: 'var(--d2-text-secondary)' }}>{card.label}:</span>
+            <span className="font-bold" style={{ color: 'var(--d2-text-main)' }}>
+              {card.value}
+            </span>
+          </div>
+        ))}
+      </div>
+    )
+  }
 
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3 mb-4 sm:mb-6">
@@ -213,7 +263,7 @@ function getCardsForTab(tab: TabType, chartData: any, computed?: any, birthData?
 }
 
 /** Dynamic client-side Prakriti calculation matching backend algorithm exactly */
-function getPrakriti(comp: any, chartData: any) {
+export function getPrakriti(comp: any, chartData: any) {
   if (comp?.prakriti?.dominant_dosha && typeof comp.prakriti.vata === 'number') {
     return comp.prakriti
   }

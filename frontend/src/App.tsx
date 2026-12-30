@@ -1,13 +1,15 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { BrowserRouter, Routes, Route, useNavigate, useLocation, Link, Navigate } from 'react-router-dom'
 import ChatPage from './pages/ChatPage'
 import LoginPage from './pages/LoginPage'
 import LandingPage from './pages/LandingPage'
+import { isAdminEmail } from './designs/registry'
 import PricingPage from './pages/PricingPage'
 import ContactPage from './pages/ContactPage'
 import PrivacyPage from './pages/PrivacyPage'
 import TermsPage from './pages/TermsPage'
 import { AuthProvider, useAuth } from './context/AuthContext'
+import { DesignProvider, useDesign } from './context/DesignContext'
 import RedeemPage from './pages/RedeemPage'
 import AdminCampaignsPage from './pages/AdminCampaignsPage'
 import RedeemMonitorDemoPage from './pages/RedeemMonitorDemoPage'
@@ -29,9 +31,10 @@ import NotFoundPage from './pages/NotFoundPage'
 // ─────────────────────────────────────────────
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
+  const { designReady } = useDesign()
   const location = useLocation()
 
-  if (loading) {
+  if (loading || !designReady) {
     return <AstroLoader message="Connecting to JyotishaSutra AI..." />
   }
 
@@ -54,12 +57,54 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, logout } = useAuth()
+  const { activeDesign } = useDesign()
   const [isExpertModalOpen, setIsExpertModalOpen] = useState(false)
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false)
+  const [activeHomeSection, setActiveHomeSection] = useState<'home' | 'features' | 'testimonials'>('home')
+  const moreMenuRef = useRef<HTMLDivElement>(null)
+  const isDesign2 = activeDesign === 'design_2'
 
-  // Scroll to top whenever the route changes
+  // Scroll to top whenever the route changes and close More menu
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
+    setIsMoreMenuOpen(false)
+    if (location.pathname !== '/') {
+      setActiveHomeSection('home')
+    }
   }, [location.pathname])
+
+  // Close More dropdown on outside click or Escape
+  useEffect(() => {
+    if (!isMoreMenuOpen) return
+    const handlePointerDown = (e: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setIsMoreMenuOpen(false)
+      }
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMoreMenuOpen(false)
+    }
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isMoreMenuOpen])
+
+  const scrollToHomeSection = (sectionId: 'features' | 'testimonials') => {
+    setActiveHomeSection(sectionId)
+    setIsMoreMenuOpen(false)
+    if (location.pathname !== '/') {
+      navigate('/')
+      setTimeout(
+        () => document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' }),
+        120
+      )
+    } else {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' })
+    }
+  }
 
   const navLink = (label: string, to: string) => (
     <Link
@@ -98,74 +143,189 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
 
       {/* ══════════════ TOP NAVIGATION BAR ══════════════ */}
       <nav className="sticky top-0 w-full z-50 backdrop-blur-md border-b border-outline-variant/60 bg-background/90">
-        <div className="flex justify-between items-center px-2.5 sm:px-6 md:px-10 py-2.5 sm:py-3.5 max-w-7xl mx-auto">
+        <div
+          className={`flex justify-between items-center px-2.5 sm:px-6 ${
+            isDesign2 ? 'md:px-6 xl:px-10 gap-2 lg:gap-4' : 'md:px-10'
+          } py-2.5 sm:py-3.5 max-w-7xl mx-auto`}
+        >
 
           {/* Logo */}
           <Link
             to={user ? '/dashboard' : '/'}
-            className="flex items-center gap-2 font-display text-base sm:text-xl md:text-2xl text-primary font-bold italic tracking-tight cursor-pointer no-underline whitespace-nowrap shrink-0 mr-1 sm:mr-0"
+            onClick={() => setActiveHomeSection('home')}
+            className={`flex items-center gap-2 font-display text-base sm:text-xl ${
+              isDesign2 ? 'xl:text-2xl' : 'md:text-2xl'
+            } text-primary font-bold italic tracking-tight cursor-pointer no-underline whitespace-nowrap shrink-0 mr-1 sm:mr-0`}
           >
             <img src="/logo.png" alt="JyotishaSutra AI Logo" className="w-7 h-7 sm:w-8 sm:h-8 object-contain rounded-xl shrink-0 animate-fade-in" />
             <span>JyotishaSutra AI</span>
           </Link>
 
           {/* Desktop links */}
-          <div className="hidden lg:flex items-center gap-3 xl:gap-6 shrink-0">
-            {navLink('Home', '/')}
-            <a
-              href="#features"
-              onClick={(e) => {
-                if (location.pathname !== '/') {
-                  e.preventDefault()
-                  navigate('/')
-                  setTimeout(
-                    () => document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' }),
-                    100
-                  )
-                }
-              }}
-              className="text-on-surface-variant font-semibold hover:text-primary transition-colors text-[11px] xl:text-xs tracking-[0.12em] xl:tracking-[0.15em] uppercase"
+          {isDesign2 ? (
+            <div
+              className="hidden lg:flex items-center gap-0.5 rounded-full border border-outline-variant bg-surface/95 p-1 shadow-xs shrink-0 relative"
+              aria-label="Primary Navigation"
             >
-              Features
-            </a>
-            <a
-              href="#testimonials"
-              onClick={(e) => {
-                if (location.pathname !== '/') {
-                  e.preventDefault()
-                  navigate('/')
-                  setTimeout(
-                    () => document.getElementById('testimonials')?.scrollIntoView({ behavior: 'smooth' }),
-                    100
+              <Link
+                to="/"
+                onClick={() => {
+                  setActiveHomeSection('home')
+                  setIsMoreMenuOpen(false)
+                  if (location.pathname === '/') {
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                  }
+                }}
+                className={`px-3.5 xl:px-4 py-1.5 rounded-full text-[13px] xl:text-sm whitespace-nowrap transition-all no-underline ${
+                  location.pathname === '/' && activeHomeSection === 'home'
+                    ? 'bg-primary text-white font-semibold shadow-xs'
+                    : 'text-on-surface-variant hover:text-primary font-medium'
+                }`}
+              >
+                Home
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => scrollToHomeSection('features')}
+                className={`px-3 xl:px-4 py-1.5 rounded-full text-[13px] xl:text-sm whitespace-nowrap transition-all cursor-pointer ${
+                  location.pathname === '/' && activeHomeSection === 'features'
+                    ? 'bg-primary text-white font-semibold shadow-xs'
+                    : 'text-on-surface-variant hover:text-primary font-medium'
+                }`}
+              >
+                Features
+              </button>
+
+              <button
+                type="button"
+                onClick={() => scrollToHomeSection('testimonials')}
+                className={`px-3 xl:px-4 py-1.5 rounded-full text-[13px] xl:text-sm whitespace-nowrap transition-all cursor-pointer ${
+                  location.pathname === '/' && activeHomeSection === 'testimonials'
+                    ? 'bg-primary text-white font-semibold shadow-xs'
+                    : 'text-on-surface-variant hover:text-primary font-medium'
+                }`}
+              >
+                Testimonials
+              </button>
+
+              <div className="relative" ref={moreMenuRef}>
+                {(() => {
+                  const isMoreRoute =
+                    location.pathname === '/pricing' ||
+                    location.pathname === '/contact' ||
+                    location.pathname.startsWith('/blogs')
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => setIsMoreMenuOpen((prev) => !prev)}
+                      aria-expanded={isMoreMenuOpen}
+                      aria-haspopup="menu"
+                      className={`inline-flex items-center gap-1 px-3 xl:px-4 py-1.5 rounded-full text-[13px] xl:text-sm whitespace-nowrap transition-all cursor-pointer ${
+                        isMoreRoute
+                          ? 'bg-primary text-white font-semibold shadow-xs'
+                          : 'text-on-surface-variant hover:text-primary font-medium'
+                      }`}
+                    >
+                      <span>More</span>
+                      <span
+                        className={`material-symbols-outlined text-[16px] leading-none transition-transform ${
+                          isMoreMenuOpen ? 'rotate-180' : ''
+                        }`}
+                      >
+                        expand_more
+                      </span>
+                    </button>
                   )
-                }
-              }}
-              className="text-on-surface-variant font-semibold hover:text-primary transition-colors text-[11px] xl:text-xs tracking-[0.12em] xl:tracking-[0.15em] uppercase"
-            >
-              Testimonials
-            </a>
-            {navLink('Pricing', '/pricing')}
-            {navLink('Contact', '/contact')}
-            {navLink('Blog', '/blogs')}
-          </div>
+                })()}
+
+                {isMoreMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full mt-2 w-44 rounded-2xl border border-outline-variant bg-surface p-1.5 shadow-lg z-50 flex flex-col gap-0.5"
+                  >
+                    {[
+                      { label: 'Pricing', to: '/pricing', active: location.pathname === '/pricing' },
+                      { label: 'Contact', to: '/contact', active: location.pathname === '/contact' },
+                      { label: 'Blog', to: '/blogs', active: location.pathname.startsWith('/blogs') },
+                    ].map((item) => (
+                      <Link
+                        key={item.to}
+                        to={item.to}
+                        role="menuitem"
+                        onClick={() => setIsMoreMenuOpen(false)}
+                        className={`px-3.5 py-2 rounded-xl text-sm whitespace-nowrap transition-colors no-underline ${
+                          item.active
+                            ? 'bg-primary-fixed/60 text-primary font-semibold'
+                            : 'text-on-surface-variant hover:bg-surface-variant hover:text-primary font-medium'
+                        }`}
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="hidden lg:flex items-center gap-3 xl:gap-6 shrink-0">
+              {navLink('Home', '/')}
+              <a
+                href="#features"
+                onClick={(e) => {
+                  if (location.pathname !== '/') {
+                    e.preventDefault()
+                    navigate('/')
+                    setTimeout(
+                      () => document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' }),
+                      100
+                    )
+                  }
+                }}
+                className="text-on-surface-variant font-semibold hover:text-primary transition-colors text-[11px] xl:text-xs tracking-[0.12em] xl:tracking-[0.15em] uppercase"
+              >
+                Features
+              </a>
+              <a
+                href="#testimonials"
+                onClick={(e) => {
+                  if (location.pathname !== '/') {
+                    e.preventDefault()
+                    navigate('/')
+                    setTimeout(
+                      () => document.getElementById('testimonials')?.scrollIntoView({ behavior: 'smooth' }),
+                      100
+                    )
+                  }
+                }}
+                className="text-on-surface-variant font-semibold hover:text-primary transition-colors text-[11px] xl:text-xs tracking-[0.12em] xl:tracking-[0.15em] uppercase"
+              >
+                Testimonials
+              </a>
+              {navLink('Pricing', '/pricing')}
+              {navLink('Contact', '/contact')}
+              {navLink('Blog', '/blogs')}
+            </div>
+          )}
 
           {/* CTA buttons */}
-          <div className="flex items-center gap-1.5 lg:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
             {/* Talk to Expert Button */}
             <button
               onClick={() => setIsExpertModalOpen(true)}
-              className="flex items-center justify-center gap-1 px-2.5 lg:px-3.5 py-1.5 lg:py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-[11px] lg:text-xs tracking-wider uppercase shadow-md transition-all cursor-pointer border border-amber-300 shrink-0"
+              className="flex items-center justify-center gap-1 px-2.5 lg:px-3 xl:px-3.5 py-1.5 lg:py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-[11px] lg:text-xs tracking-wider uppercase shadow-md transition-all cursor-pointer border border-amber-300 shrink-0"
               title="Talk to Expert"
             >
               <span className="material-symbols-outlined text-sm sm:text-base" style={{ fontVariationSettings: "'FILL' 1" }}>
                 support_agent
               </span>
-              <span className="hidden sm:inline">Talk to Expert</span>
+              <span className={isDesign2 ? 'hidden sm:inline lg:hidden xl:inline' : 'hidden sm:inline'}>Talk to Expert</span>
+              {isDesign2 && <span className="hidden lg:inline xl:hidden">Expert</span>}
             </button>
 
             {user ? (
               <>
-                {user.email === 'anmol dixit091@gmail.com' && (
+                {isAdminEmail(user.email) && (
                   <button
                     onClick={() => navigate('/admin/campaigns')}
                     className="text-amber-600 border border-amber-500/40 hover:bg-amber-500/10 px-2.5 lg:px-4 py-1.5 lg:py-2.5 text-[11px] lg:text-xs font-extrabold tracking-wider uppercase transition-all cursor-pointer rounded-xl whitespace-nowrap flex items-center gap-1.5"
@@ -370,7 +530,9 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppRoutes />
+        <DesignProvider>
+          <AppRoutes />
+        </DesignProvider>
       </AuthProvider>
     </BrowserRouter>
   )

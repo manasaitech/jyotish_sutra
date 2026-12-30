@@ -4,6 +4,8 @@ import type { UserProfile } from '../../types/profile'
 import TabChat, { type Message } from '../dashboard/TabChat'
 import { authenticatedFetch } from '../../utils/apiClient'
 import { readMatchingCache, writeMatchingCache } from '../../utils/matchingCache'
+import { useDesign } from '../../context/DesignContext'
+import KundliMatchingV2 from '../../designs/design_2/KundliMatchingV2'
 
 interface KundliMatchingViewProps {
   profiles: UserProfile[]
@@ -351,8 +353,81 @@ export default function KundliMatchingView({
     }
   }
 
+  const { activeDesign } = useDesign()
   const factors = matchResult?.ashtakoota?.factors || {}
   const totalScore = matchResult?.ashtakoota?.total_score || 0
+
+  const handleSelectProfile = (side: 'a' | 'b', profileId: string) => {
+    const chosen = profiles.find((p) => p.id === profileId)
+    if (side === 'a') {
+      setPersonA(buildStateFromProfile(chosen, DEFAULT_PERSON_A, 'profile'))
+    } else {
+      setPersonB(buildStateFromProfile(chosen, DEFAULT_PERSON_B, 'profile'))
+    }
+  }
+
+  const handleSwapPartners = () => {
+    const prevA = personA
+    const prevB = personB
+    setPersonA(prevB)
+    setPersonB(prevA)
+  }
+
+  if (activeDesign === 'design_2') {
+    return (
+      <>
+        <KundliMatchingV2
+          profiles={profiles}
+          personA={personA}
+          personB={personB}
+          onChangePersonA={setPersonA}
+          onChangePersonB={setPersonB}
+          onSelectProfile={handleSelectProfile}
+          onSwapPartners={handleSwapPartners}
+          onMatch={handleMatch}
+          loading={loading}
+          matchResult={matchResult}
+          aiReport={aiReport}
+          renderPlaceField={(side) => {
+            const target = side === 'a' ? personA : personB
+            const setter = side === 'a' ? setPersonA : setPersonB
+            return (
+              <BirthPlaceAutocompleteField
+                value={target.placeName}
+                latitude={target.latitude}
+                longitude={target.longitude}
+                placeholder={side === 'a' ? 'e.g., New Delhi, India' : 'e.g., Mumbai, India'}
+                onChangeText={(text) =>
+                  setter((prev) => ({
+                    ...prev,
+                    placeName: text,
+                    placeNeedsResolve: text.trim().length > 0,
+                  }))
+                }
+                onSelectPlace={(placeName, lat, lon) =>
+                  setter((prev) => ({
+                    ...prev,
+                    placeName,
+                    latitude: lat,
+                    longitude: lon,
+                    placeNeedsResolve: false,
+                  }))
+                }
+              />
+            )
+          }}
+        />
+        <TabChat
+          tab="matching"
+          tabName="Kundli Matching"
+          sessionId={sessionId}
+          messages={messages}
+          loading={loadingChat}
+          onSendMessage={handleSendMessage}
+        />
+      </>
+    )
+  }
 
   return (
     <div className="space-y-6 animate-fade-in-up">
@@ -859,7 +934,7 @@ function FactorCard({ title, pts, max, desc }: { title: string; pts: number; max
       </div>
       <div className="w-full h-1.5 bg-surface-variant rounded-full overflow-hidden mb-2">
         <div
-          className="h-full bg-gradient-to-r from-amber-500 to-orange-500 rounded-full transition-all"
+          className="h-full bg-primary rounded-full transition-all"
           style={{ width: `${percent}%` }}
         />
       </div>

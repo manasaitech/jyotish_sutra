@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import HeroKundliChart from '../components/landing/HeroKundliChart'
 import GocharaOrbits from '../components/landing/GocharaOrbits'
 import usePageSEO from '../hooks/usePageSEO'
+import { useDesign } from '../context/DesignContext'
 
 interface LandingPageProps {
   onGetStarted: () => void
@@ -9,6 +10,7 @@ interface LandingPageProps {
 
 export default function LandingPage({ onGetStarted }: LandingPageProps) {
   usePageSEO()
+  const { activeDesign } = useDesign()
   const [activeIndex, setActiveIndex] = useState(0)
 
   const testimonials = [
@@ -84,7 +86,8 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
                 <span
                   className="not-italic font-extrabold uppercase tracking-tighter"
                   style={{
-                    background: 'linear-gradient(90deg, #E67E22 0%, #C89B3C 50%, #E67E22 100%)',
+                    background:
+                      'linear-gradient(90deg, var(--color-primary) 0%, var(--color-primary-container) 50%, var(--color-primary) 100%)',
                     backgroundSize: '200% auto',
                     WebkitBackgroundClip: 'text',
                     WebkitTextFillColor: 'transparent',
@@ -107,7 +110,7 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
                 <button
                   onClick={onGetStarted}
                   className="bg-primary text-white px-5 sm:px-10 py-3.5 sm:py-5 text-xs sm:text-base tracking-[0.12em] uppercase hover:bg-primary-container transition-all flex items-center justify-center gap-2 sm:gap-3 cursor-pointer font-semibold rounded-xl sm:rounded-none w-full sm:w-auto"
-                  style={{ boxShadow: '0 10px 40px -10px rgba(230, 126, 34, 0.15)' }}
+                  style={{ boxShadow: 'var(--shadow-primary-soft, 0 10px 40px -10px rgba(230, 126, 34, 0.15))' }}
                 >
                   Start Your Journey
                   <span className="material-symbols-outlined text-base sm:text-xl">auto_awesome</span>
@@ -126,7 +129,7 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
 
             {/* Animated Kundli Chart Visual */}
             <div className="flex justify-center items-center relative max-w-[280px] xs:max-w-xs sm:max-w-sm md:max-w-none mx-auto w-full mt-4 md:mt-0">
-              <HeroKundliChart />
+              <HeroKundliChart variant={activeDesign === 'design_2' ? 'design_2' : 'design_1'} />
             </div>
           </div>
         </section>
@@ -212,7 +215,10 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
                     {/* Separate individual testimonial card */}
                     <div
                       className="relative bg-surface p-6 sm:p-10 text-center flex flex-col gap-5 sm:gap-6 mx-auto max-w-2xl rounded-2xl"
-                      style={{ border: '1.5px solid #E9DFC8', boxShadow: '0 10px 30px -10px rgba(230, 126, 34, 0.12)' }}
+                      style={{
+                        border: '1.5px solid var(--color-outline-variant)',
+                        boxShadow: 'var(--shadow-primary-soft, 0 10px 30px -10px rgba(230, 126, 34, 0.12))',
+                      }}
                     >
                       {/* Quote Badge for each card */}
                       <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-8 h-8 bg-primary text-white flex items-center justify-center rounded-full shadow-sm">
@@ -270,7 +276,7 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
             className="max-w-4xl mx-auto border border-outline-variant p-8 sm:p-12 md:p-16 text-center relative overflow-hidden"
             style={{
               background: 'var(--gradient-free)',
-              boxShadow: '0 10px 40px -10px rgba(230, 126, 34, 0.15)',
+              boxShadow: 'var(--shadow-primary-soft, 0 10px 40px -10px rgba(230, 126, 34, 0.15))',
             }}
           >
             <div className="absolute top-0 right-0 w-48 h-48 bg-primary/5 rounded-full -translate-y-1/2 translate-x-1/2" />
@@ -286,7 +292,7 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
               <button
                 onClick={onGetStarted}
                 className="bg-primary text-white px-8 sm:px-16 py-4 sm:py-6 text-base sm:text-lg tracking-[0.15em] uppercase hover:bg-primary-container transition-all w-full sm:w-auto cursor-pointer font-semibold"
-                style={{ boxShadow: '0 10px 40px -10px rgba(230, 126, 34, 0.15)' }}
+                style={{ boxShadow: 'var(--shadow-primary-soft, 0 10px 40px -10px rgba(230, 126, 34, 0.15))' }}
               >
                 Create Your Profile
               </button>
