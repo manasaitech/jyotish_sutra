@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import Navbar from '../components/layout/Navbar'
 import Footer from '../components/layout/Footer'
 import WebinarBannerStrip from '../components/layout/WebinarBannerStrip'
 import BirthDetailsForm, { type BirthData } from '../components/chat/BirthDetailsForm'
 import ComputingCard from '../components/chat/ComputingCard'
+import KnowYour2027Experience from '../components/year2027/KnowYour2027Experience'
+import type { Year2027FormSubmitPayload } from '../components/year2027/Year2027OnboardingForm'
 
 import AssistantMessage from '../components/chat/AssistantMessage'
 import DashboardPage from './DashboardPage'
@@ -32,7 +34,9 @@ const API_BASE_URL =
 
 export default function ChatPage() {
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { tab } = useParams<{ tab?: string }>()
+  const is2027Route = ['2027', 'year-2027', 'year_2027'].includes((tab || '').toLowerCase())
+  const { user, loading: authLoading } = useAuth()
   const [sessionId] = useState(() => {
     const saved = localStorage.getItem('jyotishasutra_persistent_session')
     if (saved) return saved
@@ -42,6 +46,7 @@ export default function ChatPage() {
   })
   const [step, setStep] = useState<ChatStep>('loading')
   const [showProfile, setShowProfile] = useState(false)
+  const [stayIn2027Wizard, setStayIn2027Wizard] = useState(false)
 
   // Multi-profile state
   const [profiles, setProfiles] = useState<UserProfile[]>([])
@@ -364,6 +369,75 @@ export default function ChatPage() {
     }
   }
 
+  useEffect(() => {
+    if (!is2027Route && stayIn2027Wizard) {
+      setStayIn2027Wizard(false)
+    }
+  }, [is2027Route, stayIn2027Wizard])
+
+  // Save birth details collected from the 3-step 2027 onboarding wizard into the user's Kundli profile without unmounting the 2027 view
+  const handleSave2027BirthProfile = async (payload: Year2027FormSubmitPayload) => {
+    if (!user?.uid) return
+    setStayIn2027Wizard(true)
+
+    const birthInfo: BirthData = {
+      fullName: payload.full_name,
+      dateOfBirth: payload.dob,
+      timeOfBirth: payload.tob,
+      placeName: payload.place_name,
+      latitude: payload.latitude,
+      longitude: payload.longitude,
+      gender: 'male',
+      mode: payload.unknown_time ? 'partial' : 'exact',
+      timeSlot: payload.unknown_time ? 'unknown' : 'exact',
+    }
+
+    try {
+      const chartRes = await authenticatedFetch(`${API_BASE_URL}/api/chart`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: payload.full_name,
+          date_str: payload.dob,
+          time_str: payload.tob,
+          latitude: payload.latitude,
+          longitude: payload.longitude,
+          session_id: sessionId,
+          user_id: user.uid,
+          mode: payload.unknown_time ? 'partial' : 'exact',
+          time_slot: payload.unknown_time ? 'unknown' : 'exact',
+        }),
+      })
+
+      if (chartRes.ok) {
+        const resData = await chartRes.json()
+        const chart = resData.natal || resData
+        const newProfile: UserProfile = {
+          id: user.uid,
+          name: payload.full_name,
+          relationship: 'Self',
+          birthData: birthInfo,
+          chartData: chart,
+          computed: resData.computed || chart?.computed,
+          createdAt: new Date().toISOString(),
+        }
+        const updated = saveProfile(newProfile)
+        setProfiles(updated)
+        setActiveId(user.uid)
+        setActiveProfileId(user.uid)
+        setBirthData(birthInfo)
+        setChartData(chart)
+      }
+    } catch (err) {
+      console.warn('[ChatPage] Background profile save from 2027 onboarding failed:', err)
+    }
+  }
+
+  // Enforce real sign-in first when someone visits /dashboard/2027 directly without signing in
+  if (!authLoading && is2027Route && !user) {
+    return <Navigate to="/login?redirect=%2Fdashboard%2F2027" replace />
+  }
+
   // Render Profile Page if user clicked Profile
   // -----------------------------------------------------------------------
   if (showProfile) {
@@ -395,9 +469,9 @@ export default function ChatPage() {
   }
 
   // -----------------------------------------------------------------------
-  // Render Dashboard Page if Chart Ready
+  // Render Dashboard Page if Chart Ready (unless user is mid-onboarding on /dashboard/2027)
   // -----------------------------------------------------------------------
-  if (step === 'ready' && chartData && activeId) {
+  if (step === 'ready' && chartData && activeId && !(is2027Route && stayIn2027Wizard)) {
     return (
       <DashboardPage
         key={activeId}
@@ -412,6 +486,40 @@ export default function ChatPage() {
         onOpenProfile={() => setShowProfile(true)}
         onOpenPricing={() => navigate('/pricing')}
       />
+    )
+  }
+
+  if (step !== 'loading' && is2027Route && (step === 'welcome' || stayIn2027Wizard)) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col">
+        <WebinarBannerStrip />
+        <Navbar
+          profiles={profiles}
+          activeProfileId={activeId || undefined}
+          onOpenProfile={() => setShowProfile(true)}
+          onOpenPricing={() => navigate('/pricing')}
+        />
+        <main className="flex-1 py-6 sm:py-10 px-4 sm:px-6">
+          <div className="max-w-6xl mx-auto mb-3 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setStayIn2027Wizard(false)
+                navigate('/dashboard')
+              }}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-sm">arrow_back</span>
+              <span>Back to Dashboard</span>
+            </button>
+          </div>
+          <KnowYour2027Experience
+            apiBaseUrl={API_BASE_URL}
+            onCaptureBirthDetails={handleSave2027BirthProfile}
+          />
+        </main>
+        <Footer />
+      </div>
     )
   }
 

@@ -91,6 +91,7 @@ interface KnowYour2027ExperienceProps {
   dashboardProfiles?: UserProfile[]
   activeProfileId?: string
   embeddedInDashboard?: boolean
+  onCaptureBirthDetails?: (payload: Year2027FormSubmitPayload) => Promise<void> | void
 }
 
 const CALC_STEPS = [
@@ -182,6 +183,7 @@ export default function KnowYour2027Experience({
   dashboardProfiles = EMPTY_PROFILES,
   activeProfileId,
   embeddedInDashboard = false,
+  onCaptureBirthDetails,
 }: KnowYour2027ExperienceProps) {
   const { user, loading: authLoading, grantYear2027Access } = useAuth()
   const { activeDesign } = useDesign()
@@ -225,7 +227,7 @@ export default function KnowYour2027Experience({
   const [focusArea, setFocusArea] = useState<string>('all')
   const [useCustomForm, setUseCustomForm] = useState(false)
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1)
-  const [formDraft, setFormDraft] = useState<Partial<Year2027FormSubmitPayload> | null>(null)
+  const [formDraft, setFormDraft] = useState<Year2027FormSubmitPayload | null>(null)
   const [hydratingProfile, setHydratingProfile] = useState(false)
 
   const lastAppliedSigRef = useRef<string>('')
@@ -817,8 +819,10 @@ export default function KnowYour2027Experience({
         setCanGenerateNew(true)
         setCreditsRemaining(Number(orderData.credits_remaining ?? 1))
         setUnlockingPayment(false)
-        if (guestPayloadOnSuccess) {
-          await executeReportRequest(guestPayloadOnSuccess, orderData.guest_token || existingGuestToken)
+        const payloadToRun: Year2027FormSubmitPayload | null =
+          guestPayloadOnSuccess || (!openFamilyFormOnSuccess ? formDraft : null)
+        if (payloadToRun) {
+          await executeReportRequest(payloadToRun, orderData.guest_token || existingGuestToken)
           return
         }
         if (openFamilyFormOnSuccess) {
@@ -940,8 +944,10 @@ export default function KnowYour2027Experience({
             setHasAccess(true)
             setCanGenerateNew(true)
             setCreditsRemaining(Number(verifyData.credits_remaining ?? 1))
-            if (guestPayloadOnSuccess) {
-              await executeReportRequest(guestPayloadOnSuccess, verifyData.guest_token)
+            const payloadToRun: Year2027FormSubmitPayload | null =
+              guestPayloadOnSuccess || (!openFamilyFormOnSuccess ? formDraft : null)
+            if (payloadToRun) {
+              await executeReportRequest(payloadToRun, verifyData.guest_token)
               return
             }
             if (openFamilyFormOnSuccess) {
@@ -975,12 +981,18 @@ export default function KnowYour2027Experience({
 
   const handleSubmit = async (payload: Year2027FormSubmitPayload) => {
     setFormDraft(payload)
+    setUseCustomForm(false)
     if (payload.email) {
       setGuestEmail(payload.email)
     }
-    if (!user && !canGenerateNew) {
-      setGuestCheckoutPending(payload)
-      await handleUnlockYear2027(false, payload)
+    if (onCaptureBirthDetails) {
+      await onCaptureBirthDetails(payload)
+    }
+    if (!hasAccess && !canGenerateNew) {
+      if (!user) {
+        setGuestCheckoutPending(payload)
+        await handleUnlockYear2027(false, payload)
+      }
       return
     }
     await executeReportRequest(payload)
@@ -1169,7 +1181,7 @@ export default function KnowYour2027Experience({
     )
   }
 
-  if (!hasAccess && user) {
+  if (!hasAccess && user && (Boolean(activeSavedProfile) || Boolean(formDraft)) && !useCustomForm) {
     const payCardBg = isBento ? 'var(--d2-tile-gold-bg)' : '#FFFBEB'
     const payBorder = isBento ? 'var(--d2-accent-border)' : '#F59E0B'
     const payInk = isBento ? 'var(--d2-text-main)' : '#1E293B'
@@ -1265,6 +1277,32 @@ export default function KnowYour2027Experience({
                   : `Unlock your personalized 2027 Kundli forecast & 8-page PDF for a one-time ₹${YEAR_2027_PRICE_INR} pass (open free for Standard & Pro plans). Inspect or download the free sample PDF right beside this card.`}
               </p>
             </div>
+
+            {(formDraft?.full_name || activeSavedProfile?.birthData?.dateOfBirth) && (
+              <div className="bg-white/95 rounded-2xl px-3.5 py-2.5 border border-black/5 flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <div className="font-extrabold truncate" style={{ color: payInk }}>
+                    {formDraft?.full_name || activeSavedProfile?.birthData?.fullName || activeSavedProfile?.name}
+                  </div>
+                  <div className="text-[11px] font-medium text-slate-500 truncate">
+                    {(formDraft?.dob || activeSavedProfile?.birthData?.dateOfBirth)} ·{' '}
+                    {(formDraft?.tob || activeSavedProfile?.birthData?.timeOfBirth || '12:00')} ·{' '}
+                    {(formDraft?.place_name || activeSavedProfile?.birthData?.placeName || 'Saved Location')}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUseCustomForm(true)
+                    setWizardStep(1)
+                  }}
+                  className="text-[11px] font-extrabold underline shrink-0 cursor-pointer"
+                  style={{ color: payBtnBg }}
+                >
+                  {lang === 'hinglish' ? 'Edit' : 'Edit'}
+                </button>
+              </div>
+            )}
 
             <div className="bg-white/95 rounded-2xl p-4 border border-black/5 space-y-2.5">
               <div className="flex items-baseline justify-between border-b border-slate-100 pb-2.5">
@@ -1841,13 +1879,17 @@ export default function KnowYour2027Experience({
         onStepChange={setWizardStep}
         requireEmail={!user && !canGenerateNew}
         submitLabel={
-          !user && !canGenerateNew
-            ? lang === 'hinglish'
-              ? `₹${YEAR_2027_PRICE_INR} Pay Karein & Report Dekhein →`
-              : `Proceed to Pay ₹${YEAR_2027_PRICE_INR} & See Report →`
+          !hasAccess && !canGenerateNew
+            ? user
+              ? lang === 'hinglish'
+                ? 'Aage Badhein (2027 Report Unlock / Sample) →'
+                : 'Continue to 2027 Forecast →'
+              : lang === 'hinglish'
+                ? `₹${YEAR_2027_PRICE_INR} Pay Karein & Report Dekhein →`
+                : `Proceed to Pay ₹${YEAR_2027_PRICE_INR} & See Report →`
             : undefined
         }
-        onOpenSamplePreview={!hasAccess && !user ? () => setIsSampleModalOpen(true) : undefined}
+        onOpenSamplePreview={!hasAccess ? () => setIsSampleModalOpen(true) : undefined}
         onBackToSaved={
           cachedReports.length > 0
             ? () => {
