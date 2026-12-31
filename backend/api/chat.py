@@ -1,3 +1,4 @@
+from typing import Optional
 from fastapi import APIRouter, HTTPException, Depends
 from models.request import ChatRequest
 from models.response import ChatResponse
@@ -11,7 +12,7 @@ from services.prompts.horoscope import build_horoscope_prompt
 from services.prompts.geeta import build_geeta_prompt, assemble_unified_prompt, classify_intent
 from services.prompts.financial import is_financial_query, get_financial_system_prompt
 from services.llm.factory import LLMFactory
-from core.auth import require_current_user
+from core.auth import get_current_user
 from db import SessionLocal
 from db.models.identity import User
 
@@ -27,18 +28,22 @@ router = APIRouter()
 rag_pipeline = BG16Pipeline()
 
 @router.post("/chat", response_model=ChatResponse)
-def handle_chat(req: ChatRequest, current_user: dict = Depends(require_current_user)):
+def handle_chat(req: ChatRequest, current_user: Optional[dict] = Depends(get_current_user)):
     try:
-        firebase_uid = current_user.get("uid")
-        db = SessionLocal()
-        try:
-            db_user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
-            if not db_user:
-                raise HTTPException(status_code=404, detail="User not synchronized")
-            if not req.user_id:
-                req.user_id = str(db_user.id)
-        finally:
-            db.close()
+        is_guest = current_user is None
+        if current_user:
+            firebase_uid = current_user.get("uid")
+            db = SessionLocal()
+            try:
+                db_user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
+                if not db_user:
+                    raise HTTPException(status_code=404, detail="User not synchronized")
+                if not req.user_id:
+                    req.user_id = str(db_user.id)
+            finally:
+                db.close()
+        else:
+            req.user_id = req.user_id or f"guest_{req.session_id}"
 
         chart_data, birth_details = resolve_chart_data(
             session_id=req.session_id,
@@ -48,7 +53,7 @@ def handle_chat(req: ChatRequest, current_user: dict = Depends(require_current_u
         )
 
         session = session_store.get_session(req.session_id)
-        history = chat_store.get_history(req.session_id)
+        history = session.setdefault("guest_chat_history", []) if is_guest else chat_store.get_history(req.session_id)
 
         # Check if the exact prompt was already asked in this session to prevent duplicate LLM calls
         if len(history) > 0:
@@ -141,16 +146,24 @@ def handle_chat(req: ChatRequest, current_user: dict = Depends(require_current_u
         latency_ms = int((time.time() - start_time) * 1000)
         response_text = append_trust_note(response_text)
         
-        # Log to AI Analytics
-        log_ai_request_to_db(req.user_id, req.session_id, user_prompt, response_text, latency_ms)
-        
+        # Log to AI Analytics (authenticated users)
+        if not is_guest:
+            log_ai_request_to_db(req.user_id, req.session_id, user_prompt, response_text, latency_ms)
+
         # 7. Save chat turn to session history
-        chat_store.add_message(req.session_id, req.user_id, "user", req.message)
-        chat_store.add_message(req.session_id, req.user_id, "assistant", response_text, latency_ms=latency_ms)
-        
+        if is_guest:
+            guest_history = session.setdefault("guest_chat_history", [])
+            guest_history.append({"role": "user", "content": req.message})
+            guest_history.append({"role": "assistant", "content": response_text})
+            session_count = len(guest_history)
+        else:
+            chat_store.add_message(req.session_id, req.user_id, "user", req.message)
+            chat_store.add_message(req.session_id, req.user_id, "assistant", response_text, latency_ms=latency_ms)
+            session_count = len(chat_store.get_history(req.session_id))
+
         return {
             "response": response_text,
-            "session_count": len(chat_store.get_history(req.session_id))
+            "session_count": session_count
         }
         
     except Exception as e:

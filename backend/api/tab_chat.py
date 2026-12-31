@@ -5,6 +5,7 @@ Handles domain-specific chat by selecting the appropriate system prompt
 and context builder based on the active tab.
 """
 import re
+from typing import Optional
 from fastapi import APIRouter, HTTPException, Depends
 from models.request import TabChatRequest
 from models.response import ChatResponse
@@ -14,7 +15,7 @@ from services.astrology.chart_resolver import resolve_chart_data
 from services.rag.bg_16 import BG16Pipeline
 from services.prompts.tabs import get_tab_system_prompt, build_tab_context
 from services.llm.factory import LLMFactory
-from core.auth import require_current_user
+from core.auth import get_current_user
 from db import SessionLocal
 from db.models.identity import User, UserPreference
 from sqlalchemy.orm.attributes import flag_modified
@@ -29,18 +30,22 @@ rag_pipeline = BG16Pipeline()
 
 
 @router.post("/tab-chat", response_model=ChatResponse)
-def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_current_user)):
+def handle_tab_chat(req: TabChatRequest, current_user: Optional[dict] = Depends(get_current_user)):
     try:
-        firebase_uid = current_user.get("uid")
-        db = SessionLocal()
-        try:
-            db_user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
-            if not db_user:
-                raise HTTPException(status_code=404, detail="User not synchronized")
-            if not req.user_id:
-                req.user_id = str(db_user.id)
-        finally:
-            db.close()
+        firebase_uid = current_user.get("uid") if current_user else None
+        is_guest = current_user is None
+        if current_user:
+            db = SessionLocal()
+            try:
+                db_user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
+                if not db_user:
+                    raise HTTPException(status_code=404, detail="User not synchronized")
+                if not req.user_id:
+                    req.user_id = str(db_user.id)
+            finally:
+                db.close()
+        else:
+            req.user_id = req.user_id or f"guest_{req.session_id}"
 
         chart_data, birth_details = resolve_chart_data(
             session_id=req.session_id,
@@ -67,10 +72,10 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
             except Exception as match_err:
                 print(f"[TabChat] Kundli matching resolution warning: {match_err}")
 
-        print(f"[TabChat] Incoming request: tab={req.tab}, is_initial={req.is_initial}, message={req.message}")
+        print(f"[TabChat] Incoming request: tab={req.tab}, is_initial={req.is_initial}, guest={is_guest}, message={req.message}")
         session = session_store.get_session(req.session_id)
         from services.memory.chat_store import chat_store
-        history = chat_store.get_history(req.session_id)
+        history = session.setdefault("guest_chat_history", []) if is_guest else chat_store.get_history(req.session_id)
 
         if not chart_data:
             return {
@@ -109,19 +114,22 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
             or (req.is_initial is None and (req.message.startswith("Provide a detailed") or len(history) == 0))
         )
 
-        # 1. Fetch current prediction usage and tier from the database
+        # 1. Fetch current prediction usage and tier
         prediction_count = 0
         user_tier = "free"
-        db = SessionLocal()
-        try:
-            db_user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
-            if db_user:
-                prefs = db.query(UserPreference).filter(UserPreference.user_id == db_user.id).first()
-                if prefs and prefs.custom_settings:
-                    prediction_count = prefs.custom_settings.get("prediction_requests_used", 0)
-                user_tier = get_user_subscription_tier(db, db_user.id)
-        finally:
-            db.close()
+        if is_guest:
+            prediction_count = int(session.get("guest_prediction_count") or 0)
+        else:
+            db = SessionLocal()
+            try:
+                db_user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
+                if db_user:
+                    prefs = db.query(UserPreference).filter(UserPreference.user_id == db_user.id).first()
+                    if prefs and prefs.custom_settings:
+                        prediction_count = prefs.custom_settings.get("prediction_requests_used", 0)
+                    user_tier = get_user_subscription_tier(db, db_user.id)
+            finally:
+                db.close()
 
         # 2. Check if the exact user prompt was already asked in this session to prevent duplicate LLM calls
         if len(history) > 0:
@@ -145,27 +153,36 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
 
         if not is_exempt and FREE_PREDICTION_LIMIT_ENABLED and user_tier == "free":
             if prediction_count >= 3:
+                limit_msg = (
+                    "You've used your 3 free guest predictions. Sign in or create a free account to continue exploring JyotishaSutra AI."
+                    if is_guest
+                    else "You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra."
+                )
                 raise HTTPException(
                     status_code=403,
-                    detail="You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra."
+                    detail=limit_msg,
                 )
 
-            # Increment and commit query consumption
-            db = SessionLocal()
-            try:
-                db_user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
-                if db_user:
-                    prefs = db.query(UserPreference).filter(UserPreference.user_id == db_user.id).first()
-                    if prefs:
-                        if not prefs.custom_settings:
-                            prefs.custom_settings = {}
-                        prediction_count += 1
-                        prefs.custom_settings["prediction_requests_used"] = prediction_count
-                        flag_modified(prefs, "custom_settings")
-                        db.commit()
-                        print(f"[Prediction Counter] Incremented count to {prediction_count} for user {db_user.email}")
-            finally:
-                db.close()
+            if is_guest:
+                prediction_count += 1
+                session["guest_prediction_count"] = prediction_count
+            else:
+                # Increment and commit query consumption
+                db = SessionLocal()
+                try:
+                    db_user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
+                    if db_user:
+                        prefs = db.query(UserPreference).filter(UserPreference.user_id == db_user.id).first()
+                        if prefs:
+                            if not prefs.custom_settings:
+                                prefs.custom_settings = {}
+                            prediction_count += 1
+                            prefs.custom_settings["prediction_requests_used"] = prediction_count
+                            flag_modified(prefs, "custom_settings")
+                            db.commit()
+                            print(f"[Prediction Counter] Incremented count to {prediction_count} for user {db_user.email}")
+                finally:
+                    db.close()
 
         # Construct granular tab key for precise persistent history restoration
         full_tab = req.tab
@@ -275,24 +292,33 @@ def handle_tab_chat(req: TabChatRequest, current_user: dict = Depends(require_cu
         latency_ms = int((time.time() - start_time) * 1000)
         response_text = append_trust_note(response_text)
 
-        # Log to AI Analytics
-        try:
-            from api.chat import log_ai_request_to_db
-            log_ai_request_to_db(req.user_id, req.session_id, user_prompt, response_text, latency_ms)
-        except Exception as e:
-            print(f"[TabChat] Failed to log prose analytics: {e}")
+        # Log to AI Analytics (authenticated users)
+        if not is_guest:
+            try:
+                from api.chat import log_ai_request_to_db
+                log_ai_request_to_db(req.user_id, req.session_id, user_prompt, response_text, latency_ms)
+            except Exception as e:
+                print(f"[TabChat] Failed to log prose analytics: {e}")
 
         # Save chat turn to session history with full_tab key (only if not an error response)
         from api.prediction_history import is_error_message
         if not is_error_message(response_text):
-            chat_store.add_message(req.session_id, req.user_id, "user", req.message, metadata={"tab": full_tab}, tab_context=full_tab)
-            chat_store.add_message(req.session_id, req.user_id, "assistant", response_text, latency_ms=latency_ms, metadata={"tab": full_tab}, tab_context=full_tab)
+            if is_guest:
+                guest_history = session.setdefault("guest_chat_history", [])
+                guest_history.append({"role": "user", "content": req.message, "metadata": {"tab": full_tab}})
+                guest_history.append({"role": "assistant", "content": response_text, "metadata": {"tab": full_tab}})
+                session_count = len(guest_history)
+            else:
+                chat_store.add_message(req.session_id, req.user_id, "user", req.message, metadata={"tab": full_tab}, tab_context=full_tab)
+                chat_store.add_message(req.session_id, req.user_id, "assistant", response_text, latency_ms=latency_ms, metadata={"tab": full_tab}, tab_context=full_tab)
+                session_count = len(chat_store.get_history(req.session_id))
         else:
             print(f"[TabChat] Skipping chat persistence for failed error response: {response_text[:100]}")
+            session_count = len(session.get("guest_chat_history", [])) if is_guest else len(chat_store.get_history(req.session_id))
 
         return {
             "response": response_text,
-            "session_count": len(chat_store.get_history(req.session_id)),
+            "session_count": session_count,
             "prediction_requests_used": prediction_count,
         }
 

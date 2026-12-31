@@ -28,10 +28,16 @@ import AstroLoader from './components/layout/AstroLoader'
 import NotFoundPage from './pages/NotFoundPage'
 
 // ─────────────────────────────────────────────
-// Auth guard — redirects unauthenticated users to /login
+// Auth guard — allows authenticated users (and optionally guests on dashboard routes)
 // ─────────────────────────────────────────────
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth()
+function ProtectedRoute({
+  children,
+  allowGuest = false,
+}: {
+  children: React.ReactNode
+  allowGuest?: boolean
+}) {
+  const { user, isGuest, loading } = useAuth()
   const { designReady } = useDesign()
   const location = useLocation()
 
@@ -39,7 +45,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     return <AstroLoader message="Connecting to JyotishaSutra AI..." />
   }
 
-  if (!user) {
+  if (!user && !(allowGuest && isGuest)) {
     const redirectUrl = encodeURIComponent(location.pathname + location.search)
     return <Navigate to={`/login?redirect=${redirectUrl}`} replace />
   }
@@ -57,7 +63,7 @@ import WebinarBannerStrip from './components/layout/WebinarBannerStrip'
 function PublicLayout({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { user, logout } = useAuth()
+  const { user, isGuest, enterGuestMode, logout } = useAuth()
   const { activeDesign } = useDesign()
   const [isExpertModalOpen, setIsExpertModalOpen] = useState(false)
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false)
@@ -394,6 +400,18 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
             ) : (
               <>
                 <button
+                  onClick={() => {
+                    enterGuestMode()
+                    navigate('/dashboard')
+                  }}
+                  className={`text-on-surface-variant hover:text-primary border border-outline-variant hover:border-primary/40 px-2.5 lg:px-3.5 py-1.5 lg:py-2.5 text-[11px] lg:text-xs font-semibold tracking-wider uppercase transition-all cursor-pointer bg-transparent ${
+                    isDesign2 ? 'rounded-full' : 'rounded-xl'
+                  } whitespace-nowrap hidden sm:inline-flex items-center gap-1`}
+                  title="Explore dashboard without creating an account"
+                >
+                  {isGuest ? 'Guest Dashboard' : 'Try as Guest'}
+                </button>
+                <button
                   onClick={handleSignIn}
                   className={`text-primary border border-primary/45 hover:bg-primary-fixed/30 px-2.5 lg:px-4 py-1.5 lg:py-2.5 text-[11px] lg:text-xs font-semibold tracking-wider uppercase transition-all cursor-pointer bg-transparent ${
                     isDesign2 ? 'rounded-full' : 'rounded-xl'
@@ -460,7 +478,7 @@ function AppRoutes() {
       <Route
         path="/dashboard"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute allowGuest>
             <ChatPage />
           </ProtectedRoute>
         }
@@ -468,7 +486,7 @@ function AppRoutes() {
       <Route
         path="/dashboard/:tab"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute allowGuest>
             <ChatPage />
           </ProtectedRoute>
         }
@@ -531,7 +549,10 @@ function AppRoutes() {
         path="/pricing"
         element={
           <PublicLayout>
-            <PricingPage onNavigateBack={() => navigate('/')} />
+            <PricingPage
+              onNavigateBack={() => navigate('/')}
+              onSignIn={() => navigate('/login?redirect=/pricing')}
+            />
           </PublicLayout>
         }
       />

@@ -3,6 +3,7 @@
  * Replaces the old Navbar dropdown with a premium, feature-rich profile section.
  */
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import type { UserProfile } from '../types/profile'
 import { useAuth } from '../context/AuthContext'
 import { useDesign } from '../context/DesignContext'
@@ -32,7 +33,8 @@ export default function ProfilePage({
   onNavigateBack,
   onEditProfileDetails,
 }: ProfilePageProps) {
-  const { user, logout, updateAccountProfile } = useAuth()
+  const navigate = useNavigate()
+  const { user, isGuest, logout, exitGuestMode, updateAccountProfile } = useAuth()
   const { activeDesign } = useDesign()
   const isDesign2 = isBentoDesign(activeDesign)
   const { theme, toggleTheme } = useTheme()
@@ -107,14 +109,14 @@ export default function ProfilePage({
             {/* Avatar */}
             <div className="shrink-0">
               <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white text-3xl font-bold shadow-md">
-                {getInitials(user?.displayName || user?.email || 'U')}
+                {getInitials(user?.displayName || user?.email || (isGuest ? 'Guest' : 'U'))}
               </div>
             </div>
 
             {/* User Info */}
             <div className="flex-1 min-w-0 space-y-2">
-              {/* Name (Editable) */}
-              {isEditingName ? (
+              {/* Name (Editable for signed-in users) */}
+              {isEditingName && user ? (
                 <div className="flex items-center gap-1.5 max-w-full">
                   <input
                     type="text"
@@ -143,28 +145,48 @@ export default function ProfilePage({
                   </button>
                 </div>
               ) : (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-xl font-bold text-on-surface truncate">
-                    {user?.displayName || 'Seeker'}
+                    {user?.displayName || (isGuest ? 'Guest Explorer' : 'Seeker')}
                   </h2>
-                  <button
-                    onClick={() => {
-                      setEditNameValue(user?.displayName || 'Seeker')
-                      setIsEditingName(true)
-                    }}
-                    className="text-on-surface-variant/60 hover:text-primary transition-colors cursor-pointer flex items-center justify-center shrink-0 p-1 rounded-lg hover:bg-surface-variant/40"
-                    title="Edit display name"
-                  >
-                    <span className="material-symbols-outlined text-base">edit</span>
-                  </button>
+                  {!user && isGuest && (
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                      Guest Mode
+                    </span>
+                  )}
+                  {user && (
+                    <button
+                      onClick={() => {
+                        setEditNameValue(user.displayName || 'Seeker')
+                        setIsEditingName(true)
+                      }}
+                      className="text-on-surface-variant/60 hover:text-primary transition-colors cursor-pointer flex items-center justify-center shrink-0 p-1 rounded-lg hover:bg-surface-variant/40"
+                      title="Edit display name"
+                    >
+                      <span className="material-symbols-outlined text-base">edit</span>
+                    </button>
+                  )}
                 </div>
               )}
 
               {/* Email */}
               <div className="flex items-center gap-2 text-on-surface-variant">
                 <span className="material-symbols-outlined text-sm">mail</span>
-                <span className="text-sm truncate">{user?.email || 'Not available'}</span>
+                <span className="text-sm truncate">
+                  {user?.email || (isGuest ? 'Guest session · Saved on this browser' : 'Not available')}
+                </span>
               </div>
+
+              {!user && isGuest && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/login?redirect=/dashboard')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary/90 transition-colors shadow-xs cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-sm">login</span>
+                  <span>Sign In to Save Permanently</span>
+                </button>
+              )}
 
               {/* Member Since */}
               <div className="flex items-center gap-2 text-on-surface-variant">
@@ -427,15 +449,28 @@ export default function ProfilePage({
           </button>
         </section>
 
-        {/* ─── Sign Out ─── */}
+        {/* ─── Sign Out / Exit Guest Mode ─── */}
         <section className="animate-fade-in-up delay-500">
-          <button
-            onClick={logout}
-            className="w-full flex items-center justify-center gap-2.5 py-3.5 px-4 bg-surface border border-red-200 hover:border-red-400 hover:bg-red-50 text-red-600 rounded-2xl text-sm font-bold transition-all cursor-pointer shadow-xs"
-          >
-            <span className="material-symbols-outlined text-lg">logout</span>
-            Sign Out{user?.displayName ? ` (${user.displayName})` : ''}
-          </button>
+          {user ? (
+            <button
+              onClick={logout}
+              className="w-full flex items-center justify-center gap-2.5 py-3.5 px-4 bg-surface border border-red-200 hover:border-red-400 hover:bg-red-50 text-red-600 rounded-2xl text-sm font-bold transition-all cursor-pointer shadow-xs"
+            >
+              <span className="material-symbols-outlined text-lg">logout</span>
+              Sign Out{user?.displayName ? ` (${user.displayName})` : ''}
+            </button>
+          ) : (
+            <button
+              onClick={() => {
+                exitGuestMode()
+                navigate('/')
+              }}
+              className="w-full flex items-center justify-center gap-2.5 py-3.5 px-4 bg-surface border border-red-200 hover:border-red-400 hover:bg-red-50 text-red-600 rounded-2xl text-sm font-bold transition-all cursor-pointer shadow-xs"
+            >
+              <span className="material-symbols-outlined text-lg">logout</span>
+              Exit Guest Mode
+            </button>
+          )}
         </section>
 
         {/* Bottom Spacer */}

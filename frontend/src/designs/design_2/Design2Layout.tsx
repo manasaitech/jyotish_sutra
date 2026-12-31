@@ -101,7 +101,7 @@ export default function Design2Layout({
   onToggleGrahas,
   children,
 }: Design2LayoutProps) {
-  const { user } = useAuth()
+  const { user, isGuest } = useAuth()
   const { activeDesign, isPreview } = useDesign()
 
   const [showDetailsPopover, setShowDetailsPopover] = useState(false)
@@ -641,7 +641,7 @@ export default function Design2Layout({
                 }}
                 title="View plan & benefits"
               >
-                {tierInfo.label}
+                {!user && isGuest ? 'Guest' : tierInfo.label}
               </button>
               {isPreview && (
                 <span
@@ -737,7 +737,23 @@ export default function Design2Layout({
                   >
                     Close
                   </button>
-                  {FEATURE_FLAGS.enableDownloadPdf && (
+                  {!user && isGuest && (
+              <Link
+                to="/login?redirect=/dashboard"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-bold no-underline transition-all hover:opacity-90"
+                style={{
+                  backgroundColor: 'var(--d2-primary-soft)',
+                  borderColor: 'var(--d2-border)',
+                  color: 'var(--d2-primary)',
+                }}
+                title="Sign in to save your chart across devices"
+              >
+                <span className="material-symbols-outlined text-sm leading-none">login</span>
+                <span>Sign In</span>
+              </Link>
+            )}
+
+            {FEATURE_FLAGS.enableDownloadPdf && (
                     <button
                       type="button"
                       onClick={handleExportPdf}
@@ -977,6 +993,22 @@ export default function Design2Layout({
                 aria-label="Admin Dashboard"
               >
                 <span className="material-symbols-outlined text-sm leading-none">tune</span>
+              </Link>
+            )}
+
+            {!user && isGuest && (
+              <Link
+                to="/login?redirect=/dashboard"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-bold no-underline transition-all hover:opacity-90"
+                style={{
+                  backgroundColor: 'var(--d2-primary-soft)',
+                  borderColor: 'var(--d2-border)',
+                  color: 'var(--d2-primary)',
+                }}
+                title="Sign in to save your chart across devices"
+              >
+                <span className="material-symbols-outlined text-sm leading-none">login</span>
+                <span>Sign In</span>
               </Link>
             )}
 

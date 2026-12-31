@@ -38,6 +38,7 @@ function loadRazorpayScript(): Promise<boolean> {
 
 export default function PricingPage({
   onNavigateBack,
+  onSignIn,
 }: PricingPageProps) {
   usePageSEO()
   const { activeDesign } = useDesign()
@@ -72,7 +73,11 @@ export default function PricingPage({
 
   const handlePurchaseQuestions = async () => {
     if (!user) {
-      alert("Please sign in or register to purchase questions.")
+      if (onSignIn) {
+        onSignIn()
+      } else {
+        window.location.href = '/login?redirect=/pricing'
+      }
       return
     }
 
@@ -201,7 +206,11 @@ export default function PricingPage({
     }
 
     if (!user) {
-      alert("Please sign in or register to purchase a subscription.")
+      if (onSignIn) {
+        onSignIn()
+      } else {
+        window.location.href = '/login?redirect=/pricing'
+      }
       return
     }
 

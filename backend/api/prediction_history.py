@@ -6,11 +6,12 @@ for authenticated users, keyed by user_id + tab type.
 This prevents unnecessary LLM calls on login/refresh/session change.
 """
 
+from typing import Optional
 from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy import desc, cast, String
 from sqlalchemy.dialects.postgresql import JSONB
 
-from core.auth import require_current_user
+from core.auth import get_current_user
 from db import SessionLocal
 from db.models.identity import User
 from db.models.ai_chat import ChatSession, ChatMessage
@@ -50,10 +51,13 @@ def _resolve_db_user_id(firebase_uid: str):
 
 
 @router.get("/predictions/history")
-def get_all_prediction_history(current_user: dict = Depends(require_current_user)):
+def get_all_prediction_history(current_user: Optional[dict] = Depends(get_current_user)):
     """
     Fetch ALL previously generated tab predictions for the authenticated user.
+    Returns empty predictions cleanly for guest sessions.
     """
+    if not current_user:
+        return {"predictions": {}, "total": 0}
     firebase_uid = current_user.get("uid")
     db_user_id = _resolve_db_user_id(firebase_uid)
 
@@ -155,10 +159,12 @@ def get_all_prediction_history(current_user: dict = Depends(require_current_user
 
 
 @router.get("/predictions/history/{tab}")
-def get_tab_prediction_history(tab: str, current_user: dict = Depends(require_current_user)):
+def get_tab_prediction_history(tab: str, current_user: Optional[dict] = Depends(get_current_user)):
     """
     Fetch the latest prediction + follow-up messages for a specific tab.
     """
+    if not current_user:
+        return {"found": False, "prediction": None}
     firebase_uid = current_user.get("uid")
     db_user_id = _resolve_db_user_id(firebase_uid)
 

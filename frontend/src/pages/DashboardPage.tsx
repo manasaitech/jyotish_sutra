@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 import WebinarBannerStrip from '../components/layout/WebinarBannerStrip'
 import Navbar from '../components/layout/Navbar'
 import TabNavigation, { type TabType, ROUTE_TO_TAB_MAP } from '../components/dashboard/TabNavigation'
@@ -40,6 +41,7 @@ export default function DashboardPage({
   onOpenProfile,
   onOpenPricing,
 }: DashboardPageProps) {
+  const { user } = useAuth()
   const { tab } = useParams<{ tab: string }>()
   const activeTab: TabType = (tab ? ROUTE_TO_TAB_MAP[tab.toLowerCase()] : 'overview') || 'overview'
 
@@ -75,6 +77,10 @@ export default function DashboardPage({
   // Fetch prediction history from backend on mount to restore persisted predictions
   useEffect(() => {
     if (historyLoaded) return
+    if (!user) {
+      setHistoryLoaded(true)
+      return
+    }
 
     const controller = new AbortController()
     const timeoutId = window.setTimeout(() => controller.abort(), 8000)

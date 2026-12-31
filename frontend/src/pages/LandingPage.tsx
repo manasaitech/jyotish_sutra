@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import HeroKundliChart from '../components/landing/HeroKundliChart'
 import GocharaOrbits from '../components/landing/GocharaOrbits'
 import usePageSEO from '../hooks/usePageSEO'
 import { useDesign } from '../context/DesignContext'
+import { useAuth } from '../context/AuthContext'
 
 interface LandingPageProps {
   onGetStarted: () => void
@@ -11,6 +12,8 @@ interface LandingPageProps {
 
 export default function LandingPage({ onGetStarted }: LandingPageProps) {
   usePageSEO()
+  const navigate = useNavigate()
+  const { enterGuestMode } = useAuth()
   const { activeDesign } = useDesign()
   const [activeIndex, setActiveIndex] = useState(0)
 
@@ -118,12 +121,13 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
                 </button>
                 <button
                   onClick={() => {
-                    const el = document.getElementById('features')
-                    el?.scrollIntoView({ behavior: 'smooth' })
+                    enterGuestMode()
+                    navigate('/dashboard')
                   }}
-                  className="bg-transparent border border-outline-variant text-on-background px-5 sm:px-10 py-3.5 sm:py-5 text-xs sm:text-base tracking-[0.12em] uppercase hover:bg-primary-fixed/20 transition-all flex items-center justify-center gap-2 cursor-pointer font-semibold rounded-xl sm:rounded-none w-full sm:w-auto"
+                  className="bg-surface/80 border border-outline-variant text-on-background px-5 sm:px-8 py-3.5 sm:py-5 text-xs sm:text-base tracking-[0.12em] uppercase hover:border-primary/60 hover:bg-primary-fixed/25 transition-all flex items-center justify-center gap-2 cursor-pointer font-semibold rounded-xl sm:rounded-none w-full sm:w-auto"
                 >
-                  Philosophy
+                  <span className="material-symbols-outlined text-base sm:text-xl text-primary">explore</span>
+                  Surf as Guest
                 </button>
               </div>
               <div className="flex flex-wrap items-center gap-3">

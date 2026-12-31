@@ -32,12 +32,15 @@ export interface AuthUser {
 interface AuthContextType {
   user: AuthUser | null
   firebaseUser: User | null
+  isGuest: boolean
   loading: boolean
   token: string | null
   loginWithGoogle: () => Promise<AuthUser>
   loginWithEmail: (email: string, pass: string) => Promise<AuthUser>
   loginWithCustomToken: (customToken: string) => Promise<AuthUser>
   registerWithEmail: (name: string, email: string, pass: string) => Promise<AuthUser>
+  enterGuestMode: () => void
+  exitGuestMode: () => void
   logout: () => Promise<void>
   getIdToken: () => Promise<string | null>
   updateAccountProfile: (name: string) => Promise<void>
@@ -45,6 +48,8 @@ interface AuthContextType {
   grantYear2027Access: () => void
   agreeToLatestPolicy: () => Promise<void>
 }
+
+const GUEST_STORAGE_KEY = 'astro_guest_mode'
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
@@ -54,6 +59,13 @@ const syncCache: Record<string, Promise<any> | undefined> = {}
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null)
   const [authUser, setAuthUser] = useState<AuthUser | null>(null)
+  const [isGuest, setIsGuest] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(GUEST_STORAGE_KEY) === 'true'
+    } catch {
+      return false
+    }
+  })
   const [token, setToken] = useState<string | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
   const [showDowngradeModal, setShowDowngradeModal] = useState<boolean>(false)
@@ -142,6 +154,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
       localStorage.setItem('astro_is_logged_in', 'true')
+      localStorage.removeItem(GUEST_STORAGE_KEY)
+      setIsGuest(false)
     } catch (err: any) {
       console.error('PostgreSQL authentication sync failed:', err)
       localStorage.removeItem('astro_is_logged_in')
@@ -304,13 +318,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return mapped
   }
 
+  const enterGuestMode = () => {
+    try {
+      localStorage.setItem(GUEST_STORAGE_KEY, 'true')
+    } catch {}
+    setCurrentTier('free')
+    setYear2027PassUnlocked(false)
+    setIsGuest(true)
+  }
+
+  const exitGuestMode = () => {
+    try {
+      localStorage.removeItem(GUEST_STORAGE_KEY)
+    } catch {}
+    setIsGuest(false)
+  }
+
   const logout = async (): Promise<void> => {
     await signOut(auth)
     setAuthUser(null)
     setToken(null)
+    setIsGuest(false)
     setCurrentTier('free')
     setYear2027PassUnlocked(false)
     localStorage.removeItem('astro_is_logged_in')
+    localStorage.removeItem(GUEST_STORAGE_KEY)
     clearMatchingCaches()
   }
 
@@ -370,12 +402,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         user: authUser,
         firebaseUser,
+        isGuest: Boolean(!authUser && isGuest),
         loading,
         token,
         loginWithGoogle,
         loginWithEmail,
         loginWithCustomToken,
         registerWithEmail,
+        enterGuestMode,
+        exitGuestMode,
         logout,
         getIdToken,
         updateAccountProfile,

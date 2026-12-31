@@ -21,7 +21,7 @@ export default function Navbar({
   onOpenProfile,
   onOpenPricing,
 }: NavbarProps) {
-  const { user } = useAuth()
+  const { user, isGuest } = useAuth()
   const { activeDesign } = useDesign()
   const isDesign2 = isBentoDesign(activeDesign)
   const [isExpertModalOpen, setIsExpertModalOpen] = useState(false)
@@ -81,6 +81,21 @@ export default function Navbar({
               </span>
               <span className="hidden sm:inline">Admin Panel</span>
               <span className="sm:hidden">Admin</span>
+            </Link>
+          )}
+
+          {/* Guest Sign-In Button */}
+          {!user && isGuest && (
+            <Link
+              to="/login?redirect=/dashboard"
+              className={`flex items-center gap-1 px-2 py-1 sm:px-3 sm:py-1.5 ${
+                isDesign2
+                  ? 'rounded-full border border-primary/40 text-primary hover:bg-primary/10'
+                  : 'rounded-lg sm:rounded-2xl border border-primary/40 text-primary hover:bg-primary/10'
+              } font-bold text-[10px] sm:text-xs shadow-xs transition-all cursor-pointer shrink-0 no-underline`}
+            >
+              <span className="material-symbols-outlined text-xs sm:text-base">login</span>
+              <span>Sign In</span>
             </Link>
           )}
 

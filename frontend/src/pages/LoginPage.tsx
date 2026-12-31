@@ -25,7 +25,7 @@ function getBackendUrl(): string {
 
 export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
   usePageSEO()
-  const { loginWithGoogle, loginWithCustomToken, user } = useAuth()
+  const { loginWithGoogle, loginWithCustomToken, enterGuestMode, user } = useAuth()
   const { activeDesign } = useDesign()
 
   const isReturningUser =
@@ -77,6 +77,17 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
       return null
     }
     return cleaned
+  }
+
+  const handleGuestLogin = () => {
+    setError(null)
+    setInfoMessage(null)
+    enterGuestMode()
+    if (onSuccess) {
+      onSuccess()
+    } else {
+      window.location.href = '/dashboard'
+    }
   }
 
   const handleGoogleLogin = async () => {
@@ -715,8 +726,20 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                 )}
               </button>
 
+              {/* CONTINUE AS GUEST BUTTON */}
+              <button
+                type="button"
+                onClick={handleGuestLogin}
+                disabled={loading}
+                data-testid="continue-as-guest"
+                className="w-full py-3 px-5 min-h-[46px] bg-surface-variant/45 hover:bg-surface-variant/80 border border-outline-variant/70 hover:border-primary/45 text-on-surface font-semibold text-sm rounded-2xl transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-[0.99]"
+              >
+                <span className="material-symbols-outlined text-lg text-primary">explore</span>
+                <span>Surf as Guest</span>
+              </button>
+
               <div className="text-center text-[11px] text-on-surface-variant/70 pt-1">
-                🔒 Secure Authentication via Email &amp; Password or Google OAuth
+                🔒 Sign in with Email, Google, or surf as a Guest (no account needed)
               </div>
             </div>
           )}
