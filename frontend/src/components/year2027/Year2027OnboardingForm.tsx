@@ -28,6 +28,8 @@ interface Year2027OnboardingFormProps {
   step?: 1 | 2 | 3
   onStepChange?: (step: 1 | 2 | 3) => void
   onBackToSaved?: () => void
+  submitLabel?: string
+  onOpenSamplePreview?: () => void
 }
 
 const OFFLINE_FALLBACK_PLACES: PlaceSuggestion[] = [
@@ -116,6 +118,8 @@ export default function Year2027OnboardingForm({
   step: controlledStep,
   onStepChange,
   onBackToSaved,
+  submitLabel,
+  onOpenSamplePreview,
 }: Year2027OnboardingFormProps) {
   const { activeDesign } = useDesign()
   const isBento = isBentoDesign(activeDesign)
@@ -677,11 +681,33 @@ export default function Year2027OnboardingForm({
               className="flex-1 py-3.5 px-6 rounded-2xl text-sm sm:text-base font-extrabold text-white transition-all cursor-pointer shadow-md hover:opacity-95 text-center"
               style={{ backgroundColor: primaryColor }}
             >
-              {lang === 'hinglish' ? '2027 Report Dekhein' : 'Reveal My 2027'}
+              {submitLabel || (lang === 'hinglish' ? '2027 Report Dekhein' : 'Reveal My 2027')}
             </button>
           )}
         </div>
       </form>
+
+      {onOpenSamplePreview && (
+        <div className="text-center pt-1">
+          <button
+            type="button"
+            onClick={onOpenSamplePreview}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer hover:opacity-90"
+            style={{
+              backgroundColor: isBento ? 'var(--d2-bg-card)' : '#FFFFFF',
+              borderColor: isBento ? 'var(--d2-border)' : '#E5D3B3',
+              color: primaryColor,
+            }}
+          >
+            <span className="material-symbols-outlined text-sm">picture_as_pdf</span>
+            <span>
+              {lang === 'hinglish'
+                ? 'Pehle Free Sample 8-Page PDF Dekhein →'
+                : 'Preview Free 8-Page Sample Report PDF →'}
+            </span>
+          </button>
+        </div>
+      )}
     </div>
   )
 }

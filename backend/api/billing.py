@@ -756,4 +756,157 @@ def verify_year_2027_payment(
     }
 
 
+class CreateGuestYear2027OrderRequest(BaseModel):
+    full_name: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+
+
+class VerifyGuestYear2027PaymentRequest(VerifyPaymentRequest):
+    pass_id: Optional[str] = None
+    full_name: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+
+
+@router.post("/billing/create-year2027-guest-order")
+def create_guest_year_2027_order(
+    req: Optional[CreateGuestYear2027OrderRequest] = None,
+    x_year2027_guest_token: Optional[str] = Header(None),
+):
+    """
+    Create a ₹89 Razorpay order for an unauthenticated guest user (no login required).
+    Supports both initial purchase and additional Family/Friend ₹89 purchases.
+    """
+    from backend.utils.year_2027_cache import (
+        get_guest_pass_state,
+        record_guest_pending_order,
+    )
+
+    existing_state = get_guest_pass_state(x_year2027_guest_token)
+    if existing_state and existing_state.get("can_generate_new"):
+        return {
+            "success": True,
+            "already_unlocked": True,
+            "has_access": True,
+            "can_generate_new": True,
+            "credits_remaining": int(existing_state.get("credits_remaining") or 1),
+            "pass_id": existing_state["pass_id"],
+            "guest_token": x_year2027_guest_token,
+            "reason": "guest_pass",
+            "price_inr": int(YEAR_2027_PRICE_INR),
+        }
+
+    body = req or CreateGuestYear2027OrderRequest()
+    client, key_id = get_razorpay_client()
+    price_in_paise = int(YEAR_2027_PRICE_INR * 100)
+    guest_ref = uuid.uuid4().hex[:8]
+    customer_info = {
+        "name": (body.full_name or "").strip() or None,
+        "email": (body.email or "").strip() or None,
+        "phone": (body.phone or "").strip() or None,
+    }
+
+    try:
+        order_receipt = f"y27g_{guest_ref}_{int(time.time())}"
+        order = client.order.create(
+            data={
+                "amount": price_in_paise,
+                "currency": "INR",
+                "receipt": order_receipt,
+                "payment_capture": 1,
+                "notes": {"feature": "year_2027_guest", "year": "2027"},
+            }
+        )
+        order_id = order["id"]
+    except Exception as e:
+        print(f"[Guest Year 2027 Razorpay Order Error] {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to create guest Year 2027 order: {str(e)}")
+
+    pass_id = record_guest_pending_order(
+        order_id=order_id,
+        existing_token=x_year2027_guest_token,
+        customer=customer_info,
+    )
+
+    return {
+        "success": True,
+        "already_unlocked": False,
+        "has_access": False,
+        "order_id": order_id,
+        "amount": price_in_paise,
+        "currency": "INR",
+        "price_inr": int(YEAR_2027_PRICE_INR),
+        "key_id": key_id,
+        "pass_id": pass_id,
+        "user": {
+            "name": customer_info["name"] or "Seeker",
+            "email": customer_info["email"] or "",
+            "phone": customer_info["phone"] or "",
+        },
+    }
+
+
+@router.post("/billing/verify-year2027-guest-payment")
+def verify_guest_year_2027_payment(
+    req: VerifyGuestYear2027PaymentRequest,
+    x_year2027_guest_token: Optional[str] = Header(None),
+):
+    """
+    Verify Razorpay HMAC signature for a ₹89 guest Year 2027 pass without requiring login,
+    and mint a signed guest_token authorizing 1 report + PDF export.
+    """
+    from backend.utils.year_2027_cache import (
+        credit_guest_pass_for_payment,
+        verify_guest_token,
+    )
+
+    client, _ = get_razorpay_client()
+    try:
+        client.utility.verify_payment_signature(
+            {
+                "razorpay_order_id": req.razorpay_order_id,
+                "razorpay_payment_id": req.razorpay_payment_id,
+                "razorpay_signature": req.razorpay_signature,
+            }
+        )
+    except Exception as sig_err:
+        print(f"[Guest Year 2027 Signature Failed] {sig_err}")
+        raise HTTPException(status_code=400, detail="Invalid payment signature. Verification failed.")
+
+    try:
+        order_obj = client.order.fetch(req.razorpay_order_id) or {}
+    except Exception as fetch_err:
+        print(f"[Guest Year 2027 Order Fetch Failed] {fetch_err}")
+        raise HTTPException(status_code=400, detail="Unable to verify order details with payment gateway.")
+
+    paid_paise = int(order_obj.get("amount") or 0)
+    order_notes = order_obj.get("notes") if isinstance(order_obj.get("notes"), dict) else {}
+    if paid_paise < int(YEAR_2027_PRICE_INR * 100) or order_notes.get("feature") != "year_2027_guest":
+        raise HTTPException(status_code=400, detail="Order is invalid for Guest Year 2027 pass.")
+
+    resolved_pid = verify_guest_token(x_year2027_guest_token) or (req.pass_id or "").strip() or None
+    credited = credit_guest_pass_for_payment(
+        pass_id=resolved_pid,
+        order_id=req.razorpay_order_id,
+        payment_id=req.razorpay_payment_id,
+        customer={
+            "name": (req.full_name or "").strip() or None,
+            "email": (req.email or "").strip() or None,
+            "phone": (req.phone or "").strip() or None,
+        },
+    )
+
+    return {
+        "success": True,
+        "has_access": True,
+        "can_generate_new": True,
+        "credits_remaining": credited["credits_remaining"],
+        "guest_token": credited["guest_token"],
+        "pass_id": credited["pass_id"],
+        "price_inr": int(YEAR_2027_PRICE_INR),
+        "message": "1 Guest Year-2027 report credit unlocked successfully!",
+    }
+
+
 

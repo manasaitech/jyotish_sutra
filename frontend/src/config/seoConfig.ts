@@ -43,6 +43,18 @@ const seoConfig: Record<string, PageSEO> = {
     ],
   },
 
+  '/know-your-2027': {
+    title: 'Know Your 2027 Instantly (No Login) — JyotishaSutra AI',
+    description:
+      'Enter your birth details, unlock your personalized 2027 Vedic annual report & 8-page PDF instantly without signing up.',
+    canonical: `${SITE_URL}/know-your-2027`,
+    ogType: 'website',
+    breadcrumbs: [
+      { name: 'Home', url: `${SITE_URL}/` },
+      { name: 'Know Your 2027', url: `${SITE_URL}/know-your-2027` },
+    ],
+  },
+
   '/pricing': {
     title: 'Pricing Plans — Jyotishasutra AI',
     description:

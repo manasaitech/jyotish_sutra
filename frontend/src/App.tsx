@@ -521,7 +521,7 @@ function AppRoutes() {
       />
       <Route
         path="/know-your-2027"
-        element={<Navigate to="/2027" replace />}
+        element={<KnowYour2027Page standalone />}
       />
       <Route
         path="/pricing"

@@ -742,3 +742,135 @@ def test_year_2027_report_caching_and_single_credit_per_89_payment(monkeypatch, 
     assert len(cached_final["reports"]) == 2
     assert cached_final["access"]["can_generate_new"] is False
     app.dependency_overrides.clear()
+
+
+def test_year_2027_guest_zero_login_checkout_report_and_pdf(tmp_path, monkeypatch):
+    """Unauthenticated guest on /know-your-2027 pays ₹89 without login, gets report, caches it, and exports PDF."""
+    import api.billing as billing_mod
+    import backend.utils.year_2027_cache as cache_mod
+
+    store_file = tmp_path / "guest_reports.json"
+    guest_file = tmp_path / "guest_passes.json"
+    monkeypatch.setattr(cache_mod, "_DEFAULT_STORE_FILE", store_file)
+    monkeypatch.setattr(cache_mod, "_DEFAULT_GUEST_PASS_FILE", guest_file)
+    monkeypatch.setattr(cache_mod, "_ensure_postgres_table", lambda: False)
+    monkeypatch.setattr(cache_mod, "_ensure_guest_postgres_table", lambda: False)
+
+    payload = {
+        "full_name": "Kavya Nair",
+        "dob": "11/11/1996",
+        "tob": "07:45 AM",
+        "unknown_time": False,
+        "place_name": "Kochi, Kerala, India",
+        "latitude": 9.93,
+        "longitude": 76.27,
+        "focus_area": "career",
+        "llm_provider": "auto",
+    }
+
+    # Unauthenticated request without guest token is blocked
+    unauth = client.post("/api/year-2027/report", json=payload)
+    assert unauth.status_code == 402
+
+    order_seq = {"n": 0}
+
+    class _FakeRazorpayGuest:
+        class _Order:
+            @staticmethod
+            def create(data):
+                order_seq["n"] += 1
+                assert data["amount"] == 8900
+                assert data["notes"]["feature"] == "year_2027_guest"
+                return {"id": f"order_guest_{order_seq['n']}"}
+
+            @staticmethod
+            def fetch(order_id):
+                return {"id": order_id, "amount": 8900, "notes": {"feature": "year_2027_guest"}}
+
+        class _Utility:
+            @staticmethod
+            def verify_payment_signature(sig_payload):
+                if sig_payload["razorpay_signature"] != "guest_valid_sig":
+                    raise ValueError("Invalid sig")
+
+        order = _Order()
+        utility = _Utility()
+
+    monkeypatch.setattr(billing_mod, "get_razorpay_client", lambda: (_FakeRazorpayGuest(), "rzp_test_guest"))
+
+    # 1. Guest creates Razorpay ₹89 order with zero login
+    ord_res = client.post(
+        "/api/billing/create-year2027-guest-order",
+        json={"full_name": "Kavya Nair", "email": "kavya@example.com"},
+    )
+    assert ord_res.status_code == 200
+    ord_data = ord_res.json()
+    assert ord_data["order_id"] == "order_guest_1"
+    assert ord_data["price_inr"] == 89
+    pass_id = ord_data["pass_id"]
+
+    # 2. Invalid signature fails closed
+    bad_ver = client.post(
+        "/api/billing/verify-year2027-guest-payment",
+        json={
+            "razorpay_order_id": "order_guest_1",
+            "razorpay_payment_id": "pay_guest_1",
+            "razorpay_signature": "tampered_sig",
+            "pass_id": pass_id,
+        },
+    )
+    assert bad_ver.status_code == 400
+
+    # 3. Valid Razorpay verification mints signed X-Year2027-Guest-Token with 1 credit
+    ver_res = client.post(
+        "/api/billing/verify-year2027-guest-payment",
+        json={
+            "razorpay_order_id": "order_guest_1",
+            "razorpay_payment_id": "pay_guest_1",
+            "razorpay_signature": "guest_valid_sig",
+            "pass_id": pass_id,
+            "full_name": "Kavya Nair",
+        },
+    )
+    assert ver_res.status_code == 200
+    guest_token = ver_res.json()["guest_token"]
+    assert ver_res.json()["credits_remaining"] == 1
+    assert guest_token
+
+    guest_headers = {"X-Year2027-Guest-Token": guest_token}
+
+    # 4. Guest generates their personalized 2027 report -> caches it and consumes credit
+    rep_res = client.post("/api/year-2027/report", json=payload, headers=guest_headers)
+    assert rep_res.status_code == 200
+    rep_data = rep_res.json()
+    assert rep_data["from_cache"] is False
+    assert rep_data["credits_remaining"] == 0
+    assert rep_data["natal"]["full_name"] == "Kavya Nair"
+
+    # 5. Guest downloads 8-page PDF without login using guest_token
+    pdf_res = client.post("/api/year-2027/pdf", json={"lang": "en", "report": rep_data}, headers=guest_headers)
+    assert pdf_res.status_code == 200
+    assert pdf_res.headers["content-type"].startswith("application/pdf")
+    assert pdf_res.content[:4] == b"%PDF"
+
+    # 6. Guest cached-reports returns their saved report across refreshes
+    cached_res = client.get("/api/year-2027/cached-reports", headers=guest_headers)
+    assert cached_res.status_code == 200
+    cached_json = cached_res.json()
+    assert len(cached_json["reports"]) == 1
+    assert cached_json["access"]["has_access"] is True
+    assert cached_json["access"]["can_generate_new"] is False
+
+    # 7. Adding a second person without a 2nd ₹89 pass is blocked cleanly (402)
+    friend_payload = {
+        "full_name": "Arjun Nair",
+        "dob": "04/03/1994",
+        "tob": "06:15 PM",
+        "unknown_time": False,
+        "place_name": "Kochi, Kerala, India",
+        "latitude": 9.93,
+        "longitude": 76.27,
+    }
+    blocked_res = client.post("/api/year-2027/report", json=friend_payload, headers=guest_headers)
+    assert blocked_res.status_code == 402
+    assert blocked_res.json()["detail"]["code"] == "PAYMENT_REQUIRED_FOR_ADDITIONAL"

@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import requests
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -29,7 +29,9 @@ from api.chart import find_timezone_offset
 from backend.astrology.year_2027_engine import generate_2027_annual_report
 from backend.utils.year_2027_cache import (
     build_year2027_profile_key,
+    consume_guest_pass_credit,
     get_cached_report_for_user,
+    get_guest_pass_state,
     list_cached_reports_for_user,
     save_cached_report_for_user,
 )
@@ -44,7 +46,8 @@ YEAR_2027_PRICE_INR = 89
 
 
 def _resolve_user_entitlement_state(
-    current_user: Optional[Dict[str, Any]], db: Session
+    current_user: Optional[Dict[str, Any]],
+    db: Session,
 ) -> Dict[str, Any]:
     if not current_user or not current_user.get("uid"):
         return {
@@ -72,19 +75,46 @@ def _resolve_user_entitlement_state(
         }
 
 
+def _resolve_caller_entitlement_state(
+    current_user: Optional[Dict[str, Any]],
+    db: Session,
+    guest_token: Optional[str] = None,
+) -> Dict[str, Any]:
+    if current_user and current_user.get("uid"):
+        return _resolve_user_entitlement_state(current_user, db)
+    if guest_token:
+        guest_state = get_guest_pass_state(guest_token)
+        if guest_state and guest_state.get("has_access"):
+            return {
+                "has_access": True,
+                "can_generate_new": bool(guest_state.get("can_generate_new")),
+                "credits_remaining": int(guest_state.get("credits_remaining") or 0),
+                "cached_report_count": int(guest_state.get("cached_report_count") or 0),
+                "reason": "guest_pass",
+                "tier": "guest",
+                "is_guest": True,
+                "guest_pass_id": guest_state["pass_id"],
+                "guest_owner_uid": guest_state["owner_uid"],
+            }
+    return _resolve_user_entitlement_state(current_user, db)
+
+
 def _resolve_user_entitlement(
-    current_user: Optional[Dict[str, Any]], db: Session
+    current_user: Optional[Dict[str, Any]],
+    db: Session,
+    guest_token: Optional[str] = None,
 ) -> tuple[bool, str, str]:
-    state = _resolve_user_entitlement_state(current_user, db)
+    state = _resolve_caller_entitlement_state(current_user, db, guest_token=guest_token)
     return bool(state["has_access"]), str(state["reason"]), str(state["tier"])
 
 
 def require_year_2027_access(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
     db: Session = Depends(get_db),
+    x_year2027_guest_token: Optional[str] = Header(None),
 ) -> Dict[str, Any]:
-    """Enforce ₹89 one-time paywall for free/unauthenticated users; open for Standard/Pro & cached/credit holders."""
-    state = _resolve_user_entitlement_state(current_user, db)
+    """Enforce ₹89 one-time paywall for free/unauthenticated users; open for Standard/Pro, cached, & paid guest pass holders."""
+    state = _resolve_caller_entitlement_state(current_user, db, guest_token=x_year2027_guest_token)
     if not state["has_access"]:
         raise HTTPException(
             status_code=402,
@@ -96,7 +126,10 @@ def require_year_2027_access(
                 "message": "Know Your Year 2027 requires an active paid plan or a ₹89 pass.",
             },
         )
-    return {"claims": current_user, **state}
+    claims = current_user
+    if not claims and state.get("is_guest"):
+        claims = {"uid": state.get("guest_owner_uid")}
+    return {"claims": claims, **state}
 
 
 _SAMPLE_REPORT_LOCK = threading.Lock()
@@ -130,9 +163,10 @@ def _get_or_build_sample_report() -> Dict[str, Any]:
 def get_year_2027_access_status(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
     db: Session = Depends(get_db),
+    x_year2027_guest_token: Optional[str] = Header(None),
 ):
     """Return whether caller has access to view/generate 2027 reports and remaining single-report credits."""
-    state = _resolve_user_entitlement_state(current_user, db)
+    state = _resolve_caller_entitlement_state(current_user, db, guest_token=x_year2027_guest_token)
     return {
         "has_access": state["has_access"],
         "can_generate_new": state.get("can_generate_new", False),
@@ -148,9 +182,11 @@ def get_year_2027_access_status(
 def get_cached_year_2027_reports(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
     db: Session = Depends(get_db),
+    x_year2027_guest_token: Optional[str] = Header(None),
 ):
-    """Return all cached 2027 reports for the authenticated user plus current single-report credit balance."""
-    uid = (current_user or {}).get("uid")
+    """Return all cached 2027 reports for the authenticated user or paid guest pass plus remaining credits."""
+    state = _resolve_caller_entitlement_state(current_user, db, guest_token=x_year2027_guest_token)
+    uid = (current_user or {}).get("uid") or state.get("guest_owner_uid")
     if not uid:
         return {
             "reports": [],
@@ -166,7 +202,6 @@ def get_cached_year_2027_reports(
         }
 
     reports = list_cached_reports_for_user(uid)
-    state = _resolve_user_entitlement_state(current_user, db)
     return {
         "reports": reports,
         "access": {
@@ -411,12 +446,15 @@ def compute_year_2027_report(
         )
         if owner_uid:
             save_cached_report_for_user(owner_uid, profile_key, report)
-            user_obj = None
-            try:
-                user_obj = db.query(User).filter(User.firebase_uid == owner_uid).first()
-            except Exception:
+            if _access.get("is_guest") and _access.get("guest_pass_id"):
+                remaining = consume_guest_pass_credit(str(_access["guest_pass_id"]))
+            else:
                 user_obj = None
-            remaining = consume_year_2027_credit(db, user_obj, owner_uid=owner_uid)
+                try:
+                    user_obj = db.query(User).filter(User.firebase_uid == owner_uid).first()
+                except Exception:
+                    user_obj = None
+                remaining = consume_year_2027_credit(db, user_obj, owner_uid=owner_uid)
             report = dict(report)
             report["from_cache"] = False
             report["profile_key"] = profile_key

@@ -25,8 +25,28 @@ import type {
   Year2027ReportData,
 } from './types'
 
+const Y27_GUEST_TOKEN_KEY = 'jyotishasutra_y27_guest_token'
+
 function getY27CacheStorageKey(uid: string): string {
   return `jyotishasutra_y27_cached_reports_${uid}`
+}
+
+function readGuestToken(): string {
+  try {
+    return window.localStorage.getItem(Y27_GUEST_TOKEN_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+function writeGuestToken(token: string) {
+  try {
+    if (token) {
+      window.localStorage.setItem(Y27_GUEST_TOKEN_KEY, token)
+    }
+  } catch {
+    // Ignore storage failures cleanly
+  }
 }
 
 function readLocalY27Reports(uid?: string | null): CachedYear2027ReportItem[] {
@@ -175,6 +195,8 @@ export default function KnowYour2027Experience({
   const [cachedReports, setCachedReports] = useState<CachedYear2027ReportItem[]>([])
   const [autoOpenStoryOnMount, setAutoOpenStoryOnMount] = useState<boolean>(false)
   const [isAdditionalPaywallOpen, setIsAdditionalPaywallOpen] = useState<boolean>(false)
+  const [guestCheckoutPending, setGuestCheckoutPending] = useState<Year2027FormSubmitPayload | null>(null)
+  const [isSampleModalOpen, setIsSampleModalOpen] = useState<boolean>(false)
   const [checkingAccess, setCheckingAccess] = useState<boolean>(true)
   const [unlockingPayment, setUnlockingPayment] = useState<boolean>(false)
   const [paywallError, setPaywallError] = useState<string | null>(null)
@@ -265,17 +287,67 @@ export default function KnowYour2027Experience({
     }
   }, [syncSignature, dashboardProfiles, dashboardBirthData, dashboardChartData, activeProfileId, user?.uid, user?.displayName])
 
-  // Verify server-side entitlement & load persistently cached reports (1 payment = 1 report)
+  // Verify server-side entitlement & load persistently cached reports (1 payment = 1 report; supports no-login guests)
   useEffect(() => {
     if (authLoading) return
 
     if (!user?.uid) {
-      setHasAccess(false)
-      setCanGenerateNew(false)
-      setCreditsRemaining(0)
-      setCachedReports([])
-      setCheckingAccess(false)
-      return
+      const gToken = readGuestToken()
+      const guestLocal = readLocalY27Reports('guest')
+      if (guestLocal.length > 0) {
+        setCachedReports(guestLocal)
+        setHasAccess(true)
+        setReport((prev) => prev || guestLocal[0].report)
+        setAutoOpenStoryOnMount(false)
+      }
+
+      if (!gToken) {
+        setHasAccess(guestLocal.length > 0)
+        setCanGenerateNew(false)
+        setCreditsRemaining(0)
+        setCheckingAccess(false)
+        return
+      }
+
+      let cancelled = false
+      const controller = new AbortController()
+      const timeoutId = window.setTimeout(() => controller.abort(), 7000)
+
+      fetch(`${apiBaseUrl}/api/year-2027/cached-reports`, {
+        headers: { 'X-Year2027-Guest-Token': gToken },
+        signal: controller.signal,
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (cancelled) return
+          if (data && data.access) {
+            const srvReports: CachedYear2027ReportItem[] = Array.isArray(data.reports) ? data.reports : []
+            if (srvReports.length > 0) {
+              setCachedReports(srvReports)
+              writeLocalY27Reports('guest', srvReports)
+              setReport((prev) => prev || srvReports[0].report)
+              setAutoOpenStoryOnMount(false)
+            }
+            setHasAccess(Boolean(data.access.has_access || srvReports.length > 0))
+            setCanGenerateNew(Boolean(data.access.can_generate_new))
+            setCreditsRemaining(Number(data.access.credits_remaining || 0))
+          }
+        })
+        .catch(() => {
+          if (!cancelled && guestLocal.length === 0) {
+            setHasAccess(false)
+          }
+        })
+        .finally(() => {
+          window.clearTimeout(timeoutId)
+          if (!cancelled) setCheckingAccess(false)
+        })
+
+      return () => {
+        cancelled = true
+        window.clearTimeout(timeoutId)
+        controller.abort()
+      }
     }
 
     const localCached = readLocalY27Reports(user.uid)
@@ -411,9 +483,9 @@ export default function KnowYour2027Experience({
     return () => window.clearInterval(timer)
   }, [isLoading])
 
-  // Load inline Sample 8-page PDF directly into right-hand preview frame for unpaid visitors
+  // Load inline Sample 8-page PDF directly for unpaid logged-in users or when guest opens sample preview
   useEffect(() => {
-    if (checkingAccess || hasAccess) return
+    if (checkingAccess || ((hasAccess || !user) && !isSampleModalOpen)) return
 
     let active = true
     let objectUrl: string | null = null
@@ -451,7 +523,7 @@ export default function KnowYour2027Experience({
         URL.revokeObjectURL(objectUrl)
       }
     }
-  }, [apiBaseUrl, checkingAccess, hasAccess, lang])
+  }, [apiBaseUrl, checkingAccess, hasAccess, user, isSampleModalOpen, lang])
 
   useEffect(() => {
     if (!checkingAccess && !hasAccess && searchParams.get('sample') === '1') {
@@ -486,19 +558,128 @@ export default function KnowYour2027Experience({
     }
   }
 
-  const handleUnlockYear2027 = async (openFamilyFormOnSuccess = false) => {
-    setPaywallError(null)
-    if (!user) {
-      navigate('/login')
-      return
-    }
+  const executeReportRequest = async (
+    payload: Year2027FormSubmitPayload,
+    guestTokenOverride?: string
+  ) => {
+    setErrorMsg(null)
+    setFormDraft(payload)
+    setIsLoading(true)
 
-    setUnlockingPayment(true)
+    const controller = new AbortController()
+    const timeoutId = window.setTimeout(() => controller.abort(), 45000)
+
     try {
-      const orderRes = await authenticatedFetch(`${apiBaseUrl}/api/billing/create-year2027-order`, {
+      const gToken = guestTokenOverride || readGuestToken()
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+      if (!user && gToken) {
+        headers['X-Year2027-Guest-Token'] = gToken
+      }
+      const res = await authenticatedFetch(`${apiBaseUrl}/api/year-2027/report`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
+        body: JSON.stringify(payload),
+        signal: controller.signal,
       })
+      const data = await res.json().catch(() => ({}))
+      if (res.status === 402 || res.status === 401) {
+        const errCode = typeof data?.detail === 'object' ? data.detail.code : ''
+        const payMsg =
+          typeof data?.detail === 'object' ? data.detail.message : data?.detail
+        setPaywallError(payMsg || 'Unlock Know Your Year 2027 for ₹89.')
+        if (errCode === 'PAYMENT_REQUIRED_FOR_ADDITIONAL' && cachedReports.length > 0) {
+          setCanGenerateNew(false)
+          setCreditsRemaining(0)
+          setUseCustomForm(false)
+          setReport(cachedReports[0].report)
+          setIsAdditionalPaywallOpen(true)
+        } else if (!user) {
+          setGuestCheckoutPending(payload)
+          setHasAccess(false)
+          setReport(null)
+        } else {
+          setHasAccess(false)
+          setReport(null)
+        }
+        return
+      }
+      if (!res.ok) {
+        const errText = typeof data?.detail === 'object' ? data.detail.message : data?.detail
+        throw new Error(errText || 'Could not calculate 2027 forecast.')
+      }
+
+      const pKey = String(data.profile_key || `${payload.full_name}_${payload.dob}`)
+      const entry: CachedYear2027ReportItem = {
+        report_id: `Y27R-${Date.now().toString(36).toUpperCase()}`,
+        profile_key: pKey,
+        full_name: data.natal?.full_name || payload.full_name,
+        dob: data.natal?.dob || payload.dob,
+        tob: data.natal?.tob || payload.tob || '12:00 PM',
+        place_name: data.natal?.place_name || payload.place_name,
+        created_at: new Date().toISOString(),
+        report: data,
+      }
+      const nextList = [entry, ...cachedReports.filter((r) => r.profile_key !== pKey)]
+      setCachedReports(nextList)
+      writeLocalY27Reports(user?.uid || 'guest', nextList)
+
+      if (typeof data.credits_remaining === 'number') {
+        setCreditsRemaining(data.credits_remaining)
+        setCanGenerateNew(data.credits_remaining > 0)
+      } else if (!data.from_cache) {
+        const nextCredits = Math.max(0, creditsRemaining - 1)
+        setCreditsRemaining(nextCredits)
+        setCanGenerateNew(nextCredits > 0)
+      }
+
+      setGuestCheckoutPending(null)
+      setUseCustomForm(false)
+      setAutoOpenStoryOnMount(!data.from_cache)
+      setReport(data)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        setErrorMsg(
+          lang === 'hinglish'
+            ? 'Server response slow hai. Kripya dobara try karein.'
+            : 'Calculation timed out. Please try again.'
+        )
+      } else {
+        setErrorMsg(err.message || 'Unable to connect to the calculation engine. Please try again.')
+      }
+    } finally {
+      window.clearTimeout(timeoutId)
+      setIsLoading(false)
+    }
+  }
+
+  const handleUnlockYear2027 = async (
+    openFamilyFormOnSuccess = false,
+    guestPayloadOnSuccess?: Year2027FormSubmitPayload
+  ) => {
+    setPaywallError(null)
+    setUnlockingPayment(true)
+    const isGuestFlow = !user
+
+    try {
+      const existingGuestToken = isGuestFlow ? readGuestToken() : ''
+      const guestHeaders: Record<string, string> = { 'Content-Type': 'application/json' }
+      if (existingGuestToken) {
+        guestHeaders['X-Year2027-Guest-Token'] = existingGuestToken
+      }
+
+      const orderRes = isGuestFlow
+        ? await fetch(`${apiBaseUrl}/api/billing/create-year2027-guest-order`, {
+            method: 'POST',
+            headers: guestHeaders,
+            body: JSON.stringify({
+              full_name: guestPayloadOnSuccess?.full_name || formDraft?.full_name || '',
+            }),
+          })
+        : await authenticatedFetch(`${apiBaseUrl}/api/billing/create-year2027-order`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+          })
       const orderData = await orderRes.json().catch(() => ({}))
       if (!orderRes.ok) {
         const msg =
@@ -507,11 +688,16 @@ export default function KnowYour2027Experience({
       }
 
       if (orderData.already_unlocked && orderData.can_generate_new) {
-        grantYear2027Access()
+        if (!isGuestFlow) grantYear2027Access()
+        if (orderData.guest_token) writeGuestToken(orderData.guest_token)
         setHasAccess(true)
         setCanGenerateNew(true)
         setCreditsRemaining(Number(orderData.credits_remaining ?? 1))
         setUnlockingPayment(false)
+        if (guestPayloadOnSuccess) {
+          await executeReportRequest(guestPayloadOnSuccess, orderData.guest_token || existingGuestToken)
+          return
+        }
         if (openFamilyFormOnSuccess) {
           setIsAdditionalPaywallOpen(false)
           setUseCustomForm(true)
@@ -539,8 +725,8 @@ export default function KnowYour2027Experience({
         image: brandLogo,
         order_id: orderData.order_id,
         prefill: {
-          name: orderData.user?.name || user.displayName || 'Seeker',
-          email: orderData.user?.email || user.email || '',
+          name: orderData.user?.name || guestPayloadOnSuccess?.full_name || user?.displayName || 'Seeker',
+          email: orderData.user?.email || user?.email || '',
           contact: orderData.user?.phone || '',
         },
         theme: {
@@ -551,26 +737,46 @@ export default function KnowYour2027Experience({
         },
         handler: async (response: any) => {
           try {
-            const verifyRes = await authenticatedFetch(
-              `${apiBaseUrl}/api/billing/verify-year2027-payment`,
-              {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  razorpay_payment_id: response.razorpay_payment_id,
-                  razorpay_order_id: response.razorpay_order_id,
-                  razorpay_signature: response.razorpay_signature,
-                }),
-              }
-            )
+            const verifyRes = isGuestFlow
+              ? await fetch(`${apiBaseUrl}/api/billing/verify-year2027-guest-payment`, {
+                  method: 'POST',
+                  headers: guestHeaders,
+                  body: JSON.stringify({
+                    razorpay_payment_id: response.razorpay_payment_id,
+                    razorpay_order_id: response.razorpay_order_id,
+                    razorpay_signature: response.razorpay_signature,
+                    pass_id: orderData.pass_id,
+                    full_name: guestPayloadOnSuccess?.full_name || formDraft?.full_name || '',
+                  }),
+                })
+              : await authenticatedFetch(
+                  `${apiBaseUrl}/api/billing/verify-year2027-payment`,
+                  {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      razorpay_payment_id: response.razorpay_payment_id,
+                      razorpay_order_id: response.razorpay_order_id,
+                      razorpay_signature: response.razorpay_signature,
+                    }),
+                  }
+                )
             const verifyData = await verifyRes.json().catch(() => ({}))
             if (!verifyRes.ok || !verifyData.success) {
               throw new Error(verifyData.detail || 'Payment verification failed.')
             }
-            grantYear2027Access()
+            if (isGuestFlow && verifyData.guest_token) {
+              writeGuestToken(verifyData.guest_token)
+            } else {
+              grantYear2027Access()
+            }
             setHasAccess(true)
             setCanGenerateNew(true)
             setCreditsRemaining(Number(verifyData.credits_remaining ?? 1))
+            if (guestPayloadOnSuccess) {
+              await executeReportRequest(guestPayloadOnSuccess, verifyData.guest_token)
+              return
+            }
             if (openFamilyFormOnSuccess) {
               setIsAdditionalPaywallOpen(false)
               setUseCustomForm(true)
@@ -593,85 +799,13 @@ export default function KnowYour2027Experience({
   }
 
   const handleSubmit = async (payload: Year2027FormSubmitPayload) => {
-    setErrorMsg(null)
     setFormDraft(payload)
-    setIsLoading(true)
-
-    const controller = new AbortController()
-    const timeoutId = window.setTimeout(() => controller.abort(), 45000)
-
-    try {
-      const res = await authenticatedFetch(`${apiBaseUrl}/api/year-2027/report`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      })
-      const data = await res.json().catch(() => ({}))
-      if (res.status === 402 || res.status === 401) {
-        const errCode = typeof data?.detail === 'object' ? data.detail.code : ''
-        const payMsg =
-          typeof data?.detail === 'object' ? data.detail.message : data?.detail
-        setPaywallError(payMsg || 'Unlock Know Your Year 2027 for ₹89.')
-        if (errCode === 'PAYMENT_REQUIRED_FOR_ADDITIONAL' && cachedReports.length > 0) {
-          setCanGenerateNew(false)
-          setCreditsRemaining(0)
-          setUseCustomForm(false)
-          setReport(cachedReports[0].report)
-          setIsAdditionalPaywallOpen(true)
-        } else {
-          setHasAccess(false)
-          setReport(null)
-        }
-        return
-      }
-      if (!res.ok) {
-        const errText = typeof data?.detail === 'object' ? data.detail.message : data?.detail
-        throw new Error(errText || 'Could not calculate 2027 forecast.')
-      }
-
-      const pKey = String(data.profile_key || `${payload.full_name}_${payload.dob}`)
-      const entry: CachedYear2027ReportItem = {
-        report_id: `Y27R-${Date.now().toString(36).toUpperCase()}`,
-        profile_key: pKey,
-        full_name: data.natal?.full_name || payload.full_name,
-        dob: data.natal?.dob || payload.dob,
-        tob: data.natal?.tob || payload.tob || '12:00 PM',
-        place_name: data.natal?.place_name || payload.place_name,
-        created_at: new Date().toISOString(),
-        report: data,
-      }
-      const nextList = [entry, ...cachedReports.filter((r) => r.profile_key !== pKey)]
-      setCachedReports(nextList)
-      writeLocalY27Reports(user?.uid, nextList)
-
-      if (typeof data.credits_remaining === 'number') {
-        setCreditsRemaining(data.credits_remaining)
-        setCanGenerateNew(data.credits_remaining > 0)
-      } else if (!data.from_cache) {
-        const nextCredits = Math.max(0, creditsRemaining - 1)
-        setCreditsRemaining(nextCredits)
-        setCanGenerateNew(nextCredits > 0)
-      }
-
-      setUseCustomForm(false)
-      setAutoOpenStoryOnMount(!data.from_cache)
-      setReport(data)
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-    } catch (err: any) {
-      if (err?.name === 'AbortError') {
-        setErrorMsg(
-          lang === 'hinglish'
-            ? 'Server response slow hai. Kripya dobara try karein.'
-            : 'Calculation timed out. Please try again.'
-        )
-      } else {
-        setErrorMsg(err.message || 'Unable to connect to the calculation engine. Please try again.')
-      }
-    } finally {
-      window.clearTimeout(timeoutId)
-      setIsLoading(false)
+    if (!user && !canGenerateNew) {
+      setGuestCheckoutPending(payload)
+      await handleUnlockYear2027(false, payload)
+      return
     }
+    await executeReportRequest(payload)
   }
 
   const handleAddFamilyOrFriendReport = () => {
@@ -711,7 +845,109 @@ export default function KnowYour2027Experience({
     )
   }
 
-  if (!hasAccess) {
+  if (!hasAccess && !user && guestCheckoutPending) {
+    const firstName = (guestCheckoutPending.full_name || 'Your').split(' ')[0]
+    const payCardBg = isBento ? 'var(--d2-tile-gold-bg)' : '#FFFBEB'
+    const payBorder = isBento ? 'var(--d2-accent-border)' : '#F59E0B'
+    const payInk = isBento ? 'var(--d2-text-main)' : '#1E293B'
+    const paySub = isBento ? 'var(--d2-text-secondary)' : '#475569'
+    const payBtnBg = isBento ? 'var(--d2-primary)' : '#C2410C'
+
+    return (
+      <div className="max-w-md mx-auto space-y-4">
+        <div
+          className="rounded-[2rem] p-6 sm:p-7 border-2 shadow-xl space-y-5"
+          style={{ backgroundColor: payCardBg, borderColor: payBorder, color: payInk }}
+          aria-label="Guest ₹89 Checkout Confirmation"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider text-white"
+              style={{ backgroundColor: payBtnBg }}
+            >
+              <span className="material-symbols-outlined text-xs">bolt</span>
+              <span>One-Time ₹{YEAR_2027_PRICE_INR} · No Login</span>
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setGuestCheckoutPending(null)}
+              className="text-xs font-extrabold underline cursor-pointer"
+              style={{ color: payBtnBg }}
+            >
+              {lang === 'hinglish' ? 'Edit Karein' : 'Edit Details'}
+            </button>
+          </div>
+
+          <div className="space-y-1">
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold leading-tight">
+              {lang === 'hinglish'
+                ? `${firstName} ka 2027 Report Taiyar Hai`
+                : `Ready to Unlock ${firstName}'s 2027`}
+            </h1>
+            <p className="text-xs font-medium leading-relaxed" style={{ color: paySub }}>
+              {lang === 'hinglish'
+                ? `Sirf ₹${YEAR_2027_PRICE_INR} pay karte hi aapke interactive 2027 Story Cards aur 8-Page PDF turant khul jaayenge — bina kisi login ke.`
+                : `Complete a one-time ₹${YEAR_2027_PRICE_INR} payment to unlock your personalized interactive Story Cards & 8-page PDF immediately — no sign-up needed.`}
+            </p>
+          </div>
+
+          <div className="bg-white rounded-2xl p-4 space-y-1.5 shadow-xs border border-black/5">
+            <div className="text-sm font-extrabold" style={{ color: payInk }}>
+              {guestCheckoutPending.full_name}
+            </div>
+            <div className="text-xs font-semibold opacity-80 flex flex-wrap gap-x-2.5 gap-y-1">
+              <span>{guestCheckoutPending.dob}</span>
+              <span>·</span>
+              <span>{guestCheckoutPending.tob}</span>
+              <span>·</span>
+              <span>{guestCheckoutPending.place_name}</span>
+            </div>
+          </div>
+
+          {paywallError && (
+            <div className="px-3.5 py-2.5 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold">
+              {paywallError}
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => handleUnlockYear2027(false, guestCheckoutPending)}
+              disabled={unlockingPayment}
+              className="w-full py-3.5 px-5 rounded-2xl text-sm font-extrabold text-white transition-all cursor-pointer shadow-md hover:opacity-95 flex items-center justify-center gap-2 disabled:opacity-60"
+              style={{ backgroundColor: payBtnBg }}
+            >
+              <span className="material-symbols-outlined text-lg">
+                {unlockingPayment ? 'hourglass_top' : 'payments'}
+              </span>
+              <span>
+                {unlockingPayment
+                  ? lang === 'hinglish' ? 'Checkout Open Ho Raha Hai...' : 'Opening Checkout...'
+                  : lang === 'hinglish'
+                    ? `₹${YEAR_2027_PRICE_INR} Pay Karein & Report Dekhein →`
+                    : `Pay ₹${YEAR_2027_PRICE_INR} & Unlock Report →`}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsSampleModalOpen(true)}
+              className="w-full py-2.5 px-4 rounded-2xl bg-white hover:bg-white/95 text-xs font-extrabold transition-all cursor-pointer shadow-xs text-center"
+              style={{ color: payBtnBg }}
+            >
+              {lang === 'hinglish'
+                ? 'Pehle Free 8-Page Sample PDF Dekhein →'
+                : 'Preview Free 8-Page Sample PDF First →'}
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!hasAccess && user) {
     const payCardBg = isBento ? 'var(--d2-tile-gold-bg)' : '#FFFBEB'
     const payBorder = isBento ? 'var(--d2-accent-border)' : '#F59E0B'
     const payInk = isBento ? 'var(--d2-text-main)' : '#1E293B'
@@ -1322,31 +1558,99 @@ export default function KnowYour2027Experience({
   }
 
   return (
-    <Year2027OnboardingForm
-      apiBaseUrl={apiBaseUrl}
-      lang={lang}
-      onLangChange={setLang}
-      onSubmit={handleSubmit}
-      isLoading={isLoading}
-      errorMsg={errorMsg}
-      savedProfiles={savedProfiles}
-      initialValues={formDraft}
-      step={wizardStep}
-      onStepChange={setWizardStep}
-      onBackToSaved={
-        cachedReports.length > 0
-          ? () => {
-              setErrorMsg(null)
-              setUseCustomForm(false)
-              setReport(cachedReports[0].report)
-            }
-          : activeSavedProfile
+    <>
+      <Year2027OnboardingForm
+        apiBaseUrl={apiBaseUrl}
+        lang={lang}
+        onLangChange={setLang}
+        onSubmit={handleSubmit}
+        isLoading={isLoading}
+        errorMsg={errorMsg}
+        savedProfiles={savedProfiles}
+        initialValues={formDraft}
+        step={wizardStep}
+        onStepChange={setWizardStep}
+        submitLabel={
+          !user && !canGenerateNew
+            ? lang === 'hinglish'
+              ? `₹${YEAR_2027_PRICE_INR} Pay Karein & Report Dekhein →`
+              : `Proceed to Pay ₹${YEAR_2027_PRICE_INR} & See Report →`
+            : undefined
+        }
+        onOpenSamplePreview={!hasAccess && !user ? () => setIsSampleModalOpen(true) : undefined}
+        onBackToSaved={
+          cachedReports.length > 0
             ? () => {
                 setErrorMsg(null)
                 setUseCustomForm(false)
+                setReport(cachedReports[0].report)
               }
-            : undefined
-      }
-    />
+            : activeSavedProfile
+              ? () => {
+                  setErrorMsg(null)
+                  setUseCustomForm(false)
+                }
+              : undefined
+        }
+      />
+
+      {isSampleModalOpen && (
+        <div
+          className="fixed inset-0 z-[9995] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Free Sample 2027 PDF Modal"
+        >
+          <div className="max-w-3xl w-full rounded-3xl bg-white border border-slate-200 p-4 sm:p-5 space-y-3 shadow-2xl">
+            <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-100">
+              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold" style={{ color: primaryColor }}>
+                <span className="material-symbols-outlined text-base">picture_as_pdf</span>
+                <span>Free Sample 8-Page 2027 PDF Preview</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadSamplePdf}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-extrabold text-white cursor-pointer"
+                  style={{ backgroundColor: '#059669' }}
+                >
+                  <span className="material-symbols-outlined text-sm">download</span>
+                  <span>Download Free</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsSampleModalOpen(false)}
+                  aria-label="Close Sample Preview"
+                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-lg">close</span>
+                </button>
+              </div>
+            </div>
+
+            {samplePdfLoading ? (
+              <div className="w-full h-[65vh] rounded-2xl border border-slate-200 bg-slate-50 flex flex-col items-center justify-center gap-2">
+                <span className="material-symbols-outlined text-3xl animate-spin" style={{ color: primaryColor }}>
+                  progress_activity
+                </span>
+                <p className="text-xs font-bold text-slate-600">Loading 8-Page Sample PDF...</p>
+              </div>
+            ) : samplePdfUrl ? (
+              <iframe
+                title="Free Sample 2027 Forecast PDF"
+                src={`${samplePdfUrl}#toolbar=1&navpanes=0&view=FitH`}
+                className="w-full h-[65vh] rounded-2xl border border-slate-200 bg-white"
+              />
+            ) : (
+              <div className="w-full h-[40vh] rounded-2xl border border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center gap-3 p-6 text-center">
+                <p className="text-xs font-semibold text-slate-600">
+                  {samplePdfError || 'Preview unavailable — click Download Free above to inspect the full 8-page PDF.'}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
   )
 }

@@ -517,11 +517,16 @@ export default function Year2027ReportView({
     setPdfError(null)
     setIsDownloadingPdf(true)
     try {
+      const guestToken = window.localStorage.getItem('jyotishasutra_y27_guest_token') || ''
+      const pdfHeaders: Record<string, string> = { 'Content-Type': 'application/json' }
+      if (guestToken) {
+        pdfHeaders['X-Year2027-Guest-Token'] = guestToken
+      }
       const res = isSampleMode
         ? await fetch(`${apiBaseUrl}/api/year-2027/sample-pdf?lang=${encodeURIComponent(lang)}`)
         : await authenticatedFetch(`${apiBaseUrl}/api/year-2027/pdf`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: pdfHeaders,
           body: JSON.stringify({ lang, report }),
         })
       if (!res.ok) {
