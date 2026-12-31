@@ -336,6 +336,32 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
             </div>
           ) : (
             <div className="space-y-4 pt-1">
+              {/* PROMINENT GUEST LOGIN BANNER AT TOP */}
+              <button
+                type="button"
+                onClick={handleGuestLogin}
+                disabled={loading}
+                data-testid="continue-as-guest"
+                className="w-full py-3 px-4 bg-primary/10 hover:bg-primary/15 border border-primary/30 hover:border-primary/50 rounded-2xl transition-all flex items-center justify-between gap-3 cursor-pointer disabled:opacity-50 active:scale-[0.99] group"
+              >
+                <span className="flex items-center gap-2.5 min-w-0 text-left">
+                  <span className="w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <span className="material-symbols-outlined text-lg">explore</span>
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold text-primary leading-tight">
+                      Log in as Guest
+                    </span>
+                    <span className="block text-[11px] text-on-surface-variant truncate">
+                      Explore Kundli, Dasha &amp; AI readings without signing up
+                    </span>
+                  </span>
+                </span>
+                <span className="material-symbols-outlined text-lg text-primary group-hover:translate-x-0.5 transition-transform shrink-0">
+                  arrow_forward
+                </span>
+              </button>
+
               {/* TERMS & PRIVACY CHECKBOX (FOR SIGN UP / FIRST TIME USERS) */}
               {!isReturningUser && (
                 <label className="flex items-start gap-2.5 cursor-pointer text-xs text-on-surface-variant leading-relaxed select-none p-1.5 rounded-xl hover:bg-surface-variant/20 transition-colors">
@@ -726,20 +752,8 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                 )}
               </button>
 
-              {/* CONTINUE AS GUEST BUTTON */}
-              <button
-                type="button"
-                onClick={handleGuestLogin}
-                disabled={loading}
-                data-testid="continue-as-guest"
-                className="w-full py-3 px-5 min-h-[46px] bg-surface-variant/45 hover:bg-surface-variant/80 border border-outline-variant/70 hover:border-primary/45 text-on-surface font-semibold text-sm rounded-2xl transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-[0.99]"
-              >
-                <span className="material-symbols-outlined text-lg text-primary">explore</span>
-                <span>Surf as Guest</span>
-              </button>
-
               <div className="text-center text-[11px] text-on-surface-variant/70 pt-1">
-                🔒 Sign in with Email, Google, or surf as a Guest (no account needed)
+                🔒 Sign in with Email, Google, or log in as a Guest above
               </div>
             </div>
           )}

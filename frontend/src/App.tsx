@@ -404,12 +404,13 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
                     enterGuestMode()
                     navigate('/dashboard')
                   }}
-                  className={`text-on-surface-variant hover:text-primary border border-outline-variant hover:border-primary/40 px-2.5 lg:px-3.5 py-1.5 lg:py-2.5 text-[11px] lg:text-xs font-semibold tracking-wider uppercase transition-all cursor-pointer bg-transparent ${
+                  className={`text-on-surface-variant hover:text-primary border border-outline-variant hover:border-primary/40 px-2 sm:px-3 lg:px-3.5 py-1.5 lg:py-2.5 text-[10px] sm:text-[11px] lg:text-xs font-semibold tracking-wider uppercase transition-all cursor-pointer bg-transparent ${
                     isDesign2 ? 'rounded-full' : 'rounded-xl'
-                  } whitespace-nowrap hidden sm:inline-flex items-center gap-1`}
+                  } whitespace-nowrap inline-flex items-center gap-1`}
                   title="Explore dashboard without creating an account"
                 >
-                  {isGuest ? 'Guest Dashboard' : 'Try as Guest'}
+                  <span className="sm:hidden">Guest</span>
+                  <span className="hidden sm:inline">{isGuest ? 'Guest Dashboard' : 'Try as Guest'}</span>
                 </button>
                 <button
                   onClick={handleSignIn}
