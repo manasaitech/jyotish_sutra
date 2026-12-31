@@ -168,10 +168,14 @@ export default function Year2027ReportView({
   } | null>(null)
   const [enterDir, setEnterDir] = useState<'next' | 'prev' | null>(null)
   const transitionTimerRef = useRef<number | null>(null)
+  const activeCardRef = useRef<HTMLDivElement | null>(null)
   const dragStateRef = useRef<{
-    pointerId: number
+    mode: 'touch' | 'mouse'
+    pointerId: number | null
     startX: number
     startY: number
+    currentX: number
+    startTime: number
     lockedAxis: 'none' | 'x' | 'y'
   } | null>(null)
   const cardScrollRef = useRef<HTMLDivElement | null>(null)
@@ -351,28 +355,144 @@ export default function Year2027ReportView({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [safeSlideIdx, totalSlides, storyDataUrl, isConsultOpen, isStoryModalOpen])
 
+  const latestNavRef = useRef({ safeSlideIdx, totalSlides, goToSlide })
+  latestNavRef.current = { safeSlideIdx, totalSlides, goToSlide }
+
+  const applyHorizontalDrag = (rawDx: number, slideIdx: number, slideCount: number) => {
+    const atStartBounce = slideIdx === 0 && rawDx > 0
+    const atEndBounce = slideIdx === slideCount - 1 && rawDx < 0
+    setDragOffsetX(atStartBounce || atEndBounce ? rawDx * 0.25 : rawDx)
+  }
+
+  const finishSwipeDrag = () => {
+    const ds = dragStateRef.current
+    dragStateRef.current = null
+    if (!ds) return
+    setIsDragging(false)
+    const { safeSlideIdx: idx, totalSlides: count, goToSlide: navigateSlide } = latestNavRef.current
+    if (ds.lockedAxis === 'x') {
+      const dx = ds.currentX - ds.startX
+      const dt = Math.max(1, performance.now() - ds.startTime)
+      const velocity = Math.abs(dx) / dt
+      const passedThreshold = Math.abs(dx) >= 48 || (Math.abs(dx) >= 22 && velocity >= 0.25)
+      if (passedThreshold) {
+        if (dx < 0 && idx < count - 1) {
+          navigateSlide(idx + 1)
+          return
+        }
+        if (dx > 0 && idx > 0) {
+          navigateSlide(idx - 1)
+          return
+        }
+      }
+    }
+    setDragOffsetX(0)
+  }
+
+  useEffect(() => {
+    const el = activeCardRef.current
+    if (!isStoryModalOpen || !el) return
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'OPTION') return
+      const touch = e.touches[0]
+      dragStateRef.current = {
+        mode: 'touch',
+        pointerId: null,
+        startX: touch.clientX,
+        startY: touch.clientY,
+        currentX: touch.clientX,
+        startTime: performance.now(),
+        lockedAxis: 'none',
+      }
+    }
+
+    const onTouchMove = (e: TouchEvent) => {
+      const ds = dragStateRef.current
+      if (!ds || ds.mode !== 'touch') return
+      if (e.touches.length !== 1) {
+        finishSwipeDrag()
+        return
+      }
+      const touch = e.touches[0]
+      const dx = touch.clientX - ds.startX
+      const dy = touch.clientY - ds.startY
+
+      if (ds.lockedAxis === 'none') {
+        if (Math.abs(dx) > 8 && Math.abs(dx) >= Math.abs(dy) * 1.1) {
+          ds.lockedAxis = 'x'
+          setIsDragging(true)
+        } else if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+          ds.lockedAxis = 'y'
+          return
+        } else {
+          return
+        }
+      }
+
+      if (ds.lockedAxis === 'x') {
+        if (e.cancelable) {
+          e.preventDefault()
+        }
+        ds.currentX = touch.clientX
+        const { safeSlideIdx: idx, totalSlides: count } = latestNavRef.current
+        applyHorizontalDrag(dx, idx, count)
+      }
+    }
+
+    const onTouchEndOrCancel = () => {
+      const ds = dragStateRef.current
+      if (!ds || ds.mode !== 'touch') return
+      finishSwipeDrag()
+    }
+
+    el.addEventListener('touchstart', onTouchStart, { passive: true })
+    el.addEventListener('touchmove', onTouchMove, { passive: false })
+    el.addEventListener('touchend', onTouchEndOrCancel, { passive: true })
+    el.addEventListener('touchcancel', onTouchEndOrCancel, { passive: true })
+
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart)
+      el.removeEventListener('touchmove', onTouchMove)
+      el.removeEventListener('touchend', onTouchEndOrCancel)
+      el.removeEventListener('touchcancel', onTouchEndOrCancel)
+    }
+  }, [isStoryModalOpen, safeSlideIdx])
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    const tag = (e.target as HTMLElement | null)?.tagName
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON' || tag === 'A') return
-    if (e.pointerType === 'mouse' && e.button !== 0) return
+    // Touch gestures are handled via non-passive TouchEvent listeners for reliable mobile swiping
+    if (e.pointerType !== 'mouse' || e.button !== 0) return
+    const target = e.target as HTMLElement | null
+    if (target?.closest('button, a, input, textarea, select')) return
     dragStateRef.current = {
+      mode: 'mouse',
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
+      currentX: e.clientX,
+      startTime: performance.now(),
       lockedAxis: 'none',
     }
   }
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const ds = dragStateRef.current
-    if (!ds || ds.pointerId !== e.pointerId) return
+    if (!ds || ds.mode !== 'mouse' || ds.pointerId !== e.pointerId) return
     const dx = e.clientX - ds.startX
     const dy = e.clientY - ds.startY
 
     if (ds.lockedAxis === 'none') {
-      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
         ds.lockedAxis = 'x'
         setIsDragging(true)
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId)
+        } catch {
+          // Ignore if element is unmounted
+        }
       } else if (Math.abs(dy) > 12) {
         ds.lockedAxis = 'y'
         return
@@ -382,29 +502,15 @@ export default function Year2027ReportView({
     }
 
     if (ds.lockedAxis === 'x') {
-      // Gentle elastic resistance at the first & last card boundaries
-      const atStartBounce = safeSlideIdx === 0 && dx > 0
-      const atEndBounce = safeSlideIdx === totalSlides - 1 && dx < 0
-      setDragOffsetX(atStartBounce || atEndBounce ? dx * 0.25 : dx)
+      ds.currentX = e.clientX
+      applyHorizontalDrag(dx, safeSlideIdx, totalSlides)
     }
   }
 
   const handlePointerEnd = () => {
     const ds = dragStateRef.current
-    dragStateRef.current = null
-    if (!ds) return
-    setIsDragging(false)
-    if (ds.lockedAxis === 'x') {
-      if (dragOffsetX < -85 && safeSlideIdx < totalSlides - 1) {
-        goToSlide(safeSlideIdx + 1)
-        return
-      }
-      if (dragOffsetX > 85 && safeSlideIdx > 0) {
-        goToSlide(safeSlideIdx - 1)
-        return
-      }
-    }
-    setDragOffsetX(0)
+    if (!ds || ds.mode !== 'mouse') return
+    finishSwipeDrag()
   }
 
   const handleDownloadPdf = async () => {
@@ -1663,7 +1769,7 @@ export default function Year2027ReportView({
             </button>
 
             {/* Center Vertically Longer Active Story Card */}
-            <div className="relative w-full max-w-[420px] sm:max-w-[455px] h-full max-h-[82vh] min-h-[500px] shrink-0 pb-3">
+            <div className="relative w-full max-w-[420px] sm:max-w-[455px] h-full max-h-[82vh] min-h-[400px] sm:min-h-[500px] shrink-0 pb-3">
               {/* Tilted Stack Layers Peeking Underneath */}
               {afterNextSlide && (
                 <div
@@ -1691,6 +1797,7 @@ export default function Year2027ReportView({
 
               {/* Active Illuminated Foreground Vertical Card */}
               <div
+                ref={activeCardRef}
                 key={currentSlide.id}
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
@@ -1799,6 +1906,7 @@ export default function Year2027ReportView({
                 <div
                   ref={cardScrollRef}
                   className="flex-1 overflow-y-auto overscroll-contain select-text"
+                  style={{ touchAction: 'pan-y' }}
                 >
                   {renderDeckSlideContent(currentSlide.id)}
                 </div>
@@ -2075,10 +2183,10 @@ export default function Year2027ReportView({
                       isSelected
                         ? { backgroundColor: primaryColor, borderColor: primaryColor, color: '#FFFFFF' }
                         : {
-                            backgroundColor: isBento ? 'var(--d2-bg-subtle)' : '#F8FAFC',
-                            borderColor: isBento ? 'var(--d2-border)' : '#E2E8F0',
-                            color: isBento ? 'var(--d2-text-main)' : '#334155',
-                          }
+                          backgroundColor: isBento ? 'var(--d2-bg-subtle)' : '#F8FAFC',
+                          borderColor: isBento ? 'var(--d2-border)' : '#E2E8F0',
+                          color: isBento ? 'var(--d2-text-main)' : '#334155',
+                        }
                     }
                   >
                     <span className="material-symbols-outlined text-xs">person</span>
