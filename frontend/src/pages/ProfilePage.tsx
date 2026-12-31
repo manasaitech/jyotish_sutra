@@ -34,7 +34,7 @@ export default function ProfilePage({
   onEditProfileDetails,
 }: ProfilePageProps) {
   const navigate = useNavigate()
-  const { user, isGuest, logout, exitGuestMode, updateAccountProfile } = useAuth()
+  const { user, logout, exitGuestMode, updateAccountProfile } = useAuth()
   const { activeDesign } = useDesign()
   const isDesign2 = isBentoDesign(activeDesign)
   const { theme, toggleTheme } = useTheme()
@@ -109,7 +109,7 @@ export default function ProfilePage({
             {/* Avatar */}
             <div className="shrink-0">
               <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white text-3xl font-bold shadow-md">
-                {getInitials(user?.displayName || user?.email || (isGuest ? 'Guest' : 'U'))}
+                {getInitials(user?.displayName || user?.email || 'Free')}
               </div>
             </div>
 
@@ -147,9 +147,9 @@ export default function ProfilePage({
               ) : (
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-xl font-bold text-on-surface truncate">
-                    {user?.displayName || (isGuest ? 'Guest Explorer' : 'Seeker')}
+                    {user?.displayName || 'Free Kundli Explorer'}
                   </h2>
-                  {!user && isGuest && (
+                  {!user && (
                     <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
                       Guest Mode
                     </span>
@@ -173,11 +173,11 @@ export default function ProfilePage({
               <div className="flex items-center gap-2 text-on-surface-variant">
                 <span className="material-symbols-outlined text-sm">mail</span>
                 <span className="text-sm truncate">
-                  {user?.email || (isGuest ? 'Guest session · Saved on this browser' : 'Not available')}
+                  {user?.email || (!user ? 'Guest session · Saved on this browser' : 'Not available')}
                 </span>
               </div>
 
-              {!user && isGuest && (
+              {!user && (
                 <button
                   type="button"
                   onClick={() => navigate('/login?redirect=/dashboard')}

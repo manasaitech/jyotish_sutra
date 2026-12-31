@@ -101,7 +101,7 @@ export default function Design2Layout({
   onToggleGrahas,
   children,
 }: Design2LayoutProps) {
-  const { user, isGuest } = useAuth()
+  const { user } = useAuth()
   const { activeDesign, isPreview } = useDesign()
 
   const [showDetailsPopover, setShowDetailsPopover] = useState(false)
@@ -641,7 +641,7 @@ export default function Design2Layout({
                 }}
                 title="View plan & benefits"
               >
-                {!user && isGuest ? 'Guest' : tierInfo.label}
+                {!user ? 'Free Kundli' : tierInfo.label}
               </button>
               {isPreview && (
                 <span
@@ -737,7 +737,7 @@ export default function Design2Layout({
                   >
                     Close
                   </button>
-                  {!user && isGuest && (
+                  {!user && (
               <Link
                 to="/login?redirect=/dashboard"
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-bold no-underline transition-all hover:opacity-90"
@@ -996,7 +996,7 @@ export default function Design2Layout({
               </Link>
             )}
 
-            {!user && isGuest && (
+            {!user && (
               <Link
                 to="/login?redirect=/dashboard"
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-bold no-underline transition-all hover:opacity-90"

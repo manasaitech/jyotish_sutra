@@ -151,6 +151,7 @@ export default function HomeDashboardV2({
   const [upgradePrompt, setUpgradePrompt] = useState<{
     title: string
     routeTo: string
+    requiresLogin?: boolean
   } | null>(null)
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId) || profiles[0]
@@ -198,6 +199,14 @@ export default function HomeDashboardV2({
   )
 
   const handleOpenFullReport = () => {
+    if (!user) {
+      setUpgradePrompt({
+        title: 'Full Horoscope Report',
+        routeTo: '/dashboard',
+        requiresLogin: true,
+      })
+      return
+    }
     setShowReportModal(true)
     if (!initialReading && !loadingInitial && historyLoaded) {
       const canGenerate =
@@ -302,7 +311,8 @@ export default function HomeDashboardV2({
               const route = TAB_TO_ROUTE_MAP[tabItem.id]
               const to = route ? `/dashboard/${route}` : '/dashboard'
               const isFeatured2027 = tabItem.id === 'year_2027'
-              const hasAccess = isFeatured2027 || isTabAllowedForTier(tabItem.id, currentTier)
+              const hasPlanAccess = isFeatured2027 || isTabAllowedForTier(tabItem.id, currentTier)
+              const hasAccess = Boolean(user) && hasPlanAccess
               const meta = FEATURE_META_MAP[tabItem.id] || {
                 title: tabItem.label,
                 sub: tabItem.description,
@@ -376,6 +386,7 @@ export default function HomeDashboardV2({
               }`
 
               if (!hasAccess) {
+                const needsLogin = !user
                 return (
                   <button
                     key={tabItem.id}
@@ -384,6 +395,7 @@ export default function HomeDashboardV2({
                       setUpgradePrompt({
                         title: meta.title,
                         routeTo: to,
+                        requiresLogin: needsLogin,
                       })
                     }
                     className={`${sharedClassName} text-left cursor-pointer`}
@@ -462,10 +474,14 @@ export default function HomeDashboardV2({
                 </span>
                 <div>
                   <h3 className="d2-display text-xl font-bold" style={{ color: 'var(--d2-text-main)' }}>
-                    Upgrade to Unlock {upgradePrompt.title}
+                    {upgradePrompt.requiresLogin
+                      ? `Sign in to Open ${upgradePrompt.title}`
+                      : `Upgrade to Unlock ${upgradePrompt.title}`}
                   </h3>
                   <p className="text-xs font-medium mt-0.5" style={{ color: 'var(--d2-text-secondary)' }}>
-                    Upgrade your plan to unlock full insights and AI consultation for this module.
+                    {upgradePrompt.requiresLogin
+                      ? 'Your Free Kundli chart & birth details will carry over automatically as soon as you sign in.'
+                      : 'Upgrade your plan to unlock full insights and AI consultation for this module.'}
                   </p>
                 </div>
               </div>
@@ -481,25 +497,45 @@ export default function HomeDashboardV2({
             </div>
 
             <div className="flex flex-col gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setUpgradePrompt(null)
-                  if (onOpenPricing) {
-                    onOpenPricing()
-                  } else {
-                    navigate('/pricing')
-                  }
-                }}
-                className="w-full py-2.5 px-4 rounded-full text-sm font-bold cursor-pointer transition-all hover:opacity-95"
-                style={{
-                  backgroundColor: 'var(--d2-primary)',
-                  color: 'var(--d2-text-on-primary)',
-                  boxShadow: 'var(--d2-shadow-pill)',
-                }}
-              >
-                Upgrade Plan
-              </button>
+              {upgradePrompt.requiresLogin ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = upgradePrompt.routeTo || '/dashboard'
+                    setUpgradePrompt(null)
+                    navigate(`/login?redirect=${encodeURIComponent(target)}`)
+                  }}
+                  className="w-full py-2.5 px-4 rounded-full text-sm font-bold cursor-pointer transition-all hover:opacity-95 flex items-center justify-center gap-2"
+                  style={{
+                    backgroundColor: 'var(--d2-primary)',
+                    color: 'var(--d2-text-on-primary)',
+                    boxShadow: 'var(--d2-shadow-pill)',
+                  }}
+                >
+                  <span className="material-symbols-outlined text-base">login</span>
+                  <span>Sign In / Create Account</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUpgradePrompt(null)
+                    if (onOpenPricing) {
+                      onOpenPricing()
+                    } else {
+                      navigate('/pricing')
+                    }
+                  }}
+                  className="w-full py-2.5 px-4 rounded-full text-sm font-bold cursor-pointer transition-all hover:opacity-95"
+                  style={{
+                    backgroundColor: 'var(--d2-primary)',
+                    color: 'var(--d2-text-on-primary)',
+                    boxShadow: 'var(--d2-shadow-pill)',
+                  }}
+                >
+                  Upgrade Plan
+                </button>
+              )}
             </div>
           </div>
         </div>

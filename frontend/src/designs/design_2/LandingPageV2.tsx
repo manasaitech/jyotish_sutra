@@ -248,7 +248,7 @@ export default function LandingPageV2({ onGetStarted }: LandingPageV2Props) {
                   boxShadow: 'var(--d2-shadow-pill)',
                 }}
               >
-                <span>Open Your Free Kundli</span>
+                <span>Generate Your Free Kundli</span>
                 <span className="material-symbols-outlined text-lg">arrow_forward</span>
               </button>
               <div className="flex flex-col sm:flex-row gap-2">
@@ -501,7 +501,7 @@ export default function LandingPageV2({ onGetStarted }: LandingPageV2Props) {
                   color: 'var(--d2-tile-royal-ink)',
                 }}
               >
-                Open Your Free Kundli →
+                Generate Your Free Kundli →
               </button>
             </div>
             <p className="text-xs font-medium" style={{ color: 'var(--d2-tile-gold-sub)' }}>

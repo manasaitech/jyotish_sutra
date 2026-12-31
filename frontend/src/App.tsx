@@ -28,16 +28,16 @@ import AstroLoader from './components/layout/AstroLoader'
 import NotFoundPage from './pages/NotFoundPage'
 
 // ─────────────────────────────────────────────
-// Auth guard — allows authenticated users (and optionally guests on dashboard routes)
+// Auth guard — requires real login except when allowPublicOverview is enabled for Free Kundli /dashboard
 // ─────────────────────────────────────────────
 function ProtectedRoute({
   children,
-  allowGuest = false,
+  allowPublicOverview = false,
 }: {
   children: React.ReactNode
-  allowGuest?: boolean
+  allowPublicOverview?: boolean
 }) {
-  const { user, isGuest, loading } = useAuth()
+  const { user, loading } = useAuth()
   const { designReady } = useDesign()
   const location = useLocation()
 
@@ -45,7 +45,12 @@ function ProtectedRoute({
     return <AstroLoader message="Connecting to JyotishaSutra AI..." />
   }
 
-  if (!user && !(allowGuest && isGuest)) {
+  const normalizedPath = location.pathname.replace(/\/+$/, '') || '/'
+  const isOverviewPath =
+    allowPublicOverview &&
+    (normalizedPath === '/dashboard' || normalizedPath === '/dashboard/overview')
+
+  if (!user && !isOverviewPath) {
     const redirectUrl = encodeURIComponent(location.pathname + location.search)
     return <Navigate to={`/login?redirect=${redirectUrl}`} replace />
   }
@@ -63,7 +68,7 @@ import WebinarBannerStrip from './components/layout/WebinarBannerStrip'
 function PublicLayout({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { user, isGuest, enterGuestMode, logout } = useAuth()
+  const { user, enterGuestMode, logout } = useAuth()
   const { activeDesign } = useDesign()
   const [isExpertModalOpen, setIsExpertModalOpen] = useState(false)
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false)
@@ -407,10 +412,9 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
                   className={`text-on-surface-variant hover:text-primary border border-outline-variant hover:border-primary/40 px-2 sm:px-3 lg:px-3.5 py-1.5 lg:py-2.5 text-[10px] sm:text-[11px] lg:text-xs font-semibold tracking-wider uppercase transition-all cursor-pointer bg-transparent ${
                     isDesign2 ? 'rounded-full' : 'rounded-xl'
                   } whitespace-nowrap inline-flex items-center gap-1`}
-                  title="Explore dashboard without creating an account"
+                  title="Generate your Free Kundli without creating an account"
                 >
-                  <span className="sm:hidden">Guest</span>
-                  <span className="hidden sm:inline">{isGuest ? 'Guest Dashboard' : 'Try as Guest'}</span>
+                  <span>Free Kundli</span>
                 </button>
                 <button
                   onClick={handleSignIn}
@@ -454,7 +458,7 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
 // Main app router
 // ─────────────────────────────────────────────
 function AppRoutes() {
-  const { user, loading } = useAuth()
+  const { user, loading, enterGuestMode } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -475,11 +479,11 @@ function AppRoutes() {
   return (
     <>
       <Routes>
-      {/* Authenticated dashboard — no public layout */}
+      {/* Free Kundli generation & overview without login; other tabs require login */}
       <Route
         path="/dashboard"
         element={
-          <ProtectedRoute allowGuest>
+          <ProtectedRoute allowPublicOverview>
             <ChatPage />
           </ProtectedRoute>
         }
@@ -487,10 +491,14 @@ function AppRoutes() {
       <Route
         path="/dashboard/:tab"
         element={
-          <ProtectedRoute allowGuest>
+          <ProtectedRoute allowPublicOverview>
             <ChatPage />
           </ProtectedRoute>
         }
+      />
+      <Route
+        path="/free-kundli"
+        element={<Navigate to="/dashboard" replace />}
       />
       {/* Redirect /app to /dashboard */}
       <Route
@@ -530,7 +538,12 @@ function AppRoutes() {
         path="/"
         element={
           <PublicLayout>
-            <LandingPage onGetStarted={() => navigate('/login')} />
+            <LandingPage
+              onGetStarted={() => {
+                enterGuestMode()
+                navigate('/dashboard')
+              }}
+            />
           </PublicLayout>
         }
       />

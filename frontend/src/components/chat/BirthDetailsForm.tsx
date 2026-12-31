@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import type { RelationshipType } from '../../types/profile'
 import DynamicDateSelector from './DynamicDateSelector'
+import { useDesign } from '../../context/DesignContext'
+import { isBentoDesign } from '../../designs/registry'
 
 export type OnboardingMode = 'exact' | 'partial'
 
@@ -34,6 +36,9 @@ interface BirthDetailsFormProps {
 }
 
 export default function BirthDetailsForm({ onSubmit, initialData, onCancel }: BirthDetailsFormProps) {
+  const { activeDesign } = useDesign()
+  const isBento = isBentoDesign(activeDesign)
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1)
   const [mode, setMode] = useState<OnboardingMode>(
     initialData?.mode === 'partial' || initialData?.mode === 'prashna' ? 'partial' : 'exact'
   )
@@ -70,15 +75,33 @@ export default function BirthDetailsForm({ onSubmit, initialData, onCancel }: Bi
     const timer = setTimeout(async () => {
       setLoadingGeo(true)
       try {
+        // Primary: Open-Meteo geocoding (fast, reliable in browser & mobile)
+        const omRes = await fetch(
+          `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+            searchQuery
+          )}&count=6&language=en&format=json`
+        )
+        if (omRes.ok) {
+          const omData = await omRes.json()
+          const omResults = Array.isArray(omData?.results) ? omData.results : []
+          if (omResults.length > 0) {
+            const mapped: Suggestion[] = omResults.map((r: any, idx: number) => ({
+              place_id: r.id || idx + 1,
+              display_name: [r.name, r.admin1, r.country].filter(Boolean).join(', '),
+              lat: String(r.latitude),
+              lon: String(r.longitude),
+            }))
+            setSuggestions(mapped)
+            setShowDropdown(true)
+            return
+          }
+        }
+
+        // Fallback: OpenStreetMap Nominatim
         const response = await fetch(
           `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
             searchQuery
-          )}&limit=5&addressdetails=1`,
-          {
-            headers: {
-              'User-Agent': 'JyotishasutraAI-VedicAstrology-Assistant',
-            },
-          }
+          )}&limit=5&addressdetails=1`
         )
         if (response.ok) {
           const data: Suggestion[] = await response.json()
@@ -90,7 +113,7 @@ export default function BirthDetailsForm({ onSubmit, initialData, onCancel }: Bi
       } finally {
         setLoadingGeo(false)
       }
-    }, 500)
+    }, 400)
 
     return () => clearTimeout(timer)
   }, [searchQuery])
@@ -157,6 +180,351 @@ export default function BirthDetailsForm({ onSubmit, initialData, onCancel }: Bi
   const offset = 0.02
   const bbox = `${coordinates.lon - offset}%2C${coordinates.lat - offset}%2C${coordinates.lon + offset}%2C${coordinates.lat + offset}`
   const mapSrc = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${coordinates.lat}%2C${coordinates.lon}`
+
+  if (isBento) {
+    const firstName = (name.trim() || 'your').split(' ')[0]
+    return (
+      <div className="max-w-lg mx-auto animate-fade-in-up">
+        <div
+          className="rounded-[2rem] p-6 sm:p-8 border shadow-xl space-y-6"
+          style={{
+            backgroundColor: 'var(--d2-tile-gold-bg)',
+            borderColor: 'var(--d2-accent-border)',
+            color: 'var(--d2-text-main)',
+          }}
+        >
+          {/* Progress Header */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-1.5 flex-1">
+                {[1, 2, 3].map((stepNum) => (
+                  <span
+                    key={stepNum}
+                    className="h-2 flex-1 rounded-full transition-all duration-300"
+                    style={{
+                      backgroundColor:
+                        stepNum <= wizardStep ? 'var(--d2-primary)' : 'rgba(255, 255, 255, 0.75)',
+                    }}
+                  />
+                ))}
+              </div>
+              <span
+                className="text-xs font-extrabold tracking-wider px-2.5 py-0.5 rounded-full"
+                style={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.85)',
+                  color: 'var(--d2-primary)',
+                }}
+              >
+                {initialData ? `Edit · ${wizardStep} / 3` : `Free Kundli · ${wizardStep} / 3`}
+              </span>
+            </div>
+
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+              {wizardStep === 1
+                ? 'Who is this Kundli for?'
+                : wizardStep === 2
+                  ? `When was ${firstName} born?`
+                  : `Where was ${firstName} born?`}
+            </h1>
+            <p className="text-xs sm:text-sm font-medium opacity-85" style={{ color: 'var(--d2-tile-gold-sub)' }}>
+              {wizardStep === 1
+                ? 'Enter basic profile details — takes under 30 seconds, no login required.'
+                : wizardStep === 2
+                  ? 'Accurate birth time improves Lagna & Houses. Choose approximate if unsure.'
+                  : 'Select the birthplace city to compute exact Sidereal planetary degrees.'}
+            </p>
+          </div>
+
+          {/* Step 1: Name, Gender, Relationship */}
+          {wizardStep === 1 && (
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <label htmlFor="d2-kundli-name" className="block text-xs font-extrabold uppercase tracking-wider">
+                  Full Name *
+                </label>
+                <input
+                  id="d2-kundli-name"
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Ananya Sharma"
+                  autoFocus
+                  className="w-full px-4 py-3.5 rounded-2xl bg-white border border-black/10 text-sm sm:text-base font-semibold focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  style={{ color: 'var(--d2-text-main)' }}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="block text-xs font-extrabold uppercase tracking-wider">Gender</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {genderOptions.map((opt) => {
+                    const selected = gender === opt.value
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setGender(opt.value)}
+                        className="py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-bold transition-all cursor-pointer border"
+                        style={
+                          selected
+                            ? {
+                                backgroundColor: 'var(--d2-primary)',
+                                borderColor: 'var(--d2-primary)',
+                                color: '#FFFFFF',
+                              }
+                            : {
+                                backgroundColor: 'rgba(255, 255, 255, 0.85)',
+                                borderColor: 'rgba(15, 23, 42, 0.08)',
+                                color: 'var(--d2-text-main)',
+                              }
+                        }
+                      >
+                        {opt.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="block text-xs font-extrabold uppercase tracking-wider">Profile For</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(['Self', 'Spouse', 'Child', 'Parent', 'Friend', 'Other'] as RelationshipType[]).map((rel) => {
+                    const selected = relationship === rel
+                    return (
+                      <button
+                        key={rel}
+                        type="button"
+                        onClick={() => setRelationship(rel)}
+                        className="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer"
+                        style={
+                          selected
+                            ? { backgroundColor: 'var(--d2-primary)', color: '#FFFFFF' }
+                            : { backgroundColor: 'rgba(255, 255, 255, 0.85)', color: 'var(--d2-text-main)' }
+                        }
+                      >
+                        {rel}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="flex gap-2.5 pt-2">
+                {onCancel && (
+                  <button
+                    type="button"
+                    onClick={onCancel}
+                    className="px-5 py-3.5 rounded-full bg-white text-xs sm:text-sm font-bold cursor-pointer border border-black/10"
+                    style={{ color: 'var(--d2-text-main)' }}
+                  >
+                    Cancel
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={!name.trim()}
+                  onClick={() => setWizardStep(2)}
+                  className="flex-1 py-3.5 px-6 rounded-full text-sm sm:text-base font-extrabold text-white transition-all cursor-pointer shadow-md hover:opacity-95 disabled:opacity-45 flex items-center justify-center gap-2"
+                  style={{ backgroundColor: 'var(--d2-primary)' }}
+                >
+                  <span>Next</span>
+                  <span className="material-symbols-outlined text-lg">arrow_forward</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Step 2: Date & Time of Birth */}
+          {wizardStep === 2 && (
+            <div className="space-y-4">
+              <div
+                className="grid grid-cols-2 p-1 rounded-full bg-white/85 border border-black/10"
+                role="tablist"
+                aria-label="Birth time precision"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'exact'}
+                  onClick={() => setMode('exact')}
+                  className="py-2 px-3 rounded-full text-xs font-bold transition-all cursor-pointer"
+                  style={
+                    mode === 'exact'
+                      ? { backgroundColor: 'var(--d2-primary)', color: '#FFFFFF' }
+                      : { color: 'var(--d2-text-main)' }
+                  }
+                >
+                  Exact Birth Time
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'partial'}
+                  onClick={() => setMode('partial')}
+                  className="py-2 px-3 rounded-full text-xs font-bold transition-all cursor-pointer"
+                  style={
+                    mode === 'partial'
+                      ? { backgroundColor: 'var(--d2-primary)', color: '#FFFFFF' }
+                      : { color: 'var(--d2-text-main)' }
+                  }
+                >
+                  Don&apos;t Know Time
+                </button>
+              </div>
+
+              <div className="bg-white/90 rounded-2xl p-4 space-y-4 border border-black/5">
+                <DynamicDateSelector
+                  value={dob}
+                  onChange={setDob}
+                  label={mode === 'exact' ? 'Date of Birth *' : 'Birth Date (Optional)'}
+                  required={mode === 'exact'}
+                />
+
+                {mode === 'exact' ? (
+                  <div className="space-y-1.5">
+                    <label htmlFor="d2-kundli-tob" className="block text-xs font-bold" style={{ color: 'var(--d2-primary)' }}>
+                      Time of Birth *
+                    </label>
+                    <input
+                      id="d2-kundli-tob"
+                      type="time"
+                      value={tob}
+                      onChange={(e) => setTob(e.target.value)}
+                      className="w-full bg-white border border-black/15 rounded-2xl px-4 py-3 text-sm sm:text-base font-semibold focus:outline-none focus:ring-2 focus:ring-primary/30"
+                      style={{ color: 'var(--d2-text-main)' }}
+                    />
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <label htmlFor="d2-kundli-timeslot" className="block text-xs font-bold" style={{ color: 'var(--d2-primary)' }}>
+                      Approximate Time Window
+                    </label>
+                    <select
+                      id="d2-kundli-timeslot"
+                      value={timeSlot}
+                      onChange={(e) => setTimeSlot(e.target.value)}
+                      className="w-full bg-white border border-black/15 rounded-2xl px-4 py-3 text-xs sm:text-sm font-semibold focus:outline-none"
+                      style={{ color: 'var(--d2-text-main)' }}
+                    >
+                      {timeSlotOptions.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setWizardStep(1)}
+                  className="px-5 py-3.5 rounded-full bg-white text-xs sm:text-sm font-bold cursor-pointer border border-black/10"
+                  style={{ color: 'var(--d2-text-main)' }}
+                >
+                  Back
+                </button>
+                <button
+                  type="button"
+                  disabled={mode === 'exact' && (!dob || !tob)}
+                  onClick={() => setWizardStep(3)}
+                  className="flex-1 py-3.5 px-6 rounded-full text-sm sm:text-base font-extrabold text-white transition-all cursor-pointer shadow-md hover:opacity-95 disabled:opacity-45 flex items-center justify-center gap-2"
+                  style={{ backgroundColor: 'var(--d2-primary)' }}
+                >
+                  <span>Next</span>
+                  <span className="material-symbols-outlined text-lg">arrow_forward</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Step 3: Place of Birth */}
+          {wizardStep === 3 && (
+            <div className="space-y-4">
+              <div className="space-y-2 relative">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="d2-kundli-place" className="text-xs font-extrabold uppercase tracking-wider">
+                    Birth City / Town *
+                  </label>
+                  <span
+                    className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/90"
+                    style={{ color: 'var(--d2-primary)' }}
+                  >
+                    {coordinates.lat.toFixed(2)}°N, {coordinates.lon.toFixed(2)}°E
+                  </span>
+                </div>
+
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500">
+                    {loadingGeo ? 'sync' : 'location_on'}
+                  </span>
+                  <input
+                    id="d2-kundli-place"
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Type birth city (e.g. Delhi, Mumbai, Jaipur)..."
+                    onFocus={() => {
+                      if (suggestions.length > 0) setShowDropdown(true)
+                    }}
+                    className="w-full pl-10 pr-4 py-3.5 rounded-2xl bg-white border border-black/10 text-sm sm:text-base font-semibold focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    style={{ color: 'var(--d2-text-main)' }}
+                  />
+                </div>
+
+                {showDropdown && (
+                  <div className="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-2xl shadow-xl max-h-48 overflow-y-auto z-30 divide-y divide-slate-100">
+                    {suggestions.map((s) => (
+                      <button
+                        key={s.place_id}
+                        type="button"
+                        onClick={() => handleSelectSuggestion(s)}
+                        className="w-full px-4 py-2.5 text-left text-xs sm:text-sm hover:bg-blue-50 transition-colors font-semibold cursor-pointer"
+                        style={{ color: 'var(--d2-text-main)' }}
+                      >
+                        {s.display_name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-white/90 rounded-2xl px-3.5 py-2.5 border border-black/5 flex items-center justify-between gap-2 text-xs font-semibold">
+                <span className="truncate">📍 Selected: {selectedPlace}</span>
+                <span className="text-[10px] font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full shrink-0">
+                  Ready
+                </span>
+              </div>
+
+              <div className="flex gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setWizardStep(2)}
+                  className="px-5 py-3.5 rounded-full bg-white text-xs sm:text-sm font-bold cursor-pointer border border-black/10"
+                  style={{ color: 'var(--d2-text-main)' }}
+                >
+                  Back
+                </button>
+                <button
+                  type="button"
+                  onClick={handleFormSubmit}
+                  disabled={!name.trim() || (mode === 'exact' && (!dob || !tob))}
+                  data-testid="generate-free-kundli-submit"
+                  className="flex-1 py-3.5 px-6 rounded-full text-sm sm:text-base font-extrabold text-white transition-all cursor-pointer shadow-md hover:opacity-95 disabled:opacity-45 flex items-center justify-center gap-2"
+                  style={{ backgroundColor: 'var(--d2-primary)' }}
+                >
+                  <span>{initialData ? 'Save Changes' : 'Generate Free Kundli'}</span>
+                  <span className="material-symbols-outlined text-lg">auto_awesome</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="mx-auto celestial-card rounded-3xl p-6 sm:p-10 shadow-xl border border-outline-variant/60 animate-fade-in-up space-y-8 max-w-3xl bg-surface/95 backdrop-blur-md">

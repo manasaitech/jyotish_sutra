@@ -21,9 +21,13 @@ import {
   deleteProfile,
 } from '../utils/profileManager'
 import { useAuth } from '../context/AuthContext'
+import { useDesign } from '../context/DesignContext'
+import { isBentoDesign } from '../designs/registry'
 import { authenticatedFetch } from '../utils/apiClient'
 
 type ChatStep = 'loading' | 'welcome' | 'birthplace' | 'computing' | 'ready'
+
+const PENDING_FREE_KUNDLI_KEY = 'jyotishasutra_pending_free_kundli'
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ||
@@ -37,6 +41,8 @@ export default function ChatPage() {
   const { tab } = useParams<{ tab?: string }>()
   const is2027Route = ['2027', 'year-2027', 'year_2027'].includes((tab || '').toLowerCase())
   const { user, loading: authLoading } = useAuth()
+  const { activeDesign } = useDesign()
+  const isBento = isBentoDesign(activeDesign)
   const [sessionId] = useState(() => {
     const saved = localStorage.getItem('jyotishasutra_persistent_session')
     if (saved) return saved
@@ -71,10 +77,16 @@ export default function ChatPage() {
     setProfiles(saved)
 
     if (user?.uid) {
+      // Check if visitor filled Free Kundli details right before signing in
+      const pendingGuestId = sessionStorage.getItem(PENDING_FREE_KUNDLI_KEY)
+      const pendingGuestProfile = pendingGuestId
+        ? saved.find((p) => p.id === pendingGuestId && p.birthData)
+        : null
+
       // Check if we have an active local profile (either matching user.uid or a guest profile)
       const localProfile = saved.find((p) => p.id === user.uid)
       const guestProfile = saved.find((p) => p.id === savedActiveId || p.id.startsWith('prof_'))
-      const activeLocal = localProfile || guestProfile
+      const activeLocal = pendingGuestProfile || localProfile || guestProfile
 
       if (activeLocal && activeLocal.chartData) {
         setActiveId(activeLocal.id)
@@ -86,6 +98,19 @@ export default function ChatPage() {
         setBirthData(normalizedLocalBirth)
         setChartData(activeLocal.chartData)
         setStep('ready')
+      }
+
+      if (pendingGuestProfile?.birthData) {
+        sessionStorage.removeItem(PENDING_FREE_KUNDLI_KEY)
+        if (pendingGuestProfile.id && pendingGuestProfile.id !== user.uid) {
+          deleteProfile(pendingGuestProfile.id)
+        }
+        handleBirthSubmit(pendingGuestProfile.birthData, user.uid)
+        return () => {
+          cancelled = true
+          window.clearTimeout(fetchTimeout)
+          controller.abort()
+        }
       }
 
       // 1. Authenticated User flow: Always prioritize checking database profile
@@ -127,13 +152,13 @@ export default function ChatPage() {
               computed: data.computed,
               createdAt: new Date().toISOString(),
             }
-            
+
             // Clean up the guest profile to avoid duplicates in localStorage
             if (activeLocal && activeLocal.id && activeLocal.id !== user.uid) {
               deleteProfile(activeLocal.id)
             }
             saveProfile(restoredProfile)
-            
+
             // Keep local profiles updated with the resolved database profile
             const updatedSaved = getSavedProfiles()
             setProfiles(updatedSaved)
@@ -279,7 +304,7 @@ export default function ChatPage() {
     setBirthData(data)
     setStep('computing')
 
-    const userProfileId = editProfileId || targetProfileId || 
+    const userProfileId = editProfileId || targetProfileId ||
       ((user?.uid && profiles.length === 0) ? user.uid : `prof_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`)
 
     try {
@@ -357,6 +382,11 @@ export default function ChatPage() {
       }
 
       const updated = saveProfile(newProfile)
+      if (!user?.uid) {
+        sessionStorage.setItem(PENDING_FREE_KUNDLI_KEY, userProfileId)
+      } else {
+        sessionStorage.removeItem(PENDING_FREE_KUNDLI_KEY)
+      }
       setProfiles(updated)
       setActiveId(userProfileId)
       setActiveProfileId(userProfileId)
@@ -547,8 +577,8 @@ export default function ChatPage() {
             </AssistantMessage>
           )}
 
-          {/* Welcome Message */}
-          {step !== 'loading' && (
+          {/* Welcome Message (Design 1 only — Design 2/3 shows streamlined onboarding directly) */}
+          {step !== 'loading' && !isBento && (
             <AssistantMessage icon="star">
               {profiles.length > 0
                 ? '🙏 Namaste! Add a new profile for a family member or friend to analyze their Vedic birth chart.'

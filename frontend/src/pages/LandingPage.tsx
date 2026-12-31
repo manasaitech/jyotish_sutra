@@ -13,7 +13,7 @@ interface LandingPageProps {
 export default function LandingPage({ onGetStarted }: LandingPageProps) {
   usePageSEO()
   const navigate = useNavigate()
-  const { enterGuestMode } = useAuth()
+  const { user } = useAuth()
   const { activeDesign } = useDesign()
   const [activeIndex, setActiveIndex] = useState(0)
 
@@ -116,20 +116,28 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
                   className="bg-primary text-white px-5 sm:px-10 py-3.5 sm:py-5 text-xs sm:text-base tracking-[0.12em] uppercase hover:bg-primary-container transition-all flex items-center justify-center gap-2 sm:gap-3 cursor-pointer font-semibold rounded-xl sm:rounded-none w-full sm:w-auto"
                   style={{ boxShadow: 'var(--shadow-primary-soft, 0 10px 40px -10px rgba(230, 126, 34, 0.15))' }}
                 >
-                  Start Your Journey
+                  Generate Your Free Kundli
                   <span className="material-symbols-outlined text-base sm:text-xl">auto_awesome</span>
                 </button>
                 <button
                   onClick={() => {
-                    enterGuestMode()
-                    navigate('/dashboard')
+                    if (user) {
+                      navigate('/dashboard')
+                    } else {
+                      navigate('/login')
+                    }
                   }}
                   className="bg-surface/80 border border-outline-variant text-on-background px-5 sm:px-8 py-3.5 sm:py-5 text-xs sm:text-base tracking-[0.12em] uppercase hover:border-primary/60 hover:bg-primary-fixed/25 transition-all flex items-center justify-center gap-2 cursor-pointer font-semibold rounded-xl sm:rounded-none w-full sm:w-auto"
                 >
-                  <span className="material-symbols-outlined text-base sm:text-xl text-primary">explore</span>
-                  Surf as Guest
+                  <span className="material-symbols-outlined text-base sm:text-xl text-primary">
+                    {user ? 'dashboard' : 'login'}
+                  </span>
+                  {user ? 'Go to Dashboard' : 'Sign In / Guest'}
                 </button>
               </div>
+              <p className="text-xs font-semibold text-on-surface-variant">
+                ✨ Free Kundli generation requires no sign-up — log in anytime to save &amp; unlock AI readings.
+              </p>
               <div className="flex flex-wrap items-center gap-3">
                 <Link
                   to="/2027"
@@ -315,7 +323,7 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
                 className="bg-primary text-white px-8 sm:px-16 py-4 sm:py-6 text-base sm:text-lg tracking-[0.15em] uppercase hover:bg-primary-container transition-all w-full sm:w-auto cursor-pointer font-semibold"
                 style={{ boxShadow: 'var(--shadow-primary-soft, 0 10px 40px -10px rgba(230, 126, 34, 0.15))' }}
               >
-                Create Your Profile
+                Generate Your Free Kundli
               </button>
               <p className="text-[11px] sm:text-xs tracking-[0.15em] uppercase text-on-surface-variant italic opacity-70">
                 — No obligation. Purely spiritual growth —

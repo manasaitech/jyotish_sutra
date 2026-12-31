@@ -694,18 +694,37 @@ export default function TabPanel({
           )
         })()}
 
-        {/* Tab Dedicated Chat Section */}
-        <TabChat
-          tab={tab}
-          tabName={displayTitle}
-          sessionId={sessionId}
-          userId={userId}
-          birthData={birthData}
-          messages={messages.filter(m => !(m.role === 'user' && (m.content || m.text || '').startsWith('Provide a detailed')))}
-          loading={loadingChat}
-          onSendMessage={handleSendMessage}
-          onOpenPricing={onOpenPricing}
-        />
+        {/* Tab Dedicated Chat Section (hidden behind login window for unauthenticated users) */}
+        {user ? (
+          <TabChat
+            tab={tab}
+            tabName={displayTitle}
+            sessionId={sessionId}
+            userId={userId}
+            birthData={birthData}
+            messages={messages.filter(m => !(m.role === 'user' && (m.content || m.text || '').startsWith('Provide a detailed')))}
+            loading={loadingChat}
+            onSendMessage={handleSendMessage}
+            onOpenPricing={onOpenPricing}
+          />
+        ) : (
+          <div className="bg-surface border border-outline-variant/60 rounded-3xl p-6 text-center space-y-3 shadow-xs">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
+              <span className="material-symbols-outlined text-2xl">lock</span>
+            </div>
+            <h4 className="font-display text-lg font-bold text-on-surface">Sign in to unlock JyotishaSutra AI Chat</h4>
+            <p className="text-xs text-on-surface-variant max-w-md mx-auto">
+              Your Free Kundli chart details are saved on this browser and will sync automatically when you sign in.
+            </p>
+            <Link
+              to="/login?redirect=%2Fdashboard"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-primary text-white text-xs font-bold no-underline hover:bg-primary/90 transition-all shadow-sm"
+            >
+              <span className="material-symbols-outlined text-sm">login</span>
+              <span>Sign In / Sign Up</span>
+            </Link>
+          </div>
+        )}
       </>
     )
   }

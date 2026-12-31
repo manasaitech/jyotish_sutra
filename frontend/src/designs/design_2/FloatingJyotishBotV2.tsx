@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import { useAuth } from '../../context/AuthContext'
 import { getChatLimitForTier } from '../../config/subscriptionConfig'
@@ -65,6 +66,8 @@ export default function FloatingJyotishBotV2({
   onOpenPricing,
 }: FloatingJyotishBotV2Props) {
   const { user } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
   const [input, setInput] = useState('')
   const [isOpen, setIsOpen] = useState(false)
   const [isMaximized, setIsMaximized] = useState(false)
@@ -283,7 +286,7 @@ export default function FloatingJyotishBotV2({
                   aria-hidden="true"
                   className="w-5 h-5 object-contain rounded-full shrink-0"
                 />
-                <span>Hare Krishna 🙏</span>
+                <span>{user ? 'Hare Krishna 🙏' : 'Sign in to chat 🔒'}</span>
               </button>
               <button
                 type="button"
@@ -407,10 +410,10 @@ export default function FloatingJyotishBotV2({
                     Jyotish AI · {activeTabName}
                   </h3>
                   <p className="text-xs leading-none" style={{ color: 'var(--d2-text-secondary)' }}>
-                    Hare Krishna 🙏
+                    {user ? 'Hare Krishna 🙏' : 'Sign in required'}
                   </p>
                 </div>
-                {tab !== 'doshas' && (
+                {user && tab !== 'doshas' && (
                   <span
                     className="px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0"
                     style={{ backgroundColor: 'var(--d2-accent)', color: 'var(--d2-text-main)' }}
@@ -460,7 +463,47 @@ export default function FloatingJyotishBotV2({
             </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto d2-scroll-thin p-4 flex flex-col gap-2.5">
-              {messages.length === 0 ? (
+              {!user ? (
+                <div className="my-auto text-center p-5 rounded-3xl border space-y-4"
+                  style={{
+                    backgroundColor: 'var(--d2-bg-card)',
+                    borderColor: 'var(--d2-border)',
+                  }}
+                >
+                  <div
+                    className="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center"
+                    style={{ backgroundColor: 'var(--d2-primary-soft)', color: 'var(--d2-primary)' }}
+                  >
+                    <span className="material-symbols-outlined text-3xl">lock</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    <h4 className="d2-display text-lg font-bold" style={{ color: 'var(--d2-text-main)' }}>
+                      Sign In to Unlock Jyotish AI
+                    </h4>
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--d2-text-secondary)' }}>
+                      Your Free Kundli chart is ready! Sign in or create a free account to ask questions — your entered birth details will carry over automatically.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="chatbot-login-cta"
+                    onClick={() => {
+                      setIsOpen(false)
+                      setIsMaximized(false)
+                      navigate(`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`)
+                    }}
+                    className="w-full py-3 px-4 rounded-full text-sm font-bold cursor-pointer transition-all hover:opacity-95 flex items-center justify-center gap-2"
+                    style={{
+                      backgroundColor: 'var(--d2-primary)',
+                      color: 'var(--d2-text-on-primary)',
+                      boxShadow: 'var(--d2-shadow-pill)',
+                    }}
+                  >
+                    <span className="material-symbols-outlined text-base">login</span>
+                    <span>Sign In / Sign Up</span>
+                  </button>
+                </div>
+              ) : messages.length === 0 ? (
                 <div className="space-y-2.5">
                   <div
                     className="p-3.5 rounded-2xl border text-sm"
@@ -543,59 +586,61 @@ export default function FloatingJyotishBotV2({
               <div ref={messagesEndRef} />
             </div>
 
-            <div
-              className="p-3.5 border-t shrink-0"
-              style={{ borderColor: 'var(--d2-border)', backgroundColor: 'var(--d2-bg-card)' }}
-            >
-              {limitReached ? (
-                <button
-                  type="button"
-                  onClick={onOpenPricing}
-                  className="w-full py-2.5 px-4 rounded-full text-sm font-bold cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--d2-primary)',
-                    color: 'var(--d2-text-on-primary)',
-                  }}
-                >
-                  Free queries used — Upgrade to continue
-                </button>
-              ) : (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    submitText(input)
-                  }}
-                  className="flex items-center gap-2 rounded-full border p-1.5 pl-4"
-                  style={{
-                    backgroundColor: 'var(--d2-bg-page)',
-                    borderColor: 'var(--d2-border)',
-                  }}
-                >
-                  <input
-                    type="text"
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    placeholder={`Ask about ${activeTabName.toLowerCase()}...`}
-                    disabled={loading}
-                    aria-label="Ask about your chart"
-                    className="w-full bg-transparent border-0 text-sm focus:outline-none p-0 min-w-0"
-                    style={{ color: 'var(--d2-text-main)' }}
-                  />
+            {user && (
+              <div
+                className="p-3.5 border-t shrink-0"
+                style={{ borderColor: 'var(--d2-border)', backgroundColor: 'var(--d2-bg-card)' }}
+              >
+                {limitReached ? (
                   <button
-                    type="submit"
-                    disabled={loading || !input.trim()}
-                    aria-label="Send question"
-                    className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40"
+                    type="button"
+                    onClick={onOpenPricing}
+                    className="w-full py-2.5 px-4 rounded-full text-sm font-bold cursor-pointer"
                     style={{
                       backgroundColor: 'var(--d2-primary)',
                       color: 'var(--d2-text-on-primary)',
                     }}
                   >
-                    <span className="material-symbols-outlined text-lg">arrow_upward</span>
+                    Free queries used — Upgrade to continue
                   </button>
-                </form>
-              )}
-            </div>
+                ) : (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      submitText(input)
+                    }}
+                    className="flex items-center gap-2 rounded-full border p-1.5 pl-4"
+                    style={{
+                      backgroundColor: 'var(--d2-bg-page)',
+                      borderColor: 'var(--d2-border)',
+                    }}
+                  >
+                    <input
+                      type="text"
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      placeholder={`Ask about ${activeTabName.toLowerCase()}...`}
+                      disabled={loading}
+                      aria-label="Ask about your chart"
+                      className="w-full bg-transparent border-0 text-sm focus:outline-none p-0 min-w-0"
+                      style={{ color: 'var(--d2-text-main)' }}
+                    />
+                    <button
+                      type="submit"
+                      disabled={loading || !input.trim()}
+                      aria-label="Send question"
+                      className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40"
+                      style={{
+                        backgroundColor: 'var(--d2-primary)',
+                        color: 'var(--d2-text-on-primary)',
+                      }}
+                    >
+                      <span className="material-symbols-outlined text-lg">arrow_upward</span>
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
           </div>
         </>
       )}

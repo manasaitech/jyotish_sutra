@@ -21,7 +21,7 @@ export default function Navbar({
   onOpenProfile,
   onOpenPricing,
 }: NavbarProps) {
-  const { user, isGuest } = useAuth()
+  const { user } = useAuth()
   const { activeDesign } = useDesign()
   const isDesign2 = isBentoDesign(activeDesign)
   const [isExpertModalOpen, setIsExpertModalOpen] = useState(false)
@@ -84,8 +84,8 @@ export default function Navbar({
             </Link>
           )}
 
-          {/* Guest Sign-In Button */}
-          {!user && isGuest && (
+          {/* Free Kundli / Guest Sign-In Button */}
+          {!user && (
             <Link
               to="/login?redirect=/dashboard"
               className={`flex items-center gap-1 px-2 py-1 sm:px-3 sm:py-1.5 ${
