@@ -225,6 +225,11 @@ def _delete_otp_record(email: str) -> None:
             _write_otp_json(store)
 
 
+def delete_email_otp_challenge(email: str) -> None:
+    """Remove an OTP challenge (e.g., when email dispatch fails so cooldown isn't stuck)."""
+    _delete_otp_record(email)
+
+
 def create_email_otp_challenge(email: str, purpose: str = "login") -> Dict[str, Any]:
     """Generate and persist a 6-digit OTP challenge unless within 30s resend cooldown."""
     norm = normalize_email(email)

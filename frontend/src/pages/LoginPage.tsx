@@ -294,9 +294,26 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
 
           {/* ERROR ALERT */}
           {error && (
-            <div className="p-3.5 bg-error-container/20 border border-error/30 text-error rounded-2xl text-xs flex items-center gap-2">
-              <span className="material-symbols-outlined text-base shrink-0">error</span>
-              <span className="leading-snug">{error}</span>
+            <div className="p-3.5 bg-error-container/20 border border-error/30 text-error rounded-2xl text-xs flex items-start gap-2">
+              <span className="material-symbols-outlined text-base shrink-0 mt-0.5">error</span>
+              <div className="space-y-1.5 min-w-0">
+                <p className="leading-snug">{error}</p>
+                {(error.toLowerCase().includes('already exists') ||
+                  error.toLowerCase().includes('already registered')) &&
+                  authMode === 'signup' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode('signin')
+                        setError(null)
+                      }}
+                      className="inline-flex items-center gap-1 font-bold text-primary hover:underline cursor-pointer"
+                    >
+                      <span>Switch to Sign In</span>
+                      <span className="material-symbols-outlined text-xs">arrow_forward</span>
+                    </button>
+                  )}
+              </div>
             </div>
           )}
 

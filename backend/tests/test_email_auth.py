@@ -90,10 +90,12 @@ class EmailAuthTests(unittest.TestCase):
             patch.object(
                 auth_api,
                 "send_login_otp_email",
-                side_effect=lambda to_email, otp_code, purpose="login": self.sent_emails.append(
-                    {"to_email": to_email, "otp_code": otp_code, "purpose": purpose}
-                )
-                or True,
+                side_effect=lambda to_email, otp_code, purpose="login": (
+                    self.sent_emails.append(
+                        {"to_email": to_email, "otp_code": otp_code, "purpose": purpose}
+                    )
+                    or (True, None)
+                ),
             ),
         ]
         for p in self.patchers:
@@ -193,10 +195,11 @@ class EmailAuthTests(unittest.TestCase):
         email = "new.seeker@example.com"
         password = "NewPassword123"
 
-        res_send = self.client.post(
-            "/api/auth/email-otp/send",
-            json={"email": email, "purpose": "signup"},
-        )
+        with patch.object(auth_api, "fb_auth", mock_fb):
+            res_send = self.client.post(
+                "/api/auth/email-otp/send",
+                json={"email": email, "purpose": "signup"},
+            )
         self.assertEqual(res_send.status_code, 200)
         self.assertEqual(res_send.json()["purpose"], "signup")
         otp_code = self.sent_emails[-1]["otp_code"]
@@ -210,12 +213,46 @@ class EmailAuthTests(unittest.TestCase):
         self.assertEqual(res_verify.json()["purpose"], "signup")
 
         # Duplicate signup attempt should be rejected with 409
-        res_dup = self.client.post(
-            "/api/auth/email-otp/send",
-            json={"email": email, "purpose": "signup"},
-        )
+        with patch.object(auth_api, "fb_auth", mock_fb):
+            res_dup = self.client.post(
+                "/api/auth/email-otp/send",
+                json={"email": email, "purpose": "signup"},
+            )
         self.assertEqual(res_dup.status_code, 409)
-        self.assertIn("already registered", res_dup.json()["detail"])
+        self.assertIn("already exists", res_dup.json()["detail"].lower())
+
+        # Existing Google / Firebase-only user without email-password provider is also rejected with 409
+        google_email = "google.user@example.com"
+        mock_fb.create_user(email=google_email, display_name="Google Seeker", email_verified=True)
+        with patch.object(auth_api, "fb_auth", mock_fb):
+            res_google_dup = self.client.post(
+                "/api/auth/email-otp/send",
+                json={"email": google_email, "purpose": "signup"},
+            )
+        self.assertEqual(res_google_dup.status_code, 409)
+        self.assertIn("already exists", res_google_dup.json()["detail"].lower())
+
+    def test_otp_send_fails_loudly_when_smtp_fails_and_allows_retry(self):
+        mock_fb = self._mock_fb_auth()
+        email = "retry.seeker@example.com"
+
+        with patch.object(auth_api, "fb_auth", mock_fb), patch.object(
+            auth_api, "send_login_otp_email", return_value=(False, "SMTP connection refused")
+        ):
+            res_fail = self.client.post(
+                "/api/auth/email-otp/send",
+                json={"email": email, "purpose": "signup"},
+            )
+        self.assertEqual(res_fail.status_code, 503)
+        self.assertIn("SMTP connection refused", res_fail.json()["detail"])
+
+        # Immediate retry must succeed (not blocked by 30s cooldown) once SMTP recovers
+        with patch.object(auth_api, "fb_auth", mock_fb):
+            res_retry = self.client.post(
+                "/api/auth/email-otp/send",
+                json={"email": email, "purpose": "signup"},
+            )
+        self.assertEqual(res_retry.status_code, 200)
 
     def test_manual_email_password_triggers_otp_then_allows_password_login(self):
         mock_fb = self._mock_fb_auth()

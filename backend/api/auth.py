@@ -1,6 +1,6 @@
 import os
 import re
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from typing import Dict, Any, Optional
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -18,6 +18,7 @@ try:
     from utils.email import send_login_otp_email
     from utils.email_auth_store import (
         create_email_otp_challenge,
+        delete_email_otp_challenge,
         hash_password,
         normalize_email,
         verify_email_otp_challenge,
@@ -27,6 +28,7 @@ except ImportError:
     from backend.utils.email import send_login_otp_email
     from backend.utils.email_auth_store import (
         create_email_otp_challenge,
+        delete_email_otp_challenge,
         hash_password,
         normalize_email,
         verify_email_otp_challenge,
@@ -526,10 +528,64 @@ def _mint_custom_token(firebase_uid: str) -> str:
     return raw.decode("utf-8") if isinstance(raw, bytes) else str(raw)
 
 
+def _find_existing_account_for_signup(db: Session, email: str) -> Optional[str]:
+    """Return an explicit user-facing message if an account already exists for email across DB or Firebase."""
+    existing_provider = _get_email_auth_provider(db, email)
+    provider_data = (existing_provider.provider_data or {}) if existing_provider else {}
+    if existing_provider and provider_data.get("password_hash") and provider_data.get("email_verified"):
+        return "This email already exists. Please switch to Sign In or click Forgot Password."
+
+    existing_db_user = db.query(User).filter(func.lower(User.email) == email).first()
+    if existing_db_user:
+        return (
+            "An account with this email already exists. Please Sign in with Google, "
+            "or switch to Sign In and click Forgot Password to set a password."
+        )
+
+    try:
+        fb_user = fb_auth.get_user_by_email(email)
+        if fb_user:
+            providers = [getattr(p, "provider_id", "") for p in (getattr(fb_user, "provider_data", None) or [])]
+            if "google.com" in providers:
+                return (
+                    "This email already exists with Google Sign-In. Please click 'Sign in with Google', "
+                    "or switch to Sign In and use Forgot Password to add a password."
+                )
+            return (
+                "An account with this email already exists. Please Sign in with Google, "
+                "or switch to Sign In and click Forgot Password."
+            )
+    except Exception as exc:
+        err_name = type(exc).__name__.upper()
+        err_str = str(exc).lower()
+        if "NOT_FOUND" not in err_name and "not found" not in err_str and "UserNotFoundError" not in type(exc).__name__:
+            print(f"[Signup Check] Firebase lookup warning for {email}: {exc}")
+
+    return None
+
+
+def _dispatch_otp_or_503(email: str, otp_code: str, purpose: str) -> None:
+    """Send OTP synchronously and fail loudly (clearing cooldown) if SMTP rejects or isn't configured."""
+    result = send_login_otp_email(email, otp_code, purpose)
+    if isinstance(result, tuple):
+        sent, err_detail = result
+    else:
+        sent, err_detail = bool(result), None
+
+    if not sent:
+        delete_email_otp_challenge(email)
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                f"Failed to send verification OTP email ({err_detail or 'email server unavailable'}). "
+                "Please try again shortly or use Sign in with Google."
+            ),
+        )
+
+
 @router.post("/auth/email-otp/send")
 def send_email_otp_endpoint(
     req: EmailOtpSendRequest,
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
     """Send a 6-digit OTP to a manually entered email address for sign up or recovery."""
@@ -539,13 +595,9 @@ def send_email_otp_endpoint(
         purpose = "signup"
 
     if purpose == "signup":
-        existing_provider = _get_email_auth_provider(db, email)
-        provider_data = (existing_provider.provider_data or {}) if existing_provider else {}
-        if existing_provider and provider_data.get("password_hash") and provider_data.get("email_verified"):
-            raise HTTPException(
-                status_code=409,
-                detail="This email is already registered. Please switch to Sign In or use Forgot Password.",
-            )
+        existing_msg = _find_existing_account_for_signup(db, email)
+        if existing_msg:
+            raise HTTPException(status_code=409, detail=existing_msg)
 
     challenge = create_email_otp_challenge(email, purpose=purpose)
     if not challenge.get("ok"):
@@ -555,7 +607,7 @@ def send_email_otp_endpoint(
             detail=f"OTP already sent. Please wait {retry_after}s before requesting a new code.",
         )
 
-    background_tasks.add_task(send_login_otp_email, email, challenge["otp_code"], purpose)
+    _dispatch_otp_or_503(email, challenge["otp_code"], purpose)
     return {
         "success": True,
         "email": email,
@@ -613,7 +665,6 @@ def verify_email_otp_endpoint(req: EmailOtpVerifyRequest, db: Session = Depends(
 @router.post("/auth/email-password/login")
 def email_password_login_endpoint(
     req: EmailPasswordLoginRequest,
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
     """
@@ -637,7 +688,7 @@ def email_password_login_endpoint(
         if not provider_data.get("email_verified"):
             challenge = create_email_otp_challenge(email, purpose="verify")
             if challenge.get("ok"):
-                background_tasks.add_task(send_login_otp_email, email, challenge["otp_code"], "verify")
+                _dispatch_otp_or_503(email, challenge["otp_code"], "verify")
             return {
                 "success": True,
                 "requires_otp": True,
@@ -663,7 +714,7 @@ def email_password_login_endpoint(
     # Manually entered email with no email-password credential yet -> send OTP for verification
     challenge = create_email_otp_challenge(email, purpose="set_password")
     if challenge.get("ok"):
-        background_tasks.add_task(send_login_otp_email, email, challenge["otp_code"], "set_password")
+        _dispatch_otp_or_503(email, challenge["otp_code"], "set_password")
         msg = f"Verification OTP sent to {email}. Enter the code below to verify your email and sign in."
     else:
         retry_after = int(challenge.get("retry_after") or 30)

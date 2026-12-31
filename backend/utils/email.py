@@ -184,42 +184,62 @@ def send_subscription_email(user_email: str, user_name: str, tier: str, amount: 
         print("="*80 + "\n")
 
 
-def _send_single_email(to_email: str, subject: str, html_content: str):
-    """Internal helper to dispatch an email via SMTP or log mock output."""
-    smtp_host = os.environ.get("SMTP_HOST")
-    smtp_port = os.environ.get("SMTP_PORT")
-    smtp_user = os.environ.get("SMTP_USER")
-    smtp_pass = os.environ.get("SMTP_PASSWORD")
-    if smtp_pass:
-        smtp_pass = smtp_pass.replace(" ", "")
-    smtp_from = os.environ.get("SMTP_FROM") or smtp_user or "jyotishasutra@gmail.com"
+def _send_single_email(to_email: str, subject: str, html_content: str) -> tuple[bool, str | None]:
+    """Internal helper to dispatch an email via SMTP and report delivery outcome explicitly."""
+    smtp_host = (os.environ.get("SMTP_HOST") or "").strip()
+    smtp_port = str(os.environ.get("SMTP_PORT") or "465").strip()
+    smtp_user = (os.environ.get("SMTP_USER") or "").strip()
+    smtp_pass = (os.environ.get("SMTP_PASSWORD") or "").replace(" ", "").strip()
+    smtp_from = (os.environ.get("SMTP_FROM") or smtp_user or "jyotishasutra@gmail.com").strip()
 
-    if smtp_host and smtp_port and smtp_user and smtp_pass:
-        try:
-            msg = MIMEMultipart("alternative")
-            msg["Subject"] = subject
-            msg["From"] = smtp_from
-            msg["To"] = to_email
-            msg.attach(MIMEText(html_content, "html"))
-            port = int(smtp_port)
-            if port == 465:
-                server = smtplib.SMTP_SSL(smtp_host, port, timeout=15)
-            else:
-                server = smtplib.SMTP(smtp_host, port, timeout=15)
-                server.starttls()
-            server.login(smtp_user, smtp_pass)
-            server.sendmail(smtp_from, [to_email], msg.as_string())
-            server.quit()
-            print(f"[Email Service] Email successfully sent to {to_email}.")
-        except Exception as err:
-            print(f"[Email Service] Failed to send email to {to_email}: {err}")
-    else:
-        print("\n" + "="*80)
-        print(f"[EMAIL MOCK - NO SMTP SETTINGS FOUND IN ENV]")
+    if not (smtp_host and smtp_port and smtp_user and smtp_pass):
+        msg = "SMTP email service is not configured on the server."
+        print("\n" + "=" * 80)
+        print(f"[EMAIL MOCK - NO SMTP SETTINGS FOUND IN ENV] ({msg})")
         print(f"TO: {to_email}")
         print(f"SUBJECT: {subject}")
         print(f"BODY:\n{html_content}")
-        print("="*80 + "\n")
+        print("=" * 80 + "\n")
+        return False, msg
+
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = subject
+    msg["From"] = smtp_from
+    msg["To"] = to_email
+    msg.attach(MIMEText(html_content, "html"))
+
+    try:
+        primary_port = int(smtp_port)
+    except ValueError:
+        primary_port = 465
+
+    ports_to_try = [primary_port]
+    if primary_port == 465:
+        ports_to_try.append(587)
+    elif primary_port == 587:
+        ports_to_try.append(465)
+
+    last_err = None
+    for port in ports_to_try:
+        try:
+            if port == 465:
+                server = smtplib.SMTP_SSL(smtp_host, port, timeout=12)
+                server.ehlo()
+            else:
+                server = smtplib.SMTP(smtp_host, port, timeout=12)
+                server.ehlo()
+                server.starttls()
+                server.ehlo()
+            server.login(smtp_user, smtp_pass)
+            server.sendmail(smtp_from, [to_email], msg.as_string())
+            server.quit()
+            print(f"[Email Service] Email successfully sent to {to_email} via {smtp_host}:{port}.")
+            return True, None
+        except Exception as err:
+            last_err = f"{type(err).__name__}: {err}"
+            print(f"[Email Service] Failed to send email to {to_email} via {smtp_host}:{port}: {last_err}")
+
+    return False, last_err or "SMTP connection failed"
 
 
 def send_consultation_emails(
@@ -677,14 +697,14 @@ def send_year2027_direct_link_email(
     </body>
     </html>
     """
-    _send_single_email(safe_email, subject, html_content)
+    return _send_single_email(safe_email, subject, html_content)
 
 
-def send_login_otp_email(to_email: str, otp_code: str, purpose: str = "login"):
-    """Send a 6-digit email verification OTP for JyotishaSutra AI login or password setup."""
+def send_login_otp_email(to_email: str, otp_code: str, purpose: str = "login") -> tuple[bool, str | None]:
+    """Send a 6-digit email verification OTP for JyotishaSutra AI login or sign up."""
     safe_email = (to_email or "").strip()
     if not safe_email or "@" not in safe_email:
-        return
+        return False, "Invalid recipient email address."
 
     if purpose == "signup":
         action_label = "verify your email and complete your JyotishaSutra AI sign up"
@@ -780,6 +800,6 @@ def send_login_otp_email(to_email: str, otp_code: str, purpose: str = "login"):
     </body>
     </html>
     """
-    _send_single_email(safe_email, subject, html_content)
+    return _send_single_email(safe_email, subject, html_content)
 
 
