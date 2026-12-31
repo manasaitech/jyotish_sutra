@@ -561,6 +561,10 @@ def credit_guest_pass_for_payment(
         rec["credits_remaining"] = int(rec.get("credits_remaining") or 0) + 1
     pending = [oid for oid in (rec.get("pending_order_ids") or []) if oid != order_id]
     rec["pending_order_ids"] = pending
+    if order_id:
+        rec["last_order_id"] = order_id
+    if payment_id:
+        rec["last_payment_id"] = payment_id
     if cust.get("name"):
         rec["customer_name"] = cust.get("name")
     if cust.get("email"):
@@ -578,6 +582,19 @@ def credit_guest_pass_for_payment(
         "customer_email": rec.get("customer_email"),
         "customer_name": rec.get("customer_name"),
     }
+
+
+def resolve_public_frontend_url() -> str:
+    """Always return a public production HTTPS URL for emailed report links (never localhost)."""
+    env_url = (os.environ.get("FRONTEND_URL") or "").strip().rstrip("/")
+    if env_url.startswith("https://") and "localhost" not in env_url and "127.0.0.1" not in env_url:
+        return env_url
+    return "https://jyotishasutra.com"
+
+
+def get_guest_record_for_email(pass_id: str) -> Optional[Dict[str, Any]]:
+    """Load guest metadata (email, latest order/payment IDs) safely for dispatching the report link email."""
+    return _load_guest_record(pass_id)
 
 
 def get_guest_pass_state(token: Optional[str]) -> Optional[Dict[str, Any]]:

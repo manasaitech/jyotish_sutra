@@ -852,16 +852,16 @@ def create_guest_year_2027_order(
 @router.post("/billing/verify-year2027-guest-payment")
 def verify_guest_year_2027_payment(
     req: VerifyGuestYear2027PaymentRequest,
-    background_tasks: BackgroundTasks,
     x_year2027_guest_token: Optional[str] = Header(None),
 ):
     """
     Verify Razorpay HMAC signature for a guest Year 2027 pass without requiring login,
-    mint a signed guest_token authorizing 1 report + PDF export, and email the direct link.
+    mint a signed guest_token authorizing 1 report + PDF export. The new report link is emailed
+    once the report finishes generating in /api/year-2027/report.
     """
-    from backend.utils.email import send_year2027_direct_link_email
     from backend.utils.year_2027_cache import (
         credit_guest_pass_for_payment,
+        resolve_public_frontend_url,
         verify_guest_token,
     )
 
@@ -916,26 +916,7 @@ def verify_guest_year_2027_payment(
 
     guest_token = credited["guest_token"]
     final_email = resolved_email or credited.get("customer_email")
-    final_name = (req.full_name or "").strip() or credited.get("customer_name") or "Seeker"
-
-    raw_origin = (req.frontend_origin or "").strip().rstrip("/")
-    allowed_origin = (
-        raw_origin
-        if raw_origin.startswith(("https://jyotishasutra.com", "https://www.jyotishasutra.com", "http://localhost:", "http://127.0.0.1:"))
-        else (os.environ.get("FRONTEND_URL") or "https://jyotishasutra.com").strip().rstrip("/")
-    )
-    direct_link = f"{allowed_origin}/know-your-2027?pass={guest_token}"
-
-    if final_email and "@" in str(final_email):
-        background_tasks.add_task(
-            send_year2027_direct_link_email,
-            str(final_email),
-            final_name,
-            direct_link,
-            float(YEAR_2027_PRICE_INR),
-            req.razorpay_order_id,
-            req.razorpay_payment_id,
-        )
+    direct_link = f"{resolve_public_frontend_url()}/know-your-2027?pass={guest_token}"
 
     return {
         "success": True,

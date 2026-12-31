@@ -840,7 +840,7 @@ def test_year_2027_guest_zero_login_checkout_report_and_pdf(tmp_path, monkeypatc
     )
     assert bad_ver.status_code == 400
 
-    # 3. Valid Razorpay verification mints signed X-Year2027-Guest-Token, emails direct link, and gives 1 credit
+    # 3. Valid Razorpay verification mints signed X-Year2027-Guest-Token (no localhost in direct_link even if localhost sent)
     ver_res = client.post(
         "/api/billing/verify-year2027-guest-payment",
         json={
@@ -850,7 +850,7 @@ def test_year_2027_guest_zero_login_checkout_report_and_pdf(tmp_path, monkeypatc
             "pass_id": pass_id,
             "full_name": "Kavya Nair",
             "email": "kavya@example.com",
-            "frontend_origin": "https://jyotishasutra.com",
+            "frontend_origin": "http://localhost:5173",
         },
     )
     assert ver_res.status_code == 200
@@ -859,19 +859,25 @@ def test_year_2027_guest_zero_login_checkout_report_and_pdf(tmp_path, monkeypatc
     assert v_json["credits_remaining"] == 1
     assert v_json["emailed_to"] == "kavya@example.com"
     assert v_json["direct_link"] == f"https://jyotishasutra.com/know-your-2027?pass={guest_token}"
-    assert len(emailed) == 1
-    assert emailed[0]["to"] == "kavya@example.com"
-    assert emailed[0]["url"] == v_json["direct_link"]
+    assert "localhost" not in v_json["direct_link"]
+    assert len(emailed) == 0  # Email waits until newly created report URL exists
 
     guest_headers = {"X-Year2027-Guest-Token": guest_token}
 
-    # 4. Guest generates their personalized 2027 report -> caches it and consumes credit
+    # 4. Guest generates their personalized 2027 report -> caches it, consumes credit, & emails NEW created report link
     rep_res = client.post("/api/year-2027/report", json=payload, headers=guest_headers)
     assert rep_res.status_code == 200
     rep_data = rep_res.json()
     assert rep_data["from_cache"] is False
     assert rep_data["credits_remaining"] == 0
     assert rep_data["natal"]["full_name"] == "Kavya Nair"
+    expected_new_url = f"https://jyotishasutra.com/know-your-2027?pass={guest_token}&report={rep_data['profile_key']}"
+    assert rep_data["direct_link"] == expected_new_url
+    assert rep_data["emailed_to"] == "kavya@example.com"
+    assert len(emailed) == 1
+    assert emailed[0]["to"] == "kavya@example.com"
+    assert emailed[0]["url"] == expected_new_url
+    assert "localhost" not in emailed[0]["url"]
 
     # 5. Guest downloads 8-page PDF without login using guest_token
     pdf_res = client.post("/api/year-2027/pdf", json={"lang": "en", "report": rep_data}, headers=guest_headers)

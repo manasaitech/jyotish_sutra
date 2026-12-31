@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import requests
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -32,7 +32,10 @@ from backend.utils.year_2027_cache import (
     consume_guest_pass_credit,
     get_cached_report_for_user,
     get_guest_pass_state,
+    get_guest_record_for_email,
+    issue_guest_token,
     list_cached_reports_for_user,
+    resolve_public_frontend_url,
     save_cached_report_for_user,
 )
 from backend.utils.year_2027_pdf import generate_2027_report_pdf
@@ -299,6 +302,7 @@ class Year2027ReportRequest(BaseModel):
     timezone_offset: Optional[float] = Field(default=None, ge=-12.0, le=14.0)
     focus_area: Optional[str] = Field(default="all")
     llm_provider: Optional[str] = Field(default="auto", description="auto | claude | groq")
+    email: Optional[str] = Field(default=None, max_length=255)
 
 
 class Year2027AlertSubscriptionRequest(BaseModel):
@@ -380,8 +384,10 @@ def search_places_2027(q: str = Query(..., min_length=2, max_length=100)):
 @router.post("/year-2027/report")
 def compute_year_2027_report(
     req: Year2027ReportRequest,
+    background_tasks: BackgroundTasks,
     _access: Dict[str, Any] = Depends(require_year_2027_access),
     db: Session = Depends(get_db),
+    x_year2027_guest_token: Optional[str] = Header(None),
 ):
     """
     Return cached 2027 report if already calculated for this user & profile,
@@ -446,8 +452,31 @@ def compute_year_2027_report(
         )
         if owner_uid:
             save_cached_report_for_user(owner_uid, profile_key, report)
+            report = dict(report)
             if _access.get("is_guest") and _access.get("guest_pass_id"):
-                remaining = consume_guest_pass_credit(str(_access["guest_pass_id"]))
+                guest_pass_id = str(_access["guest_pass_id"])
+                remaining = consume_guest_pass_credit(guest_pass_id)
+                guest_rec = get_guest_record_for_email(guest_pass_id) or {}
+                guest_token = (x_year2027_guest_token or "").strip() or issue_guest_token(guest_pass_id)
+                direct_link = f"{resolve_public_frontend_url()}/know-your-2027?pass={guest_token}&report={profile_key}"
+                to_email = (req.email or "").strip() or (guest_rec.get("customer_email") or "").strip()
+                report["direct_link"] = direct_link
+                if to_email and "@" in to_email:
+                    from backend.utils.email import send_year2027_direct_link_email
+
+                    credited_ids = list(guest_rec.get("credited_payment_ids") or [])
+                    latest_payment_id = credited_ids[-1] if credited_ids else (guest_rec.get("last_payment_id") or "PAID")
+                    latest_order_id = guest_rec.get("last_order_id") or "Y27-ORDER"
+                    background_tasks.add_task(
+                        send_year2027_direct_link_email,
+                        to_email,
+                        req.full_name.strip(),
+                        direct_link,
+                        float(YEAR_2027_PRICE_INR),
+                        str(latest_order_id),
+                        str(latest_payment_id),
+                    )
+                    report["emailed_to"] = to_email
             else:
                 user_obj = None
                 try:
@@ -455,7 +484,6 @@ def compute_year_2027_report(
                 except Exception:
                     user_obj = None
                 remaining = consume_year_2027_credit(db, user_obj, owner_uid=owner_uid)
-            report = dict(report)
             report["from_cache"] = False
             report["profile_key"] = profile_key
             report["credits_remaining"] = remaining

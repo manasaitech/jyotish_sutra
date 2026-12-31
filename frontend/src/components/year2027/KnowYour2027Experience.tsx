@@ -296,6 +296,7 @@ export default function KnowYour2027Experience({
     if (authLoading) return
 
     const passFromUrl = (searchParams.get('pass') || '').trim()
+    const reportFromUrl = (searchParams.get('report') || '').trim()
 
     if (!user?.uid) {
       if (passFromUrl) {
@@ -304,9 +305,11 @@ export default function KnowYour2027Experience({
       const gToken = passFromUrl || readGuestToken()
       const guestLocal = passFromUrl ? [] : readLocalY27Reports('guest')
       if (guestLocal.length > 0) {
+        const pickedLocal =
+          (reportFromUrl && guestLocal.find((r) => r.profile_key === reportFromUrl)) || guestLocal[0]
         setCachedReports(guestLocal)
         setHasAccess(true)
-        setReport((prev) => prev || guestLocal[0].report)
+        setReport((prev) => prev || pickedLocal.report)
         setAutoOpenStoryOnMount(false)
       }
 
@@ -318,7 +321,10 @@ export default function KnowYour2027Experience({
         return
       }
 
-      setDirectReportLink(`${window.location.origin}/know-your-2027?pass=${encodeURIComponent(gToken)}`)
+      const initialDirect = `https://jyotishasutra.com/know-your-2027?pass=${encodeURIComponent(gToken)}${
+        reportFromUrl ? `&report=${encodeURIComponent(reportFromUrl)}` : ''
+      }`
+      setDirectReportLink(initialDirect)
 
       let cancelled = false
       const controller = new AbortController()
@@ -334,9 +340,11 @@ export default function KnowYour2027Experience({
           if (data && data.access) {
             const srvReports: CachedYear2027ReportItem[] = Array.isArray(data.reports) ? data.reports : []
             if (srvReports.length > 0) {
+              const matched =
+                (reportFromUrl && srvReports.find((r) => r.profile_key === reportFromUrl)) || srvReports[0]
               setCachedReports(srvReports)
               writeLocalY27Reports('guest', srvReports)
-              setReport((prev) => prev || srvReports[0].report)
+              setReport((prev) => prev || matched.report)
               setAutoOpenStoryOnMount(false)
             }
             setHasAccess(Boolean(data.access.has_access || srvReports.length > 0))
@@ -643,6 +651,22 @@ export default function KnowYour2027Experience({
         setCanGenerateNew(nextCredits > 0)
       }
 
+      if (!user && gToken) {
+        try {
+          const nextUrl = `${window.location.pathname}?pass=${encodeURIComponent(gToken)}&report=${encodeURIComponent(pKey)}`
+          window.history.replaceState(null, '', nextUrl)
+        } catch {
+          // Ignore cleanly
+        }
+        setDirectReportLink(
+          data.direct_link ||
+            `https://jyotishasutra.com/know-your-2027?pass=${encodeURIComponent(gToken)}&report=${encodeURIComponent(pKey)}`
+        )
+        if (data.emailed_to) {
+          setEmailedTo(String(data.emailed_to))
+        }
+      }
+
       setGuestCheckoutPending(null)
       setUseCustomForm(false)
       setAutoOpenStoryOnMount(!data.from_cache)
@@ -796,10 +820,10 @@ export default function KnowYour2027Experience({
               }
               setDirectReportLink(
                 verifyData.direct_link ||
-                  `${window.location.origin}/know-your-2027?pass=${encodeURIComponent(verifyData.guest_token)}`
+                  `https://jyotishasutra.com/know-your-2027?pass=${encodeURIComponent(verifyData.guest_token)}`
               )
               if (verifyData.emailed_to) {
-                setEmailedTo(String(verifyData.emailed_to))
+                setGuestEmail((prev) => prev || String(verifyData.emailed_to))
               }
             } else {
               grantYear2027Access()
@@ -1374,6 +1398,23 @@ export default function KnowYour2027Experience({
           onSelectCachedReport={(item) => {
             setAutoOpenStoryOnMount(false)
             setReport(item.report)
+            if (!user) {
+              const gToken = readGuestToken()
+              if (gToken && item.profile_key) {
+                try {
+                  window.history.replaceState(
+                    null,
+                    '',
+                    `${window.location.pathname}?pass=${encodeURIComponent(gToken)}&report=${encodeURIComponent(item.profile_key)}`
+                  )
+                } catch {
+                  // Ignore cleanly
+                }
+                setDirectReportLink(
+                  `https://jyotishasutra.com/know-your-2027?pass=${encodeURIComponent(gToken)}&report=${encodeURIComponent(item.profile_key)}`
+                )
+              }
+            }
           }}
           canGenerateNew={canGenerateNew}
           creditsRemaining={creditsRemaining}
