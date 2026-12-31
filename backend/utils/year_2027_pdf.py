@@ -585,8 +585,8 @@ def generate_2027_report_pdf(report: Dict[str, Any], lang: str = "en") -> BytesI
         pagesize=A4,
         leftMargin=40,
         rightMargin=40,
-        topMargin=42,
-        bottomMargin=42,
+        topMargin=32,
+        bottomMargin=34,
     )
 
     styles = getSampleStyleSheet()
@@ -653,29 +653,29 @@ def generate_2027_report_pdf(report: Dict[str, Any], lang: str = "en") -> BytesI
         "Y27Body",
         parent=styles["Normal"],
         fontName=SANS_FONT,
-        fontSize=9.1,
-        leading=13.0,
+        fontSize=8.8,
+        leading=12.2,
         textColor=slate_dark,
-        spaceAfter=4,
+        spaceAfter=3.0,
     )
     compact_body = ParagraphStyle(
         "Y27CompactBody",
         parent=styles["Normal"],
         fontName=SANS_FONT,
-        fontSize=8.2,
-        leading=11.1,
+        fontSize=8.1,
+        leading=10.9,
         textColor=slate_dark,
-        spaceAfter=2.2,
+        spaceAfter=2.0,
     )
     bullet_style = ParagraphStyle(
         "Y27Bullet",
         parent=styles["Normal"],
         fontName=SANS_FONT,
-        fontSize=8.9,
-        leading=12.4,
+        fontSize=8.6,
+        leading=11.8,
         leftIndent=9,
         textColor=slate_dark,
-        spaceAfter=3,
+        spaceAfter=2.2,
     )
     small_muted = ParagraphStyle(
         "Y27Small",

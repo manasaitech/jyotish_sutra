@@ -75,8 +75,7 @@ export function isTabChatLimitReached(tier: SubscriptionTier, tabUserMessagesCou
   return tabUserMessagesCount >= 1
 }
 
-// Temporary ₹1 test price (Razorpay INR minimum order amount is ₹1 / 100 paise)
-export const YEAR_2027_PRICE_INR = 1
+export const YEAR_2027_PRICE_INR = 89
 const YEAR_2027_PASS_KEY = 'jyotishasutra_year_2027_pass'
 
 export function isPaidTier(tier?: SubscriptionTier): boolean {
