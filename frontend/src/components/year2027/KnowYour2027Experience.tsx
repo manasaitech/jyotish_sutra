@@ -203,6 +203,12 @@ export default function KnowYour2027Experience({
   const [isSampleModalOpen, setIsSampleModalOpen] = useState<boolean>(false)
   const [checkingAccess, setCheckingAccess] = useState<boolean>(true)
   const [unlockingPayment, setUnlockingPayment] = useState<boolean>(false)
+  const [paymentStatusMsg, setPaymentStatusMsg] = useState<string | null>(null)
+  const [lastPendingOrder, setLastPendingOrder] = useState<{
+    orderId: string
+    passId: string
+    payload?: Year2027FormSubmitPayload
+  } | null>(null)
   const [paywallError, setPaywallError] = useState<string | null>(null)
   const [samplePdfUrl, setSamplePdfUrl] = useState<string | null>(null)
   const [samplePdfLoading, setSamplePdfLoading] = useState<boolean>(false)
@@ -688,11 +694,85 @@ export default function KnowYour2027Experience({
     }
   }
 
+  const formatGatewayError = (rawMsg?: string | null) => {
+    const msg = (rawMsg || '').trim()
+    if (!msg) return 'Payment was not completed at Razorpay.'
+    if (msg.toLowerCase().includes('registered website')) {
+      return `Razorpay blocked checkout on this domain (${window.location.hostname}): "${msg}". Add ${window.location.origin} under Razorpay Dashboard -> Settings -> Website & App Details.`
+    }
+    return msg
+  }
+
+  const reconcileGuestOrder = async (
+    orderId: string,
+    passId: string,
+    payloadForReport?: Year2027FormSubmitPayload
+  ): Promise<boolean> => {
+    const gToken = readGuestToken()
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+    if (gToken) headers['X-Year2027-Guest-Token'] = gToken
+
+    try {
+      const recRes = await fetch(`${apiBaseUrl}/api/billing/reconcile-year2027-guest-order`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          order_id: orderId,
+          pass_id: passId,
+          full_name: payloadForReport?.full_name || formDraft?.full_name || '',
+          email: (payloadForReport?.email || guestEmail || formDraft?.email || '').trim(),
+        }),
+      })
+      const recData = await recRes.json().catch(() => ({}))
+      if (recRes.ok && recData.paid && recData.guest_token) {
+        writeGuestToken(recData.guest_token)
+        try {
+          window.history.replaceState(
+            null,
+            '',
+            `${window.location.pathname}?pass=${encodeURIComponent(recData.guest_token)}`
+          )
+        } catch {
+          // Ignore cleanly
+        }
+        setDirectReportLink(
+          recData.direct_link ||
+            `https://jyotishasutra.com/know-your-2027?pass=${encodeURIComponent(recData.guest_token)}`
+        )
+        if (recData.emailed_to) {
+          setGuestEmail((prev) => prev || String(recData.emailed_to))
+        }
+        setLastPendingOrder(null)
+        setPaywallError(null)
+        setPaymentStatusMsg(
+          lang === 'hinglish'
+            ? 'Payment Confirm Ho Gayi! Aapka 2027 report ban raha hai...'
+            : 'Payment confirmed! Generating your personalized 2027 report...'
+        )
+        setHasAccess(true)
+        setCanGenerateNew(true)
+        setCreditsRemaining(Number(recData.credits_remaining ?? 1))
+        if (payloadForReport) {
+          await executeReportRequest(payloadForReport, recData.guest_token)
+        }
+        return true
+      }
+
+      if (recData?.status === 'failed' && recData?.error_description) {
+        setPaywallError(formatGatewayError(recData.error_description))
+      }
+    } catch {
+      // Ignore network hiccups during reconciliation cleanly
+    }
+    return false
+  }
+
   const handleUnlockYear2027 = async (
     openFamilyFormOnSuccess = false,
     guestPayloadOnSuccess?: Year2027FormSubmitPayload
   ) => {
     setPaywallError(null)
+    setPaymentStatusMsg(null)
     setUnlockingPayment(true)
     const isGuestFlow = !user
 
@@ -751,12 +831,21 @@ export default function KnowYour2027Experience({
         return
       }
 
+      if (isGuestFlow && orderData.order_id && orderData.pass_id) {
+        setLastPendingOrder({
+          orderId: String(orderData.order_id),
+          passId: String(orderData.pass_id),
+          payload: guestPayloadOnSuccess,
+        })
+      }
+
       const loaded = await loadRazorpayCheckoutScript()
       if (!loaded) {
         throw new Error('Unable to load Razorpay Checkout. Please check your connection.')
       }
 
       const brandLogo = isBento ? LOGO_BLUE_BASE64 : LOGO_BASE64
+      let handlerTriggered = false
       const rzp = new (window as any).Razorpay({
         key: orderData.key_id,
         amount: orderData.amount,
@@ -776,9 +865,28 @@ export default function KnowYour2027Experience({
           color: isBento ? '#1D4ED8' : '#C2410C',
         },
         modal: {
-          ondismiss: () => setUnlockingPayment(false),
+          ondismiss: async () => {
+            if (isGuestFlow && !handlerTriggered && orderData.order_id && orderData.pass_id) {
+              setPaymentStatusMsg(
+                lang === 'hinglish' ? 'Payment status check ho raha hai...' : 'Verifying payment status...'
+              )
+              await reconcileGuestOrder(
+                String(orderData.order_id),
+                String(orderData.pass_id),
+                guestPayloadOnSuccess
+              )
+              setPaymentStatusMsg(null)
+            }
+            setUnlockingPayment(false)
+          },
         },
         handler: async (response: any) => {
+          handlerTriggered = true
+          setPaymentStatusMsg(
+            lang === 'hinglish'
+              ? 'Payment Confirm Ho Gayi! Aapka 2027 report verify & generate ho raha hai...'
+              : 'Payment confirmed! Verifying & generating your 2027 report...'
+          )
           try {
             const verifyRes = isGuestFlow
               ? await fetch(`${apiBaseUrl}/api/billing/verify-year2027-guest-payment`, {
@@ -810,6 +918,7 @@ export default function KnowYour2027Experience({
             if (!verifyRes.ok || !verifyData.success) {
               throw new Error(verifyData.detail || 'Payment verification failed.')
             }
+            setLastPendingOrder(null)
             if (isGuestFlow && verifyData.guest_token) {
               writeGuestToken(verifyData.guest_token)
               try {
@@ -843,15 +952,23 @@ export default function KnowYour2027Experience({
               setWizardStep(1)
             }
           } catch (verErr: any) {
-            setPaywallError(verErr?.message || 'Payment verification failed.')
+            setPaymentStatusMsg(null)
+            setPaywallError(formatGatewayError(verErr?.message || 'Payment verification failed.'))
           } finally {
             setUnlockingPayment(false)
           }
         },
       })
+      rzp.on?.('payment.failed', (failResp: any) => {
+        const desc = failResp?.error?.description || failResp?.error?.reason || 'Payment failed at Razorpay.'
+        setPaymentStatusMsg(null)
+        setPaywallError(formatGatewayError(desc))
+        setUnlockingPayment(false)
+      })
       rzp.open()
     } catch (err: any) {
-      setPaywallError(err?.message || 'Unable to start ₹89 checkout.')
+      setPaymentStatusMsg(null)
+      setPaywallError(formatGatewayError(err?.message || 'Unable to start checkout.'))
       setUnlockingPayment(false)
     }
   }
@@ -985,6 +1102,13 @@ export default function KnowYour2027Experience({
             </div>
           </div>
 
+          {paymentStatusMsg && (
+            <div className="px-3.5 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
+              <span className="material-symbols-outlined text-base animate-spin">progress_activity</span>
+              <span>{paymentStatusMsg}</span>
+            </div>
+          )}
+
           {paywallError && (
             <div className="px-3.5 py-2.5 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold">
               {paywallError}
@@ -1010,6 +1134,24 @@ export default function KnowYour2027Experience({
                     : `Pay ₹${YEAR_2027_PRICE_INR} & Unlock Report →`}
               </span>
             </button>
+
+            {lastPendingOrder && (
+              <button
+                type="button"
+                onClick={() =>
+                  reconcileGuestOrder(
+                    lastPendingOrder.orderId,
+                    lastPendingOrder.passId,
+                    lastPendingOrder.payload || guestCheckoutPending
+                  )
+                }
+                className="w-full py-2.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition-all cursor-pointer shadow-xs text-center"
+              >
+                {lang === 'hinglish'
+                  ? 'Payment Ho Gayi? Status Check Karein & Report Kholen'
+                  : 'Already Paid? Verify Status & Open Report'}
+              </button>
+            )}
 
             <button
               type="button"

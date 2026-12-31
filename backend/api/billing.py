@@ -932,4 +932,99 @@ def verify_guest_year_2027_payment(
     }
 
 
+class ReconcileGuestYear2027OrderRequest(BaseModel):
+    order_id: str
+    pass_id: Optional[str] = None
+    full_name: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+
+
+@router.post("/billing/reconcile-year2027-guest-order")
+def reconcile_guest_year_2027_order(
+    req: ReconcileGuestYear2027OrderRequest,
+    x_year2027_guest_token: Optional[str] = Header(None),
+):
+    """
+    Fallback reconciliation for mobile UPI / closed modal flows: queries Razorpay
+    for payments on order_id, credits pass_id if captured/authorized, or surfaces
+    the exact Razorpay error_description when blocked/failed.
+    """
+    from backend.utils.year_2027_cache import (
+        credit_guest_pass_for_payment,
+        resolve_public_frontend_url,
+        verify_guest_token,
+    )
+
+    order_id = (req.order_id or "").strip()
+    if not order_id:
+        raise HTTPException(status_code=400, detail="order_id is required.")
+
+    client, _ = get_razorpay_client()
+    try:
+        order_obj = client.order.fetch(order_id) or {}
+        payments_res = client.order.payments(order_id) or {}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Could not query Razorpay order status: {exc}")
+
+    order_notes = order_obj.get("notes") if isinstance(order_obj.get("notes"), dict) else {}
+    if order_notes.get("feature") != "year_2027_guest":
+        raise HTTPException(status_code=400, detail="Order does not belong to Guest Year 2027.")
+
+    items = payments_res.get("items") or []
+    paid_item = next((p for p in items if p.get("status") == "captured"), None)
+
+    if not paid_item:
+        auth_item = next((p for p in items if p.get("status") == "authorized"), None)
+        if auth_item and auth_item.get("id"):
+            try:
+                cap_amt = int(auth_item.get("amount") or order_obj.get("amount") or int(YEAR_2027_PRICE_INR * 100))
+                paid_item = client.payment.capture(auth_item["id"], cap_amt)
+            except Exception as cap_err:
+                print(f"[Guest Reconcile Capture Note] {cap_err}")
+                paid_item = auth_item
+
+    if paid_item and paid_item.get("id"):
+        resolved_email = (req.email or "").strip() or (paid_item.get("email") or "").strip() or None
+        resolved_phone = (req.phone or "").strip() or (paid_item.get("contact") or "").strip() or None
+        resolved_pid = verify_guest_token(x_year2027_guest_token) or (req.pass_id or "").strip() or None
+        credited = credit_guest_pass_for_payment(
+            pass_id=resolved_pid,
+            order_id=order_id,
+            payment_id=str(paid_item["id"]),
+            customer={
+                "name": (req.full_name or "").strip() or None,
+                "email": resolved_email,
+                "phone": resolved_phone,
+            },
+        )
+        guest_token = credited["guest_token"]
+        return {
+            "paid": True,
+            "has_access": True,
+            "can_generate_new": True,
+            "credits_remaining": credited["credits_remaining"],
+            "guest_token": guest_token,
+            "pass_id": credited["pass_id"],
+            "direct_link": f"{resolve_public_frontend_url()}/know-your-2027?pass={guest_token}",
+            "emailed_to": resolved_email or credited.get("customer_email"),
+            "payment_id": paid_item["id"],
+        }
+
+    failed_item = next((p for p in items if p.get("status") == "failed"), None)
+    if failed_item:
+        return {
+            "paid": False,
+            "status": "failed",
+            "error_code": failed_item.get("error_code"),
+            "error_description": failed_item.get("error_description") or "Payment failed at gateway.",
+            "payment_id": failed_item.get("id"),
+        }
+
+    return {
+        "paid": False,
+        "status": str(order_obj.get("status") or "created"),
+    }
+
+
 

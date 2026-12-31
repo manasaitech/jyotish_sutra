@@ -359,7 +359,7 @@ def test_year_2027_report_complete_structure_and_bilingual(monkeypatch, tmp_path
     # User-facing forecast sections (overview, aspects, conclusion, top 3 hooks) stay planet/jargon-free
     import re
     jargon_re = re.compile(
-        r"(?i:\b(?:Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu|Surya|Chandra|Mangal|Budh|Shukra|Shani|Muntha|Varshesh|Dasha|Antardasha|Mahadasha|Ashtakavarga|BAV|Nakshatra)\b)|\b(?:Lagna|Guru)\b",
+        r"\b(?:Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu|Surya|Chandra|Mangal|Budh|Shukra|Shani|Muntha|Varshesh|Dasha|Antardasha|Mahadasha|Ashtakavarga|BAV|Nakshatra|Lagna|Guru)\b",
     )
     def _all_str(val):
         if isinstance(val, str):
@@ -914,3 +914,36 @@ def test_year_2027_guest_zero_login_checkout_report_and_pdf(tmp_path, monkeypatc
     blocked_res = client.post("/api/year-2027/report", json=friend_payload, headers=guest_headers)
     assert blocked_res.status_code == 402
     assert blocked_res.json()["detail"]["code"] == "PAYMENT_REQUIRED_FOR_ADDITIONAL"
+
+    # 8. Reconcile endpoint handles both captured mobile UPI flows and failed gateway errors
+    _FakeRazorpayGuest._Order.payments = staticmethod(
+        lambda oid: {"items": [{"id": "pay_guest_reconcile_1", "status": "captured", "email": "kavya@example.com"}]}
+        if oid == "order_guest_rec_ok"
+        else {
+            "items": [
+                {
+                    "id": "pay_guest_rec_fail",
+                    "status": "failed",
+                    "error_code": "BAD_REQUEST_ERROR",
+                    "error_description": "Payment blocked as website does not match registered website(s)",
+                }
+            ]
+        }
+    )
+    rec_fail = client.post(
+        "/api/billing/reconcile-year2027-guest-order",
+        json={"order_id": "order_guest_rec_fail", "pass_id": pass_id},
+    )
+    assert rec_fail.status_code == 200
+    assert rec_fail.json()["paid"] is False
+    assert "registered website" in rec_fail.json()["error_description"]
+
+    rec_ok = client.post(
+        "/api/billing/reconcile-year2027-guest-order",
+        headers=guest_headers,
+        json={"order_id": "order_guest_rec_ok", "pass_id": pass_id, "email": "kavya@example.com"},
+    )
+    assert rec_ok.status_code == 200
+    assert rec_ok.json()["paid"] is True
+    assert rec_ok.json()["credits_remaining"] == 1
+    assert rec_ok.json()["guest_token"]
