@@ -66,12 +66,14 @@ export default function OnboardingTour() {
     sessionStorage.setItem('jyotishasutra_onboarding_step', String(currentStep))
   }, [currentStep])
 
-  // 1. Initial mounting check: Start tour if not completed before
+  // 1. Initial mounting check: Start tour ONLY on /dashboard overview when anchor exists and tour hasn't been completed
   useEffect(() => {
     if (!user?.uid) return
 
     const isCompleted = localStorage.getItem(`jyotishasutra_onboarding_completed_${user.uid}`) === 'true'
-    if (!isCompleted) {
+    const isOverviewRoute = location.pathname === '/dashboard' || location.pathname === '/dashboard/'
+    const hasOverviewTarget = Boolean(document.querySelector('[data-tour="dashboard-overview"]'))
+    if (!isCompleted && isOverviewRoute && hasOverviewTarget) {
       setIsOpen(true)
     }
 
@@ -88,17 +90,16 @@ export default function OnboardingTour() {
     return () => {
       window.removeEventListener('jyotishasutra_restart_tour', handleRestart)
     }
-  }, [user, navigate])
+  }, [user, navigate, location.pathname])
 
-  // 2. Auto-route navigation based on current step target
-  useEffect(() => {
-    if (!isOpen || showCompletion) return
-
-    const targetStep = TOUR_STEPS[currentStep]
+  // Track tour target navigation cleanly without hijacking deep-linked routes like /dashboard/2027
+  const goToStep = (nextIndex: number) => {
+    setCurrentStep(nextIndex)
+    const targetStep = TOUR_STEPS[nextIndex]
     if (targetStep && location.pathname !== targetStep.route) {
       navigate(targetStep.route)
     }
-  }, [currentStep, isOpen, navigate, location.pathname, showCompletion])
+  }
 
   // 3. Track spotlight coordinates and position tooltip responsively
   useEffect(() => {
@@ -202,7 +203,7 @@ export default function OnboardingTour() {
 
   const handleNext = () => {
     if (currentStep < TOUR_STEPS.length - 1) {
-      setCurrentStep((prev) => prev + 1)
+      goToStep(currentStep + 1)
     } else {
       setShowCompletion(true)
     }
@@ -210,7 +211,7 @@ export default function OnboardingTour() {
 
   const handleBack = () => {
     if (currentStep > 0) {
-      setCurrentStep((prev) => prev - 1)
+      goToStep(currentStep - 1)
     }
   }
 
@@ -221,7 +222,6 @@ export default function OnboardingTour() {
     sessionStorage.removeItem('jyotishasutra_onboarding_step')
     setIsOpen(false)
     setShowCompletion(false)
-    navigate('/dashboard')
   }
 
   const handleFinish = () => {
@@ -231,7 +231,6 @@ export default function OnboardingTour() {
     sessionStorage.removeItem('jyotishasutra_onboarding_step')
     setIsOpen(false)
     setShowCompletion(false)
-    navigate('/dashboard')
   }
 
   if (!isOpen) return null
