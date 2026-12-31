@@ -10,8 +10,8 @@ interface LoginPageProps {
   onClose?: () => void
 }
 
-type AuthMode = 'password' | 'otp'
-type OtpPurpose = 'login' | 'set_password' | 'reset_password'
+type AuthMode = 'signin' | 'signup'
+type OtpPurpose = 'signup' | 'login' | 'set_password' | 'reset_password'
 
 function getBackendUrl(): string {
   return (
@@ -38,13 +38,13 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
   const [infoMessage, setInfoMessage] = useState<string | null>(null)
   const [agreeToPolicies, setAgreeToPolicies] = useState(isReturningUser)
 
-  // Email + Password / Email OTP state
-  const [authMode, setAuthMode] = useState<AuthMode>('password')
+  // Email Sign In / Sign Up with OTP state
+  const [authMode, setAuthMode] = useState<AuthMode>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [otpStepActive, setOtpStepActive] = useState(false)
-  const [otpPurpose, setOtpPurpose] = useState<OtpPurpose>('login')
+  const [otpPurpose, setOtpPurpose] = useState<OtpPurpose>('signup')
   const [otpCode, setOtpCode] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [resendCooldown, setResendCooldown] = useState(0)
@@ -101,10 +101,14 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
     }
   }
 
-  const requestEmailOtp = async (targetPurpose: OtpPurpose = 'login') => {
+  const requestEmailOtp = async (targetPurpose: OtpPurpose = 'signup') => {
     if (!ensurePolicyAccepted()) return
     const cleanedEmail = validateEmailInput(email)
     if (!cleanedEmail) return
+    if (targetPurpose === 'signup' && password.length < 6) {
+      setError('Please create a password of at least 6 characters.')
+      return
+    }
 
     try {
       setLoading(true)
@@ -198,7 +202,7 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
     }
 
     const passwordToSave =
-      otpPurpose === 'set_password'
+      otpPurpose === 'signup' || otpPurpose === 'set_password'
         ? password
         : otpPurpose === 'reset_password' && newPassword
         ? newPassword
@@ -273,7 +277,7 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
               Welcome to JyotishaSutra AI
             </h2>
             <p className="text-xs sm:text-sm text-on-surface-variant max-w-xs mx-auto leading-relaxed">
-              Sign in with your Email &amp; Password, verify via Email OTP, or continue in 1 click with Google.
+              Sign in with your Email &amp; Password, create a new account via Sign Up, or continue with Google.
             </p>
           </div>
 
@@ -360,50 +364,52 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                 </label>
               )}
 
-              {/* EMAIL & PASSWORD / EMAIL OTP AUTH */}
+              {/* SIGN IN / SIGN UP WITH EMAIL OTP VERIFICATION */}
               {!otpStepActive ? (
                 <div className="space-y-3.5">
                   {/* MODE SWITCHER */}
                   <div
                     role="tablist"
-                    aria-label="Email authentication method"
+                    aria-label="Sign in or sign up"
                     className="grid grid-cols-2 p-1 rounded-2xl bg-surface-variant/50 border border-outline-variant/60"
                   >
                     <button
                       type="button"
                       role="tab"
-                      aria-selected={authMode === 'password'}
+                      aria-selected={authMode === 'signin'}
                       onClick={() => {
-                        setAuthMode('password')
+                        setAuthMode('signin')
                         setError(null)
+                        setInfoMessage(null)
                       }}
                       className={`py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        authMode === 'password'
+                        authMode === 'signin'
                           ? 'bg-surface text-on-surface shadow-sm'
                           : 'text-on-surface-variant hover:text-on-surface'
                       }`}
                     >
-                      Email &amp; Password
+                      Sign In
                     </button>
                     <button
                       type="button"
                       role="tab"
-                      aria-selected={authMode === 'otp'}
+                      aria-selected={authMode === 'signup'}
                       onClick={() => {
-                        setAuthMode('otp')
+                        setAuthMode('signup')
                         setError(null)
+                        setInfoMessage(null)
                       }}
                       className={`py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        authMode === 'otp'
+                        authMode === 'signup'
                           ? 'bg-surface text-on-surface shadow-sm'
                           : 'text-on-surface-variant hover:text-on-surface'
                       }`}
                     >
-                      Email OTP
+                      Sign Up
                     </button>
                   </div>
 
-                  {authMode === 'password' ? (
+                  {authMode === 'signin' ? (
                     <form onSubmit={handlePasswordSubmit} className="space-y-3">
                       <div className="space-y-1.5">
                         <label
@@ -438,7 +444,7 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                             onClick={() => requestEmailOtp('reset_password')}
                             className="text-[11px] font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
                           >
-                            Forgot / Verify via OTP
+                            Forgot Password?
                           </button>
                         </div>
                         <div className="relative">
@@ -446,6 +452,93 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                             id="login-password"
                             type={showPassword ? 'text' : 'password'}
                             autoComplete="current-password"
+                            required
+                            minLength={6}
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            placeholder="Enter your password"
+                            className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-surface border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+                          />
+                          <button
+                            type="button"
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            onClick={() => setShowPassword((prev) => !prev)}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-on-surface-variant hover:text-on-surface cursor-pointer"
+                          >
+                            <span className="material-symbols-outlined text-lg">
+                              {showPassword ? 'visibility_off' : 'visibility'}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="w-full py-3.5 px-5 min-h-[48px] bg-primary hover:bg-primary/90 text-white font-bold text-sm rounded-2xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-[0.99]"
+                      >
+                        {loading ? (
+                          <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                        ) : (
+                          <span className="material-symbols-outlined text-lg">login</span>
+                        )}
+                        <span>{loading ? 'Signing In...' : 'Sign In'}</span>
+                      </button>
+
+                      <p className="text-[11px] text-on-surface-variant/80 text-center leading-relaxed">
+                        New to JyotishaSutra AI? Switch to{' '}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthMode('signup')
+                            setError(null)
+                          }}
+                          className="text-primary font-bold hover:underline cursor-pointer"
+                        >
+                          Sign Up
+                        </button>{' '}
+                        to verify your email via OTP.
+                      </p>
+                    </form>
+                  ) : (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        requestEmailOtp('signup')
+                      }}
+                      className="space-y-3"
+                    >
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="signup-email"
+                          className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant"
+                        >
+                          Email Address
+                        </label>
+                        <input
+                          id="signup-email"
+                          type="email"
+                          autoComplete="email"
+                          required
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="name@example.com"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="signup-password"
+                          className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant"
+                        >
+                          Create Password
+                        </label>
+                        <div className="relative">
+                          <input
+                            id="signup-password"
+                            type={showPassword ? 'text' : 'password'}
+                            autoComplete="new-password"
                             required
                             minLength={6}
                             value={password}
@@ -474,57 +567,13 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                         {loading ? (
                           <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
                         ) : (
-                          <span className="material-symbols-outlined text-lg">login</span>
+                          <span className="material-symbols-outlined text-lg">person_add</span>
                         )}
-                        <span>{loading ? 'Signing In...' : 'Sign In with Email'}</span>
+                        <span>{loading ? 'Sending OTP...' : 'Sign Up & Verify Email'}</span>
                       </button>
 
                       <p className="text-[11px] text-on-surface-variant/80 text-center leading-relaxed">
-                        First time with this email? We will send a 6-digit OTP to your inbox to verify it automatically.
-                      </p>
-                    </form>
-                  ) : (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault()
-                        requestEmailOtp('login')
-                      }}
-                      className="space-y-3"
-                    >
-                      <div className="space-y-1.5">
-                        <label
-                          htmlFor="otp-email"
-                          className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant"
-                        >
-                          Email Address
-                        </label>
-                        <input
-                          id="otp-email"
-                          type="email"
-                          autoComplete="email"
-                          required
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="name@example.com"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
-                        />
-                      </div>
-
-                      <button
-                        type="submit"
-                        disabled={loading}
-                        className="w-full py-3.5 px-5 min-h-[48px] bg-primary hover:bg-primary/90 text-white font-bold text-sm rounded-2xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-[0.99]"
-                      >
-                        {loading ? (
-                          <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                        ) : (
-                          <span className="material-symbols-outlined text-lg">mail</span>
-                        )}
-                        <span>{loading ? 'Sending OTP...' : 'Send Verification OTP'}</span>
-                      </button>
-
-                      <p className="text-[11px] text-on-surface-variant/80 text-center leading-relaxed">
-                        A 6-digit verification code will be sent directly to your entered email.
+                        We&apos;ll send a 6-digit OTP to your entered email to verify and complete your sign up.
                       </p>
                     </form>
                   )}
@@ -612,7 +661,13 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                     ) : (
                       <span className="material-symbols-outlined text-lg">verified_user</span>
                     )}
-                    <span>{loading ? 'Verifying...' : 'Verify OTP & Sign In'}</span>
+                    <span>
+                      {loading
+                        ? 'Verifying...'
+                        : otpPurpose === 'signup'
+                        ? 'Verify OTP & Complete Sign Up'
+                        : 'Verify OTP & Sign In'}
+                    </span>
                   </button>
                 </form>
               )}
@@ -661,7 +716,7 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
               </button>
 
               <div className="text-center text-[11px] text-on-surface-variant/70 pt-1">
-                🔒 Secure Authentication via Email OTP, Password, or Google OAuth
+                🔒 Secure Authentication via Email &amp; Password or Google OAuth
               </div>
             </div>
           )}

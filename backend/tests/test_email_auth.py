@@ -188,6 +188,35 @@ class EmailAuthTests(unittest.TestCase):
         self.assertTrue(verify_data["email_verified"])
         self.assertEqual(verify_data["custom_token"], "custom-token-for-fb_1")
 
+    def test_signup_with_otp_and_rejects_duplicate_signup(self):
+        mock_fb = self._mock_fb_auth()
+        email = "new.seeker@example.com"
+        password = "NewPassword123"
+
+        res_send = self.client.post(
+            "/api/auth/email-otp/send",
+            json={"email": email, "purpose": "signup"},
+        )
+        self.assertEqual(res_send.status_code, 200)
+        self.assertEqual(res_send.json()["purpose"], "signup")
+        otp_code = self.sent_emails[-1]["otp_code"]
+
+        with patch.object(auth_api, "fb_auth", mock_fb):
+            res_verify = self.client.post(
+                "/api/auth/email-otp/verify",
+                json={"email": email, "otp_code": otp_code, "password": password},
+            )
+        self.assertEqual(res_verify.status_code, 200)
+        self.assertEqual(res_verify.json()["purpose"], "signup")
+
+        # Duplicate signup attempt should be rejected with 409
+        res_dup = self.client.post(
+            "/api/auth/email-otp/send",
+            json={"email": email, "purpose": "signup"},
+        )
+        self.assertEqual(res_dup.status_code, 409)
+        self.assertIn("already registered", res_dup.json()["detail"])
+
     def test_manual_email_password_triggers_otp_then_allows_password_login(self):
         mock_fb = self._mock_fb_auth()
         email = "astro.user@example.com"

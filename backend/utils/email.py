@@ -686,11 +686,14 @@ def send_login_otp_email(to_email: str, otp_code: str, purpose: str = "login"):
     if not safe_email or "@" not in safe_email:
         return
 
-    action_label = (
-        "verify your email & set your password"
-        if purpose == "set_password"
-        else "sign in to JyotishaSutra AI"
-    )
+    if purpose == "signup":
+        action_label = "verify your email and complete your JyotishaSutra AI sign up"
+    elif purpose == "set_password":
+        action_label = "verify your email & set your password"
+    elif purpose == "reset_password":
+        action_label = "verify your email and reset your password"
+    else:
+        action_label = "sign in to JyotishaSutra AI"
     subject = f"{otp_code} is your JyotishaSutra AI verification code"
     html_content = f"""
     <!DOCTYPE html>

@@ -527,12 +527,25 @@ def _mint_custom_token(firebase_uid: str) -> str:
 
 
 @router.post("/auth/email-otp/send")
-def send_email_otp_endpoint(req: EmailOtpSendRequest, background_tasks: BackgroundTasks):
-    """Send a 6-digit OTP to a manually entered email address for verification/login."""
+def send_email_otp_endpoint(
+    req: EmailOtpSendRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    """Send a 6-digit OTP to a manually entered email address for sign up or recovery."""
     email = _validate_email_or_400(req.email)
-    purpose = (req.purpose or "login").strip().lower()
-    if purpose not in {"login", "set_password", "reset_password", "verify"}:
-        purpose = "login"
+    purpose = (req.purpose or "signup").strip().lower()
+    if purpose not in {"signup", "login", "set_password", "reset_password", "verify"}:
+        purpose = "signup"
+
+    if purpose == "signup":
+        existing_provider = _get_email_auth_provider(db, email)
+        provider_data = (existing_provider.provider_data or {}) if existing_provider else {}
+        if existing_provider and provider_data.get("password_hash") and provider_data.get("email_verified"):
+            raise HTTPException(
+                status_code=409,
+                detail="This email is already registered. Please switch to Sign In or use Forgot Password.",
+            )
 
     challenge = create_email_otp_challenge(email, purpose=purpose)
     if not challenge.get("ok"):
