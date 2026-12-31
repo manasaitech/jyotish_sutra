@@ -42,7 +42,7 @@ from db.models.identity import User
 
 router = APIRouter()
 
-YEAR_2027_PRICE_INR = 89
+YEAR_2027_PRICE_INR = 1
 
 
 def _resolve_user_entitlement_state(

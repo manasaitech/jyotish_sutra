@@ -575,6 +575,8 @@ def credit_guest_pass_for_payment(
         "owner_uid": f"guest_{pid}",
         "credits_remaining": int(rec["credits_remaining"]),
         "guest_token": token,
+        "customer_email": rec.get("customer_email"),
+        "customer_name": rec.get("customer_name"),
     }
 
 

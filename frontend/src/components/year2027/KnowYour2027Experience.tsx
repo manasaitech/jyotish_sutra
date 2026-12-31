@@ -196,6 +196,10 @@ export default function KnowYour2027Experience({
   const [autoOpenStoryOnMount, setAutoOpenStoryOnMount] = useState<boolean>(false)
   const [isAdditionalPaywallOpen, setIsAdditionalPaywallOpen] = useState<boolean>(false)
   const [guestCheckoutPending, setGuestCheckoutPending] = useState<Year2027FormSubmitPayload | null>(null)
+  const [guestEmail, setGuestEmail] = useState<string>('')
+  const [emailedTo, setEmailedTo] = useState<string | null>(null)
+  const [directReportLink, setDirectReportLink] = useState<string | null>(null)
+  const [copiedLink, setCopiedLink] = useState<boolean>(false)
   const [isSampleModalOpen, setIsSampleModalOpen] = useState<boolean>(false)
   const [checkingAccess, setCheckingAccess] = useState<boolean>(true)
   const [unlockingPayment, setUnlockingPayment] = useState<boolean>(false)
@@ -287,13 +291,18 @@ export default function KnowYour2027Experience({
     }
   }, [syncSignature, dashboardProfiles, dashboardBirthData, dashboardChartData, activeProfileId, user?.uid, user?.displayName])
 
-  // Verify server-side entitlement & load persistently cached reports (1 payment = 1 report; supports no-login guests)
+  // Verify server-side entitlement & load persistently cached reports (1 payment = 1 report; supports no-login guests & ?pass= direct URL)
   useEffect(() => {
     if (authLoading) return
 
+    const passFromUrl = (searchParams.get('pass') || '').trim()
+
     if (!user?.uid) {
-      const gToken = readGuestToken()
-      const guestLocal = readLocalY27Reports('guest')
+      if (passFromUrl) {
+        writeGuestToken(passFromUrl)
+      }
+      const gToken = passFromUrl || readGuestToken()
+      const guestLocal = passFromUrl ? [] : readLocalY27Reports('guest')
       if (guestLocal.length > 0) {
         setCachedReports(guestLocal)
         setHasAccess(true)
@@ -308,6 +317,8 @@ export default function KnowYour2027Experience({
         setCheckingAccess(false)
         return
       }
+
+      setDirectReportLink(`${window.location.origin}/know-your-2027?pass=${encodeURIComponent(gToken)}`)
 
       let cancelled = false
       const controller = new AbortController()
@@ -413,7 +424,7 @@ export default function KnowYour2027Experience({
       window.clearTimeout(timeoutId)
       controller.abort()
     }
-  }, [apiBaseUrl, authLoading, user?.uid, user?.subscriptionTier, user?.year2027Unlocked])
+  }, [apiBaseUrl, authLoading, user?.uid, user?.subscriptionTier, user?.year2027Unlocked, searchParams])
 
   // Hydrate from backend profile store once per signed-in uid (with timeout so it can never hang)
   useEffect(() => {
@@ -667,6 +678,13 @@ export default function KnowYour2027Experience({
       if (existingGuestToken) {
         guestHeaders['X-Year2027-Guest-Token'] = existingGuestToken
       }
+      const checkoutEmail = (
+        guestPayloadOnSuccess?.email ||
+        guestEmail ||
+        formDraft?.email ||
+        user?.email ||
+        ''
+      ).trim()
 
       const orderRes = isGuestFlow
         ? await fetch(`${apiBaseUrl}/api/billing/create-year2027-guest-order`, {
@@ -674,6 +692,7 @@ export default function KnowYour2027Experience({
             headers: guestHeaders,
             body: JSON.stringify({
               full_name: guestPayloadOnSuccess?.full_name || formDraft?.full_name || '',
+              email: checkoutEmail,
             }),
           })
         : await authenticatedFetch(`${apiBaseUrl}/api/billing/create-year2027-order`, {
@@ -726,7 +745,7 @@ export default function KnowYour2027Experience({
         order_id: orderData.order_id,
         prefill: {
           name: orderData.user?.name || guestPayloadOnSuccess?.full_name || user?.displayName || 'Seeker',
-          email: orderData.user?.email || user?.email || '',
+          email: orderData.user?.email || checkoutEmail || user?.email || '',
           contact: orderData.user?.phone || '',
         },
         theme: {
@@ -747,6 +766,8 @@ export default function KnowYour2027Experience({
                     razorpay_signature: response.razorpay_signature,
                     pass_id: orderData.pass_id,
                     full_name: guestPayloadOnSuccess?.full_name || formDraft?.full_name || '',
+                    email: checkoutEmail,
+                    frontend_origin: window.location.origin,
                   }),
                 })
               : await authenticatedFetch(
@@ -767,6 +788,19 @@ export default function KnowYour2027Experience({
             }
             if (isGuestFlow && verifyData.guest_token) {
               writeGuestToken(verifyData.guest_token)
+              try {
+                const nextUrl = `${window.location.pathname}?pass=${encodeURIComponent(verifyData.guest_token)}`
+                window.history.replaceState(null, '', nextUrl)
+              } catch {
+                // Ignore history API restrictions cleanly
+              }
+              setDirectReportLink(
+                verifyData.direct_link ||
+                  `${window.location.origin}/know-your-2027?pass=${encodeURIComponent(verifyData.guest_token)}`
+              )
+              if (verifyData.emailed_to) {
+                setEmailedTo(String(verifyData.emailed_to))
+              }
             } else {
               grantYear2027Access()
             }
@@ -800,6 +834,9 @@ export default function KnowYour2027Experience({
 
   const handleSubmit = async (payload: Year2027FormSubmitPayload) => {
     setFormDraft(payload)
+    if (payload.email) {
+      setGuestEmail(payload.email)
+    }
     if (!user && !canGenerateNew) {
       setGuestCheckoutPending(payload)
       await handleUnlockYear2027(false, payload)
@@ -892,7 +929,7 @@ export default function KnowYour2027Experience({
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl p-4 space-y-1.5 shadow-xs border border-black/5">
+          <div className="bg-white rounded-2xl p-4 space-y-2 shadow-xs border border-black/5">
             <div className="text-sm font-extrabold" style={{ color: payInk }}>
               {guestCheckoutPending.full_name}
             </div>
@@ -902,6 +939,25 @@ export default function KnowYour2027Experience({
               <span>{guestCheckoutPending.tob}</span>
               <span>·</span>
               <span>{guestCheckoutPending.place_name}</span>
+            </div>
+            <div className="pt-2 border-t border-slate-100 space-y-1">
+              <label htmlFor="y27-checkout-email" className="block text-[11px] font-bold text-slate-600">
+                {lang === 'hinglish'
+                  ? 'Email (Direct Report Link Yahin Bheji Jaayegi)'
+                  : 'Email for Direct Permanent Report Link'}
+              </label>
+              <input
+                id="y27-checkout-email"
+                type="email"
+                value={guestCheckoutPending.email ?? guestEmail}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setGuestEmail(val)
+                  setGuestCheckoutPending((prev) => (prev ? { ...prev, email: val } : prev))
+                }}
+                placeholder="you@example.com"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-blue-600"
+              />
             </div>
           </div>
 
@@ -1275,6 +1331,36 @@ export default function KnowYour2027Experience({
   if (report) {
     return (
       <>
+        {!user && (emailedTo || directReportLink) && (
+          <div className="max-w-5xl mx-auto mb-3 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-emerald-900 font-semibold min-w-0">
+              <span className="material-symbols-outlined text-base text-emerald-700 shrink-0">mark_email_read</span>
+              <span className="truncate">
+                {emailedTo
+                  ? lang === 'hinglish'
+                    ? `Direct report link ${emailedTo} par email kar di gayi hai (Refresh/reload par bhi report yahin milegi).`
+                    : `Direct permanent report link emailed to ${emailedTo} — bookmark or reopen anytime without login.`
+                  : lang === 'hinglish'
+                    ? 'Aapka 2027 report link is browser & URL mein save hai.'
+                    : 'Your direct report link is saved in this URL & browser — refresh anytime without logging in.'}
+              </span>
+            </div>
+            {directReportLink && (
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(directReportLink)
+                  setCopiedLink(true)
+                  window.setTimeout(() => setCopiedLink(false), 2000)
+                }}
+                className="px-3 py-1 rounded-full bg-white border border-emerald-300 text-emerald-800 font-bold text-[11px] cursor-pointer hover:bg-emerald-100 shrink-0"
+              >
+                {copiedLink ? 'Copied!' : 'Copy Direct Link'}
+              </button>
+            )}
+          </div>
+        )}
+
         <Year2027ReportView
           report={report}
           lang={lang}
@@ -1567,9 +1653,10 @@ export default function KnowYour2027Experience({
         isLoading={isLoading}
         errorMsg={errorMsg}
         savedProfiles={savedProfiles}
-        initialValues={formDraft}
+        initialValues={formDraft || (guestEmail ? { email: guestEmail } : null)}
         step={wizardStep}
         onStepChange={setWizardStep}
+        requireEmail={!user && !canGenerateNew}
         submitLabel={
           !user && !canGenerateNew
             ? lang === 'hinglish'

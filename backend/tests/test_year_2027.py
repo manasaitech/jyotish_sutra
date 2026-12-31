@@ -39,10 +39,11 @@ def test_year_2027_paywall_blocks_unpaid_and_unauthenticated(monkeypatch):
     app.dependency_overrides.clear()
 
     # 1. Unauthenticated caller is blocked with 402 on report & pdf and locked on /access
+    expected_price = year_2027_mod.YEAR_2027_PRICE_INR
     acc = client.get("/api/year-2027/access")
     assert acc.status_code == 200
     assert acc.json()["has_access"] is False
-    assert acc.json()["price_inr"] == 89
+    assert acc.json()["price_inr"] == expected_price
 
     rep_res = client.post(
         "/api/year-2027/report",
@@ -57,16 +58,16 @@ def test_year_2027_paywall_blocks_unpaid_and_unauthenticated(monkeypatch):
     )
     assert rep_res.status_code == 402
     assert rep_res.json()["detail"]["code"] == "PAYWALL_REQUIRED"
-    assert rep_res.json()["detail"]["price_inr"] == 89
+    assert rep_res.json()["detail"]["price_inr"] == expected_price
 
     pdf_res = client.post(
         "/api/year-2027/pdf",
         json={"lang": "en", "report": {"natal": {"full_name": "Free"}, "hero": {}, "overview": {}}},
     )
     assert pdf_res.status_code == 402
-    assert pdf_res.json()["detail"]["price_inr"] == 89
+    assert pdf_res.json()["detail"]["price_inr"] == expected_price
 
-    # 2. Signed-in Free user without ₹89 pass is also blocked (402)
+    # 2. Signed-in Free user without pass is also blocked (402)
     monkeypatch.setattr(
         year_2027_mod,
         "_resolve_user_entitlement",
@@ -84,7 +85,7 @@ def test_year_2027_paywall_blocks_unpaid_and_unauthenticated(monkeypatch):
         "cached_report_count": 0,
         "reason": "locked",
         "tier": "free",
-        "price_inr": 89,
+        "price_inr": expected_price,
     }
 
 
@@ -160,7 +161,7 @@ def test_year_2027_open_for_paid_and_89_billing_flow(monkeypatch):
         class _Order:
             @staticmethod
             def create(data):
-                assert data["amount"] == 8900
+                assert data["amount"] == int(billing_mod.YEAR_2027_PRICE_INR * 100)
                 assert data["currency"] == "INR"
                 return {"id": "order_y27_test_89"}
 
@@ -192,8 +193,8 @@ def test_year_2027_open_for_paid_and_89_billing_flow(monkeypatch):
         headers={"Authorization": "Bearer mock_firebase_id_token_free89"},
     )
     assert ord_res.status_code == 200
-    assert ord_res.json()["amount"] == 8900
-    assert ord_res.json()["price_inr"] == 89
+    assert ord_res.json()["amount"] == int(billing_mod.YEAR_2027_PRICE_INR * 100)
+    assert ord_res.json()["price_inr"] == int(billing_mod.YEAR_2027_PRICE_INR)
     assert ord_res.json()["order_id"] == "order_y27_test_89"
 
     bad_ver = client.post(
@@ -745,8 +746,9 @@ def test_year_2027_report_caching_and_single_credit_per_89_payment(monkeypatch, 
 
 
 def test_year_2027_guest_zero_login_checkout_report_and_pdf(tmp_path, monkeypatch):
-    """Unauthenticated guest on /know-your-2027 pays ₹89 without login, gets report, caches it, and exports PDF."""
+    """Unauthenticated guest on /know-your-2027 pays without login, gets emailed direct link, report & PDF."""
     import api.billing as billing_mod
+    import backend.utils.email as email_mod
     import backend.utils.year_2027_cache as cache_mod
 
     store_file = tmp_path / "guest_reports.json"
@@ -755,6 +757,15 @@ def test_year_2027_guest_zero_login_checkout_report_and_pdf(tmp_path, monkeypatc
     monkeypatch.setattr(cache_mod, "_DEFAULT_GUEST_PASS_FILE", guest_file)
     monkeypatch.setattr(cache_mod, "_ensure_postgres_table", lambda: False)
     monkeypatch.setattr(cache_mod, "_ensure_guest_postgres_table", lambda: False)
+
+    emailed = []
+    monkeypatch.setattr(
+        email_mod,
+        "send_year2027_direct_link_email",
+        lambda to_email, name, url, amt, oid, pid: emailed.append(
+            {"to": to_email, "name": name, "url": url, "amt": amt, "oid": oid, "pid": pid}
+        ),
+    )
 
     payload = {
         "full_name": "Kavya Nair",
@@ -772,6 +783,8 @@ def test_year_2027_guest_zero_login_checkout_report_and_pdf(tmp_path, monkeypatc
     unauth = client.post("/api/year-2027/report", json=payload)
     assert unauth.status_code == 402
 
+    expected_price = int(billing_mod.YEAR_2027_PRICE_INR)
+    expected_paise = int(billing_mod.YEAR_2027_PRICE_INR * 100)
     order_seq = {"n": 0}
 
     class _FakeRazorpayGuest:
@@ -779,13 +792,18 @@ def test_year_2027_guest_zero_login_checkout_report_and_pdf(tmp_path, monkeypatc
             @staticmethod
             def create(data):
                 order_seq["n"] += 1
-                assert data["amount"] == 8900
+                assert data["amount"] == expected_paise
                 assert data["notes"]["feature"] == "year_2027_guest"
                 return {"id": f"order_guest_{order_seq['n']}"}
 
             @staticmethod
             def fetch(order_id):
-                return {"id": order_id, "amount": 8900, "notes": {"feature": "year_2027_guest"}}
+                return {"id": order_id, "amount": expected_paise, "notes": {"feature": "year_2027_guest"}}
+
+        class _Payment:
+            @staticmethod
+            def fetch(payment_id):
+                return {"id": payment_id, "email": "kavya@example.com"}
 
         class _Utility:
             @staticmethod
@@ -794,11 +812,12 @@ def test_year_2027_guest_zero_login_checkout_report_and_pdf(tmp_path, monkeypatc
                     raise ValueError("Invalid sig")
 
         order = _Order()
+        payment = _Payment()
         utility = _Utility()
 
     monkeypatch.setattr(billing_mod, "get_razorpay_client", lambda: (_FakeRazorpayGuest(), "rzp_test_guest"))
 
-    # 1. Guest creates Razorpay ₹89 order with zero login
+    # 1. Guest creates Razorpay order with zero login
     ord_res = client.post(
         "/api/billing/create-year2027-guest-order",
         json={"full_name": "Kavya Nair", "email": "kavya@example.com"},
@@ -806,7 +825,7 @@ def test_year_2027_guest_zero_login_checkout_report_and_pdf(tmp_path, monkeypatc
     assert ord_res.status_code == 200
     ord_data = ord_res.json()
     assert ord_data["order_id"] == "order_guest_1"
-    assert ord_data["price_inr"] == 89
+    assert ord_data["price_inr"] == expected_price
     pass_id = ord_data["pass_id"]
 
     # 2. Invalid signature fails closed
@@ -821,7 +840,7 @@ def test_year_2027_guest_zero_login_checkout_report_and_pdf(tmp_path, monkeypatc
     )
     assert bad_ver.status_code == 400
 
-    # 3. Valid Razorpay verification mints signed X-Year2027-Guest-Token with 1 credit
+    # 3. Valid Razorpay verification mints signed X-Year2027-Guest-Token, emails direct link, and gives 1 credit
     ver_res = client.post(
         "/api/billing/verify-year2027-guest-payment",
         json={
@@ -830,12 +849,19 @@ def test_year_2027_guest_zero_login_checkout_report_and_pdf(tmp_path, monkeypatc
             "razorpay_signature": "guest_valid_sig",
             "pass_id": pass_id,
             "full_name": "Kavya Nair",
+            "email": "kavya@example.com",
+            "frontend_origin": "https://jyotishasutra.com",
         },
     )
     assert ver_res.status_code == 200
-    guest_token = ver_res.json()["guest_token"]
-    assert ver_res.json()["credits_remaining"] == 1
-    assert guest_token
+    v_json = ver_res.json()
+    guest_token = v_json["guest_token"]
+    assert v_json["credits_remaining"] == 1
+    assert v_json["emailed_to"] == "kavya@example.com"
+    assert v_json["direct_link"] == f"https://jyotishasutra.com/know-your-2027?pass={guest_token}"
+    assert len(emailed) == 1
+    assert emailed[0]["to"] == "kavya@example.com"
+    assert emailed[0]["url"] == v_json["direct_link"]
 
     guest_headers = {"X-Year2027-Guest-Token": guest_token}
 

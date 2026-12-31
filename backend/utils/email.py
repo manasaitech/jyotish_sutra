@@ -534,3 +534,149 @@ def send_webinar_email(
     _send_single_email(admin_email, f"New Webinar Registration (INR {amount:.2f}) - {customer_name} ({ticket_number})", html_content)
 
 
+def send_year2027_direct_link_email(
+    to_email: str,
+    user_name: str,
+    direct_url: str,
+    amount: float,
+    order_id: str,
+    payment_id: str,
+):
+    """Send direct permanent link for accessing & downloading the guest's Know Your Year 2027 report."""
+    safe_email = (to_email or "").strip()
+    if not safe_email or "@" not in safe_email:
+        return
+
+    safe_name = (user_name or "Seeker").strip()
+    subject = "Your 2027 Annual Horoscope Report & Direct Link — JyotishaSutra AI"
+    html_content = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="utf-8">
+        <title>Know Your Year 2027 Access</title>
+        <style>
+            body {{
+                font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+                background-color: #FFFDF7;
+                color: #0F172A;
+                margin: 0;
+                padding: 0;
+            }}
+            .container {{
+                max-width: 580px;
+                margin: 32px auto;
+                background-color: #FFFFFF;
+                border-radius: 24px;
+                overflow: hidden;
+                box-shadow: 0 8px 30px rgba(37, 99, 235, 0.1);
+                border: 1px solid #D6E4F7;
+            }}
+            .header {{
+                background: linear-gradient(135deg, #EFF6FF, #DBEAFE);
+                padding: 32px 24px;
+                text-align: center;
+                border-bottom: 1px solid #D6E4F7;
+            }}
+            .header h1 {{
+                margin: 0;
+                font-size: 24px;
+                color: #1D4ED8;
+                font-weight: 800;
+            }}
+            .content {{
+                padding: 32px 28px;
+                line-height: 1.6;
+            }}
+            .btn {{
+                display: inline-block;
+                background-color: #2563EB;
+                color: #FFFFFF !important;
+                text-decoration: none;
+                padding: 14px 28px;
+                border-radius: 9999px;
+                font-weight: 700;
+                font-size: 14px;
+                margin: 18px 0;
+            }}
+            .link-box {{
+                background-color: #F8FAFC;
+                border: 1px dashed #CBD5E1;
+                border-radius: 12px;
+                padding: 12px 14px;
+                word-break: break-all;
+                font-size: 12px;
+                color: #1D4ED8;
+            }}
+            .invoice-table {{
+                width: 100%;
+                border-collapse: collapse;
+                margin-top: 20px;
+                font-size: 13px;
+            }}
+            .invoice-table td {{
+                padding: 8px 0;
+                border-bottom: 1px solid #F1F5F9;
+            }}
+            .invoice-table td.label {{
+                color: #475569;
+                font-weight: 600;
+            }}
+            .invoice-table td.value {{
+                text-align: right;
+                font-weight: 700;
+                color: #0F172A;
+            }}
+            .footer {{
+                background-color: #F8FAFC;
+                padding: 18px 24px;
+                text-align: center;
+                font-size: 12px;
+                color: #64748B;
+                border-top: 1px solid #E2E8F0;
+            }}
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="header">
+                <img src="https://jyotishasutra.com/logo-blue.png" alt="JyotishaSutra AI" style="width: 52px; height: 52px; border-radius: 12px; margin-bottom: 10px; object-fit: contain;">
+                <h1>Know Your Year · 2027</h1>
+                <p style="margin: 6px 0 0 0; color: #334155; font-size: 13px; font-weight: 600;">Direct Permanent Report Link (No Login Required)</p>
+            </div>
+            <div class="content">
+                <h2 style="margin-top: 0; font-size: 19px;">Namaste {safe_name},</h2>
+                <p>Thank you for unlocking your personalized <strong>2027 Vedic Forecast & 8-Page PDF</strong>. Save this email — you can click the button below anytime from any phone or computer to view your interactive Story Cards and download your PDF without signing in.</p>
+
+                <div style="text-align: center;">
+                    <a href="{direct_url}" class="btn">Open My 2027 Report & PDF &rarr;</a>
+                </div>
+
+                <p style="font-size: 12px; color: #475569; margin-bottom: 6px;">Or copy this direct link:</p>
+                <div class="link-box">{direct_url}</div>
+
+                <table class="invoice-table">
+                    <tr>
+                        <td class="label">Order ID</td>
+                        <td class="value" style="font-family: monospace;">{order_id}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Payment ID</td>
+                        <td class="value" style="font-family: monospace;">{payment_id}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Amount Paid</td>
+                        <td class="value">INR {amount:.2f}</td>
+                    </tr>
+                </table>
+            </div>
+            <div class="footer">
+                Secured by Razorpay · JyotishaSutra AI
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+    _send_single_email(safe_email, subject, html_content)
+
+

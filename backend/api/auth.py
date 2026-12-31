@@ -212,6 +212,7 @@ def get_year_2027_credit_state(
         credits_remaining = 1 if cached_count == 0 else 0
     else:
         try:
+            from api.year_2027 import YEAR_2027_PRICE_INR
             from db.models.billing import Payment
 
             payments = (
@@ -219,7 +220,7 @@ def get_year_2027_credit_state(
                 .filter(
                     Payment.user_id == user.id,
                     Payment.status == "completed",
-                    Payment.amount >= 89,
+                    Payment.amount >= YEAR_2027_PRICE_INR,
                 )
                 .all()
             )

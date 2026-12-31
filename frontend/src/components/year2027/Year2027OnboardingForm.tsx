@@ -14,6 +14,7 @@ export interface Year2027FormSubmitPayload {
   longitude: number
   timezone_offset?: number
   focus_area: string
+  email?: string
 }
 
 interface Year2027OnboardingFormProps {
@@ -30,6 +31,7 @@ interface Year2027OnboardingFormProps {
   onBackToSaved?: () => void
   submitLabel?: string
   onOpenSamplePreview?: () => void
+  requireEmail?: boolean
 }
 
 const OFFLINE_FALLBACK_PLACES: PlaceSuggestion[] = [
@@ -120,6 +122,7 @@ export default function Year2027OnboardingForm({
   onBackToSaved,
   submitLabel,
   onOpenSamplePreview,
+  requireEmail = false,
 }: Year2027OnboardingFormProps) {
   const { activeDesign } = useDesign()
   const isBento = isBentoDesign(activeDesign)
@@ -153,6 +156,7 @@ export default function Year2027OnboardingForm({
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [loadingPlaces, setLoadingPlaces] = useState(false)
   const [focusArea, setFocusArea] = useState(initialValues?.focus_area || 'all')
+  const [emailInput, setEmailInput] = useState(initialValues?.email || '')
   const [localError, setLocalError] = useState<string | null>(null)
 
   const placeContainerRef = useRef<HTMLDivElement | null>(null)
@@ -265,6 +269,16 @@ export default function Year2027OnboardingForm({
       return
     }
 
+    const cleanEmail = emailInput.trim()
+    if (requireEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setLocalError(
+        lang === 'hinglish'
+          ? 'Kripya apna sahi email daalein — report ki permanent link yahin bheji jaayegi.'
+          : 'Please enter a valid email address so we can send your direct report link.'
+      )
+      return
+    }
+
     const effectiveUnknown = unknownTime || !time24.trim()
     onSubmit({
       full_name: fullName.trim(),
@@ -276,6 +290,7 @@ export default function Year2027OnboardingForm({
       longitude: selectedPlace.lon,
       timezone_offset: selectedPlace.timezone_offset,
       focus_area: focusArea,
+      email: cleanEmail || undefined,
     })
   }
 
@@ -611,6 +626,38 @@ export default function Year2027OnboardingForm({
                 Lat {selectedPlace.lat.toFixed(2)}°, Lon {selectedPlace.lon.toFixed(2)}° · {selectedPlace.timezone_name}
               </div>
             </div>
+
+            {requireEmail && (
+              <div className="space-y-1.5">
+                <label htmlFor="y27-email" className="block text-sm font-bold" style={{ color: inkColor }}>
+                  {lang === 'hinglish'
+                    ? 'Email Address (Direct Report Link Ke Liye)'
+                    : 'Email Address (for Direct Report Link)'}
+                </label>
+                <div className="relative flex items-center w-full rounded-2xl bg-white px-4 py-1 shadow-xs">
+                  <input
+                    id="y27-email"
+                    type="email"
+                    value={emailInput}
+                    onChange={(e) => {
+                      setEmailInput(e.target.value)
+                      if (localError) setLocalError(null)
+                    }}
+                    placeholder="you@example.com"
+                    className="flex-1 py-2.5 bg-transparent text-sm sm:text-base font-semibold focus:outline-none"
+                    style={{ color: inkColor }}
+                  />
+                  <span className="material-symbols-outlined text-lg shrink-0" style={{ color: primaryColor }}>
+                    mail
+                  </span>
+                </div>
+                <p className="text-[11px] font-semibold" style={{ color: subColor }}>
+                  {lang === 'hinglish'
+                    ? 'Payment ke baad bina login ke report kholne ki link yahin bheji jaayegi.'
+                    : 'We email a permanent link so you can reopen your report & PDF anytime without logging in.'}
+                </p>
+              </div>
+            )}
 
             {/* Optional Focus Hook Pills */}
             <div className="space-y-1.5">

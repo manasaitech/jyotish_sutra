@@ -3,7 +3,7 @@ import time
 import uuid
 import razorpay
 from datetime import datetime, timedelta
-from fastapi import APIRouter, Depends, HTTPException, Header
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Header
 from pydantic import BaseModel
 from typing import Optional
 from sqlalchemy.orm import Session
@@ -598,7 +598,8 @@ def verify_mobile_purchase(
 # KNOW YOUR YEAR 2027 ONE-TIME PASS (₹89 FOR UNPAID USERS)
 # ---------------------------------------------------------------------------
 
-YEAR_2027_PRICE_INR = 89.0
+# Temporary ₹1 test price (Razorpay INR minimum order amount is 100 paise = ₹1)
+YEAR_2027_PRICE_INR = 1.0
 
 
 @router.post("/billing/create-year2027-order")
@@ -767,6 +768,7 @@ class VerifyGuestYear2027PaymentRequest(VerifyPaymentRequest):
     full_name: Optional[str] = None
     email: Optional[str] = None
     phone: Optional[str] = None
+    frontend_origin: Optional[str] = None
 
 
 @router.post("/billing/create-year2027-guest-order")
@@ -850,12 +852,14 @@ def create_guest_year_2027_order(
 @router.post("/billing/verify-year2027-guest-payment")
 def verify_guest_year_2027_payment(
     req: VerifyGuestYear2027PaymentRequest,
+    background_tasks: BackgroundTasks,
     x_year2027_guest_token: Optional[str] = Header(None),
 ):
     """
-    Verify Razorpay HMAC signature for a ₹89 guest Year 2027 pass without requiring login,
-    and mint a signed guest_token authorizing 1 report + PDF export.
+    Verify Razorpay HMAC signature for a guest Year 2027 pass without requiring login,
+    mint a signed guest_token authorizing 1 report + PDF export, and email the direct link.
     """
+    from backend.utils.email import send_year2027_direct_link_email
     from backend.utils.year_2027_cache import (
         credit_guest_pass_for_payment,
         verify_guest_token,
@@ -885,6 +889,19 @@ def verify_guest_year_2027_payment(
     if paid_paise < int(YEAR_2027_PRICE_INR * 100) or order_notes.get("feature") != "year_2027_guest":
         raise HTTPException(status_code=400, detail="Order is invalid for Guest Year 2027 pass.")
 
+    # Capture email & phone from request first, else Razorpay payment record (entered in Razorpay Checkout)
+    resolved_email = (req.email or "").strip() or None
+    resolved_phone = (req.phone or "").strip() or None
+    if not resolved_email or not resolved_phone:
+        try:
+            payment_obj = client.payment.fetch(req.razorpay_payment_id) or {}
+            if not resolved_email and payment_obj.get("email"):
+                resolved_email = str(payment_obj["email"]).strip() or None
+            if not resolved_phone and payment_obj.get("contact"):
+                resolved_phone = str(payment_obj["contact"]).strip() or None
+        except Exception:
+            pass
+
     resolved_pid = verify_guest_token(x_year2027_guest_token) or (req.pass_id or "").strip() or None
     credited = credit_guest_pass_for_payment(
         pass_id=resolved_pid,
@@ -892,18 +909,43 @@ def verify_guest_year_2027_payment(
         payment_id=req.razorpay_payment_id,
         customer={
             "name": (req.full_name or "").strip() or None,
-            "email": (req.email or "").strip() or None,
-            "phone": (req.phone or "").strip() or None,
+            "email": resolved_email,
+            "phone": resolved_phone,
         },
     )
+
+    guest_token = credited["guest_token"]
+    final_email = resolved_email or credited.get("customer_email")
+    final_name = (req.full_name or "").strip() or credited.get("customer_name") or "Seeker"
+
+    raw_origin = (req.frontend_origin or "").strip().rstrip("/")
+    allowed_origin = (
+        raw_origin
+        if raw_origin.startswith(("https://jyotishasutra.com", "https://www.jyotishasutra.com", "http://localhost:", "http://127.0.0.1:"))
+        else (os.environ.get("FRONTEND_URL") or "https://jyotishasutra.com").strip().rstrip("/")
+    )
+    direct_link = f"{allowed_origin}/know-your-2027?pass={guest_token}"
+
+    if final_email and "@" in str(final_email):
+        background_tasks.add_task(
+            send_year2027_direct_link_email,
+            str(final_email),
+            final_name,
+            direct_link,
+            float(YEAR_2027_PRICE_INR),
+            req.razorpay_order_id,
+            req.razorpay_payment_id,
+        )
 
     return {
         "success": True,
         "has_access": True,
         "can_generate_new": True,
         "credits_remaining": credited["credits_remaining"],
-        "guest_token": credited["guest_token"],
+        "guest_token": guest_token,
         "pass_id": credited["pass_id"],
+        "direct_link": direct_link,
+        "emailed_to": final_email,
         "price_inr": int(YEAR_2027_PRICE_INR),
         "message": "1 Guest Year-2027 report credit unlocked successfully!",
     }
