@@ -6,7 +6,7 @@ import type { TabCacheItem } from '../../components/dashboard/TabPanel'
 import { ALL_TABS, TAB_TO_ROUTE_MAP } from '../../components/dashboard/TabNavigation'
 import { isTabEnabled } from '../../config/featureFlags'
 import { isTabAllowedForTier } from '../../config/subscriptionConfig'
-import { getCurrentTier, hasYear2027Access } from '../../utils/subscriptionManager'
+import { getCurrentTier } from '../../utils/subscriptionManager'
 import { useAuth } from '../../context/AuthContext'
 import { useTabReading } from '../../hooks/useTabReading'
 import Design2Layout, { shortSignName } from './Design2Layout'
@@ -150,7 +150,6 @@ export default function HomeDashboardV2({
   const [featureFilter, setFeatureFilter] = useState<'all' | 'core' | 'deep'>('all')
   const [upgradePrompt, setUpgradePrompt] = useState<{
     title: string
-    isYear2027: boolean
     routeTo: string
   } | null>(null)
 
@@ -303,10 +302,7 @@ export default function HomeDashboardV2({
               const route = TAB_TO_ROUTE_MAP[tabItem.id]
               const to = route ? `/dashboard/${route}` : '/dashboard'
               const isFeatured2027 = tabItem.id === 'year_2027'
-              const year2027Open = hasYear2027Access(currentTier)
-              const hasAccess = isFeatured2027
-                ? year2027Open
-                : isTabAllowedForTier(tabItem.id, currentTier)
+              const hasAccess = isFeatured2027 || isTabAllowedForTier(tabItem.id, currentTier)
               const meta = FEATURE_META_MAP[tabItem.id] || {
                 title: tabItem.label,
                 sub: tabItem.description,
@@ -387,7 +383,6 @@ export default function HomeDashboardV2({
                     onClick={() =>
                       setUpgradePrompt({
                         title: meta.title,
-                        isYear2027: isFeatured2027,
                         routeTo: to,
                       })
                     }
@@ -470,9 +465,7 @@ export default function HomeDashboardV2({
                     Upgrade to Unlock {upgradePrompt.title}
                   </h3>
                   <p className="text-xs font-medium mt-0.5" style={{ color: 'var(--d2-text-secondary)' }}>
-                    {upgradePrompt.isYear2027
-                      ? 'Available with Standard / Pro plans, or unlock standalone for ₹89 with free Sample PDF preview.'
-                      : 'Upgrade your plan to unlock full insights and AI consultation for this module.'}
+                    Upgrade your plan to unlock full insights and AI consultation for this module.
                   </p>
                 </div>
               </div>
@@ -507,25 +500,6 @@ export default function HomeDashboardV2({
               >
                 Upgrade Plan
               </button>
-
-              {upgradePrompt.isYear2027 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const targetRoute = upgradePrompt.routeTo
-                    setUpgradePrompt(null)
-                    navigate(targetRoute)
-                  }}
-                  className="w-full py-2.5 px-4 rounded-full border text-xs font-bold cursor-pointer transition-all hover:opacity-90"
-                  style={{
-                    backgroundColor: 'var(--d2-accent-soft)',
-                    borderColor: 'var(--d2-accent-border)',
-                    color: 'var(--d2-text-main)',
-                  }}
-                >
-                  Preview Free Sample PDF & Unlock (₹89)
-                </button>
-              )}
             </div>
           </div>
         </div>
