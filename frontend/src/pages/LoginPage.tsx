@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useDesign } from '../context/DesignContext'
 import { getBrandLogoSrc } from '../designs/registry'
@@ -10,9 +10,22 @@ interface LoginPageProps {
   onClose?: () => void
 }
 
+type AuthMode = 'password' | 'otp'
+type OtpPurpose = 'login' | 'set_password' | 'reset_password'
+
+function getBackendUrl(): string {
+  return (
+    import.meta.env.VITE_BACKEND_URL ||
+    (typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ? 'http://localhost:8000'
+      : 'https://jyotishasutrabackend.onrender.com')
+  )
+}
+
 export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
   usePageSEO()
-  const { loginWithGoogle, user } = useAuth()
+  const { loginWithGoogle, loginWithCustomToken, user } = useAuth()
   const { activeDesign } = useDesign()
 
   const isReturningUser =
@@ -22,20 +35,59 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [infoMessage, setInfoMessage] = useState<string | null>(null)
   const [agreeToPolicies, setAgreeToPolicies] = useState(isReturningUser)
 
-  const handleGoogleLogin = async () => {
+  // Email + Password / Email OTP state
+  const [authMode, setAuthMode] = useState<AuthMode>('password')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [otpStepActive, setOtpStepActive] = useState(false)
+  const [otpPurpose, setOtpPurpose] = useState<OtpPurpose>('login')
+  const [otpCode, setOtpCode] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [resendCooldown, setResendCooldown] = useState(0)
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [resendCooldown])
+
+  const markSignedUp = () => {
+    localStorage.setItem('astro_has_signed_up', 'true')
+    localStorage.setItem('astro_accepted_terms', 'true')
+  }
+
+  const ensurePolicyAccepted = (): boolean => {
     if (!agreeToPolicies && !isReturningUser) {
       setError('Please agree to the Terms & Conditions and Privacy Policy to proceed.')
-      return
+      return false
     }
+    return true
+  }
+
+  const validateEmailInput = (raw: string): string | null => {
+    const cleaned = raw.trim().toLowerCase()
+    if (!cleaned || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+      setError('Please enter a valid email address.')
+      return null
+    }
+    return cleaned
+  }
+
+  const handleGoogleLogin = async () => {
+    if (!ensurePolicyAccepted()) return
 
     try {
       setLoading(true)
       setError(null)
+      setInfoMessage(null)
       await loginWithGoogle()
-      localStorage.setItem('astro_has_signed_up', 'true')
-      localStorage.setItem('astro_accepted_terms', 'true')
+      markSignedUp()
       if (onSuccess) onSuccess()
     } catch (err: any) {
       console.error('Google login error:', err)
@@ -44,6 +96,145 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
         msg = 'Firebase configuration missing on host. Please add VITE_FIREBASE_* environment variables in your Render Dashboard.'
       }
       setError(msg)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const requestEmailOtp = async (targetPurpose: OtpPurpose = 'login') => {
+    if (!ensurePolicyAccepted()) return
+    const cleanedEmail = validateEmailInput(email)
+    if (!cleanedEmail) return
+
+    try {
+      setLoading(true)
+      setError(null)
+      setInfoMessage(null)
+
+      const res = await fetch(`${getBackendUrl()}/api/auth/email-otp/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanedEmail, purpose: targetPurpose }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(data.detail || 'Could not send OTP. Please try again.')
+      }
+
+      setEmail(cleanedEmail)
+      setOtpPurpose(targetPurpose)
+      setOtpStepActive(true)
+      setOtpCode('')
+      setResendCooldown(30)
+      setInfoMessage(data.message || `6-digit verification OTP sent to ${cleanedEmail}.`)
+    } catch (err: any) {
+      setError(err.message || 'Failed to send verification OTP.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handlePasswordSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!ensurePolicyAccepted()) return
+    const cleanedEmail = validateEmailInput(email)
+    if (!cleanedEmail) return
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters long.')
+      return
+    }
+
+    try {
+      setLoading(true)
+      setError(null)
+      setInfoMessage(null)
+
+      const res = await fetch(`${getBackendUrl()}/api/auth/email-password/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanedEmail, password }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(data.detail || 'Sign in failed. Please check your credentials.')
+      }
+
+      if (data.requires_otp) {
+        setEmail(cleanedEmail)
+        setOtpPurpose((data.purpose as OtpPurpose) || 'set_password')
+        setOtpStepActive(true)
+        setOtpCode('')
+        setResendCooldown(30)
+        setInfoMessage(
+          data.message || `Verification OTP sent to ${cleanedEmail}. Enter it below to verify your email.`
+        )
+        return
+      }
+
+      if (!data.custom_token) {
+        throw new Error('Authentication token missing from server response.')
+      }
+
+      await loginWithCustomToken(data.custom_token)
+      markSignedUp()
+      if (onSuccess) onSuccess()
+    } catch (err: any) {
+      setError(err.message || 'Unable to sign in with email and password.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleVerifyOtpSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!ensurePolicyAccepted()) return
+    const cleanedEmail = validateEmailInput(email)
+    if (!cleanedEmail) return
+
+    const cleanOtp = otpCode.replace(/\D/g, '').trim()
+    if (cleanOtp.length !== 6) {
+      setError('Please enter the 6-digit OTP sent to your email.')
+      return
+    }
+
+    const passwordToSave =
+      otpPurpose === 'set_password'
+        ? password
+        : otpPurpose === 'reset_password' && newPassword
+        ? newPassword
+        : undefined
+
+    if (passwordToSave !== undefined && passwordToSave.length < 6) {
+      setError('Password must be at least 6 characters long.')
+      return
+    }
+
+    try {
+      setLoading(true)
+      setError(null)
+
+      const res = await fetch(`${getBackendUrl()}/api/auth/email-otp/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: cleanedEmail,
+          otp_code: cleanOtp,
+          ...(passwordToSave ? { password: passwordToSave } : {}),
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(data.detail || 'Invalid or expired OTP.')
+      }
+      if (!data.custom_token) {
+        throw new Error('Authentication token missing after OTP verification.')
+      }
+
+      await loginWithCustomToken(data.custom_token)
+      markSignedUp()
+      if (onSuccess) onSuccess()
+    } catch (err: any) {
+      setError(err.message || 'OTP verification failed.')
     } finally {
       setLoading(false)
     }
@@ -82,7 +273,7 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
               Welcome to JyotishaSutra AI
             </h2>
             <p className="text-xs sm:text-sm text-on-surface-variant max-w-xs mx-auto leading-relaxed">
-              Access your personalized horoscopes, Dasha timelines, & AI predictions instantly with your Google Account.
+              Sign in with your Email &amp; Password, verify via Email OTP, or continue in 1 click with Google.
             </p>
           </div>
 
@@ -91,6 +282,14 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
             <div className="p-3.5 bg-error-container/20 border border-error/30 text-error rounded-2xl text-xs flex items-center gap-2">
               <span className="material-symbols-outlined text-base shrink-0">error</span>
               <span className="leading-snug">{error}</span>
+            </div>
+          )}
+
+          {/* INFO / OTP SENT ALERT */}
+          {infoMessage && (
+            <div className="p-3.5 bg-primary/10 border border-primary/25 text-primary rounded-2xl text-xs flex items-center gap-2">
+              <span className="material-symbols-outlined text-base shrink-0">mark_email_read</span>
+              <span className="leading-snug font-medium">{infoMessage}</span>
             </div>
           )}
 
@@ -161,6 +360,272 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                 </label>
               )}
 
+              {/* EMAIL & PASSWORD / EMAIL OTP AUTH */}
+              {!otpStepActive ? (
+                <div className="space-y-3.5">
+                  {/* MODE SWITCHER */}
+                  <div
+                    role="tablist"
+                    aria-label="Email authentication method"
+                    className="grid grid-cols-2 p-1 rounded-2xl bg-surface-variant/50 border border-outline-variant/60"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={authMode === 'password'}
+                      onClick={() => {
+                        setAuthMode('password')
+                        setError(null)
+                      }}
+                      className={`py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                        authMode === 'password'
+                          ? 'bg-surface text-on-surface shadow-sm'
+                          : 'text-on-surface-variant hover:text-on-surface'
+                      }`}
+                    >
+                      Email &amp; Password
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={authMode === 'otp'}
+                      onClick={() => {
+                        setAuthMode('otp')
+                        setError(null)
+                      }}
+                      className={`py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                        authMode === 'otp'
+                          ? 'bg-surface text-on-surface shadow-sm'
+                          : 'text-on-surface-variant hover:text-on-surface'
+                      }`}
+                    >
+                      Email OTP
+                    </button>
+                  </div>
+
+                  {authMode === 'password' ? (
+                    <form onSubmit={handlePasswordSubmit} className="space-y-3">
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="login-email"
+                          className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant"
+                        >
+                          Username (Email)
+                        </label>
+                        <input
+                          id="login-email"
+                          type="email"
+                          autoComplete="username"
+                          required
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="name@example.com"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <label
+                            htmlFor="login-password"
+                            className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant"
+                          >
+                            Password
+                          </label>
+                          <button
+                            type="button"
+                            disabled={loading}
+                            onClick={() => requestEmailOtp('reset_password')}
+                            className="text-[11px] font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
+                          >
+                            Forgot / Verify via OTP
+                          </button>
+                        </div>
+                        <div className="relative">
+                          <input
+                            id="login-password"
+                            type={showPassword ? 'text' : 'password'}
+                            autoComplete="current-password"
+                            required
+                            minLength={6}
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            placeholder="Minimum 6 characters"
+                            className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-surface border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+                          />
+                          <button
+                            type="button"
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            onClick={() => setShowPassword((prev) => !prev)}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-on-surface-variant hover:text-on-surface cursor-pointer"
+                          >
+                            <span className="material-symbols-outlined text-lg">
+                              {showPassword ? 'visibility_off' : 'visibility'}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="w-full py-3.5 px-5 min-h-[48px] bg-primary hover:bg-primary/90 text-white font-bold text-sm rounded-2xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-[0.99]"
+                      >
+                        {loading ? (
+                          <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                        ) : (
+                          <span className="material-symbols-outlined text-lg">login</span>
+                        )}
+                        <span>{loading ? 'Signing In...' : 'Sign In with Email'}</span>
+                      </button>
+
+                      <p className="text-[11px] text-on-surface-variant/80 text-center leading-relaxed">
+                        First time with this email? We will send a 6-digit OTP to your inbox to verify it automatically.
+                      </p>
+                    </form>
+                  ) : (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        requestEmailOtp('login')
+                      }}
+                      className="space-y-3"
+                    >
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="otp-email"
+                          className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant"
+                        >
+                          Email Address
+                        </label>
+                        <input
+                          id="otp-email"
+                          type="email"
+                          autoComplete="email"
+                          required
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="name@example.com"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="w-full py-3.5 px-5 min-h-[48px] bg-primary hover:bg-primary/90 text-white font-bold text-sm rounded-2xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-[0.99]"
+                      >
+                        {loading ? (
+                          <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                        ) : (
+                          <span className="material-symbols-outlined text-lg">mail</span>
+                        )}
+                        <span>{loading ? 'Sending OTP...' : 'Send Verification OTP'}</span>
+                      </button>
+
+                      <p className="text-[11px] text-on-surface-variant/80 text-center leading-relaxed">
+                        A 6-digit verification code will be sent directly to your entered email.
+                      </p>
+                    </form>
+                  )}
+                </div>
+              ) : (
+                <form onSubmit={handleVerifyOtpSubmit} className="space-y-3.5 p-3.5 rounded-2xl bg-surface-variant/30 border border-outline-variant/60">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-on-surface-variant truncate">
+                      Code sent to <strong className="text-on-surface">{email}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOtpStepActive(false)
+                        setOtpCode('')
+                        setError(null)
+                        setInfoMessage(null)
+                      }}
+                      className="text-primary font-bold hover:underline shrink-0 cursor-pointer"
+                    >
+                      Change Email
+                    </button>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="login-otp-code"
+                      className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant"
+                    >
+                      6-Digit Email OTP
+                    </label>
+                    <input
+                      id="login-otp-code"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      required
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="••••••"
+                      className="w-full px-4 py-3 rounded-xl bg-surface border border-outline-variant text-center text-lg font-mono font-bold tracking-[0.45em] text-on-surface placeholder:text-on-surface-variant/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+                    />
+                  </div>
+
+                  {otpPurpose === 'reset_password' && (
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="login-new-password"
+                        className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant"
+                      >
+                        New Password (Optional)
+                      </label>
+                      <input
+                        id="login-new-password"
+                        type={showPassword ? 'text' : 'password'}
+                        minLength={6}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Set a new password (min 6 chars)"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between text-xs pt-0.5">
+                    <span className="text-on-surface-variant">Didn&apos;t receive it?</span>
+                    <button
+                      type="button"
+                      disabled={loading || resendCooldown > 0}
+                      onClick={() => requestEmailOtp(otpPurpose)}
+                      className="font-bold text-primary hover:underline disabled:opacity-50 disabled:no-underline cursor-pointer"
+                    >
+                      {resendCooldown > 0 ? `Resend OTP in ${resendCooldown}s` : 'Resend OTP'}
+                    </button>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full py-3.5 px-5 min-h-[48px] bg-primary hover:bg-primary/90 text-white font-bold text-sm rounded-2xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-[0.99]"
+                  >
+                    {loading ? (
+                      <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                    ) : (
+                      <span className="material-symbols-outlined text-lg">verified_user</span>
+                    )}
+                    <span>{loading ? 'Verifying...' : 'Verify OTP & Sign In'}</span>
+                  </button>
+                </form>
+              )}
+
+              {/* DIVIDER */}
+              <div className="relative flex items-center py-0.5">
+                <div className="flex-grow border-t border-outline-variant/60" />
+                <span className="px-3 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant/70">
+                  or
+                </span>
+                <div className="flex-grow border-t border-outline-variant/60" />
+              </div>
+
               {/* GOOGLE LOGIN BUTTON */}
               <button
                 type="button"
@@ -196,7 +661,7 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
               </button>
 
               <div className="text-center text-[11px] text-on-surface-variant/70 pt-1">
-                🔒 Fast, 1-Click Secure Authentication via Google OAuth
+                🔒 Secure Authentication via Email OTP, Password, or Google OAuth
               </div>
             </div>
           )}

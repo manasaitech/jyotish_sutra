@@ -57,6 +57,7 @@ scratch/
 backend/data/year2027_reports.json
 backend/data/year2027_alerts.json
 backend/data/year2027_guest_passes.json
+backend/data/email_otps.json
 hs_err_pid*.log
 replay_pid*.log
 

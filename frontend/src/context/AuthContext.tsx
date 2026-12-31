@@ -4,6 +4,7 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   signInWithEmailAndPassword,
+  signInWithCustomToken,
   createUserWithEmailAndPassword,
   updateProfile,
   signOut,
@@ -35,6 +36,7 @@ interface AuthContextType {
   token: string | null
   loginWithGoogle: () => Promise<AuthUser>
   loginWithEmail: (email: string, pass: string) => Promise<AuthUser>
+  loginWithCustomToken: (customToken: string) => Promise<AuthUser>
   registerWithEmail: (name: string, email: string, pass: string) => Promise<AuthUser>
   logout: () => Promise<void>
   getIdToken: () => Promise<string | null>
@@ -283,6 +285,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return mapped
   }
 
+  const loginWithCustomToken = async (customToken: string): Promise<AuthUser> => {
+    const result = await signInWithCustomToken(auth, customToken)
+    const mapped = await mapUser(result.user)
+    if (!mapped) throw new Error('Failed to extract user from verified email login')
+    setAuthUser(mapped)
+    return mapped
+  }
+
   const registerWithEmail = async (name: string, email: string, pass: string): Promise<AuthUser> => {
     const result = await createUserWithEmailAndPassword(auth, email, pass)
     if (name && result.user) {
@@ -364,6 +374,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         token,
         loginWithGoogle,
         loginWithEmail,
+        loginWithCustomToken,
         registerWithEmail,
         logout,
         getIdToken,

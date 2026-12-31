@@ -1,18 +1,41 @@
 import os
-from fastapi import APIRouter, Depends, HTTPException
+import re
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from typing import Dict, Any, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
-from sqlalchemy import text
+from sqlalchemy.orm.attributes import flag_modified
+from sqlalchemy import func, text
 from datetime import datetime
 
-from core.auth import require_current_user, verify_firebase_token
+from core.auth import auth as fb_auth, require_current_user, verify_firebase_token
 from core.constants import CURRENT_POLICY_VERSION
 from db import get_db
-from db.models.identity import User, UserPreference
+from db.models.identity import AuthProvider, User, UserPreference
 from db.models.authorization import Role, UserRole
 
+try:
+    from utils.email import send_login_otp_email
+    from utils.email_auth_store import (
+        create_email_otp_challenge,
+        hash_password,
+        normalize_email,
+        verify_email_otp_challenge,
+        verify_password_hash,
+    )
+except ImportError:
+    from backend.utils.email import send_login_otp_email
+    from backend.utils.email_auth_store import (
+        create_email_otp_challenge,
+        hash_password,
+        normalize_email,
+        verify_email_otp_challenge,
+        verify_password_hash,
+    )
+
 router = APIRouter()
+
+_EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 class TokenVerifyRequest(BaseModel):
     token: str
@@ -357,6 +380,288 @@ def agree_policy_endpoint(
         "success": True,
         "agreed_policy_version": CURRENT_POLICY_VERSION,
         "needs_policy_reacceptance": False
+    }
+
+
+class EmailOtpSendRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=255)
+    purpose: str = Field(default="login", max_length=32)
+
+
+class EmailOtpVerifyRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=255)
+    otp_code: str = Field(..., min_length=4, max_length=12)
+    password: Optional[str] = Field(default=None, max_length=128)
+    display_name: Optional[str] = Field(default=None, max_length=150)
+
+
+class EmailPasswordLoginRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=255)
+    password: str = Field(..., min_length=1, max_length=128)
+    display_name: Optional[str] = Field(default=None, max_length=150)
+
+
+def _validate_email_or_400(raw_email: str) -> str:
+    email = normalize_email(raw_email)
+    if not email or not _EMAIL_PATTERN.match(email):
+        raise HTTPException(status_code=400, detail="Please enter a valid email address.")
+    return email
+
+
+def _ensure_firebase_and_db_user(
+    db: Session,
+    email: str,
+    display_name: Optional[str] = None,
+    email_verified: bool = True,
+) -> tuple[str, User]:
+    clean_name = (display_name or "").strip() or email.split("@", 1)[0]
+    fb_user = None
+    try:
+        fb_user = fb_auth.get_user_by_email(email)
+        if email_verified and not getattr(fb_user, "email_verified", False):
+            fb_user = fb_auth.update_user(fb_user.uid, email_verified=True)
+    except Exception as exc:
+        if "NOT_FOUND" in type(exc).__name__.upper() or "not found" in str(exc).lower() or "UserNotFoundError" in type(exc).__name__:
+            fb_user = fb_auth.create_user(
+                email=email,
+                display_name=clean_name,
+                email_verified=email_verified,
+            )
+        else:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Unable to reach authentication service: {str(exc)}",
+            )
+
+    firebase_uid = fb_user.uid
+    user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
+    if not user:
+        user = db.query(User).filter(func.lower(User.email) == email).first()
+
+    if not user:
+        user = User(
+            firebase_uid=firebase_uid,
+            email=email,
+            display_name=clean_name,
+            email_verified=email_verified,
+            status="active",
+            last_login_at=datetime.utcnow(),
+        )
+        db.add(user)
+        db.flush()
+
+        prefs = UserPreference(
+            user_id=user.id,
+            custom_settings={
+                "agreed_policy_version": CURRENT_POLICY_VERSION,
+                "agreed_policy_at": datetime.utcnow().isoformat(),
+            },
+        )
+        db.add(prefs)
+
+        admin_email = os.environ.get("ADMIN_EMAIL", "anmol dixit091@gmail.com")
+        role_name = "admin" if email == admin_email.strip().lower() else "user"
+        role = db.query(Role).filter(Role.name == role_name).first()
+        if role:
+            db.add(UserRole(user_id=user.id, role_id=role.id, granted_by=user.id))
+
+        db.commit()
+        db.refresh(user)
+    else:
+        user.firebase_uid = firebase_uid
+        if email_verified and not user.email_verified:
+            user.email_verified = True
+        if not user.display_name:
+            user.display_name = clean_name
+        user.last_login_at = datetime.utcnow()
+        db.commit()
+        db.refresh(user)
+
+    return firebase_uid, user
+
+
+def _get_email_auth_provider(db: Session, email: str) -> Optional[AuthProvider]:
+    return (
+        db.query(AuthProvider)
+        .filter(
+            AuthProvider.provider == "email",
+            (func.lower(AuthProvider.provider_uid) == email)
+            | (func.lower(AuthProvider.provider_email) == email),
+        )
+        .first()
+    )
+
+
+def _upsert_email_password_provider(db: Session, user: User, email: str, password: str) -> None:
+    hashed = hash_password(password)
+    existing = _get_email_auth_provider(db, email)
+    now_iso = datetime.utcnow().isoformat()
+    if existing:
+        data = dict(existing.provider_data or {})
+        data["password_hash"] = hashed
+        data["email_verified"] = True
+        data["updated_at"] = now_iso
+        existing.provider_data = data
+        existing.provider_email = email
+        flag_modified(existing, "provider_data")
+    else:
+        db.add(
+            AuthProvider(
+                user_id=user.id,
+                provider="email",
+                provider_uid=email,
+                provider_email=email,
+                provider_data={
+                    "password_hash": hashed,
+                    "email_verified": True,
+                    "updated_at": now_iso,
+                },
+            )
+        )
+    db.commit()
+
+
+def _mint_custom_token(firebase_uid: str) -> str:
+    raw = fb_auth.create_custom_token(firebase_uid)
+    return raw.decode("utf-8") if isinstance(raw, bytes) else str(raw)
+
+
+@router.post("/auth/email-otp/send")
+def send_email_otp_endpoint(req: EmailOtpSendRequest, background_tasks: BackgroundTasks):
+    """Send a 6-digit OTP to a manually entered email address for verification/login."""
+    email = _validate_email_or_400(req.email)
+    purpose = (req.purpose or "login").strip().lower()
+    if purpose not in {"login", "set_password", "reset_password", "verify"}:
+        purpose = "login"
+
+    challenge = create_email_otp_challenge(email, purpose=purpose)
+    if not challenge.get("ok"):
+        retry_after = int(challenge.get("retry_after") or 30)
+        raise HTTPException(
+            status_code=429,
+            detail=f"OTP already sent. Please wait {retry_after}s before requesting a new code.",
+        )
+
+    background_tasks.add_task(send_login_otp_email, email, challenge["otp_code"], purpose)
+    return {
+        "success": True,
+        "email": email,
+        "purpose": purpose,
+        "expires_in_seconds": challenge["expires_in_seconds"],
+        "message": f"6-digit verification OTP sent to {email}.",
+    }
+
+
+@router.post("/auth/email-otp/verify")
+def verify_email_otp_endpoint(req: EmailOtpVerifyRequest, db: Session = Depends(get_db)):
+    """Verify 6-digit email OTP, optionally save password, and mint a Firebase custom token."""
+    email = _validate_email_or_400(req.email)
+    otp_code = (req.otp_code or "").strip()
+    if len(otp_code) != 6 or not otp_code.isdigit():
+        raise HTTPException(status_code=400, detail="Please enter the 6-digit verification OTP.")
+
+    if req.password is not None and req.password != "" and len(req.password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters long.")
+
+    res = verify_email_otp_challenge(email, otp_code)
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res.get("reason") or "Invalid verification code.")
+
+    firebase_uid, user = _ensure_firebase_and_db_user(
+        db,
+        email=email,
+        display_name=req.display_name,
+        email_verified=True,
+    )
+
+    if req.password:
+        _upsert_email_password_provider(db, user, email, req.password)
+    else:
+        existing = _get_email_auth_provider(db, email)
+        if existing:
+            data = dict(existing.provider_data or {})
+            if not data.get("email_verified"):
+                data["email_verified"] = True
+                data["updated_at"] = datetime.utcnow().isoformat()
+                existing.provider_data = data
+                flag_modified(existing, "provider_data")
+                db.commit()
+
+    custom_token = _mint_custom_token(firebase_uid)
+    return {
+        "success": True,
+        "custom_token": custom_token,
+        "email": email,
+        "email_verified": True,
+        "purpose": res.get("purpose", "login"),
+    }
+
+
+@router.post("/auth/email-password/login")
+def email_password_login_endpoint(
+    req: EmailPasswordLoginRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    """
+    Sign in with Email (username) + Password.
+    If the entered email has no password configured yet, automatically dispatches
+    a 6-digit verification OTP to that email to verify ownership and save the password.
+    """
+    email = _validate_email_or_400(req.email)
+    password = req.password or ""
+    if len(password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters long.")
+
+    provider_row = _get_email_auth_provider(db, email)
+    stored_hash = (provider_row.provider_data or {}).get("password_hash") if provider_row else None
+
+    if stored_hash:
+        if not verify_password_hash(password, stored_hash):
+            raise HTTPException(status_code=401, detail="Invalid email or password.")
+
+        provider_data = provider_row.provider_data or {}
+        if not provider_data.get("email_verified"):
+            challenge = create_email_otp_challenge(email, purpose="verify")
+            if challenge.get("ok"):
+                background_tasks.add_task(send_login_otp_email, email, challenge["otp_code"], "verify")
+            return {
+                "success": True,
+                "requires_otp": True,
+                "purpose": "verify",
+                "email": email,
+                "message": f"Please verify your email with the OTP sent to {email}.",
+            }
+
+        firebase_uid, _ = _ensure_firebase_and_db_user(
+            db,
+            email=email,
+            display_name=req.display_name,
+            email_verified=True,
+        )
+        custom_token = _mint_custom_token(firebase_uid)
+        return {
+            "success": True,
+            "requires_otp": False,
+            "custom_token": custom_token,
+            "email": email,
+        }
+
+    # Manually entered email with no email-password credential yet -> send OTP for verification
+    challenge = create_email_otp_challenge(email, purpose="set_password")
+    if challenge.get("ok"):
+        background_tasks.add_task(send_login_otp_email, email, challenge["otp_code"], "set_password")
+        msg = f"Verification OTP sent to {email}. Enter the code below to verify your email and sign in."
+    else:
+        retry_after = int(challenge.get("retry_after") or 30)
+        msg = f"A verification OTP was already sent to {email}. Check your inbox or wait {retry_after}s to resend."
+
+    return {
+        "success": True,
+        "requires_otp": True,
+        "purpose": "set_password",
+        "email": email,
+        "message": msg,
     }
 
 

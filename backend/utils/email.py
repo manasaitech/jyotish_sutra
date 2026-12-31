@@ -680,3 +680,103 @@ def send_year2027_direct_link_email(
     _send_single_email(safe_email, subject, html_content)
 
 
+def send_login_otp_email(to_email: str, otp_code: str, purpose: str = "login"):
+    """Send a 6-digit email verification OTP for JyotishaSutra AI login or password setup."""
+    safe_email = (to_email or "").strip()
+    if not safe_email or "@" not in safe_email:
+        return
+
+    action_label = (
+        "verify your email & set your password"
+        if purpose == "set_password"
+        else "sign in to JyotishaSutra AI"
+    )
+    subject = f"{otp_code} is your JyotishaSutra AI verification code"
+    html_content = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="utf-8">
+        <title>Email Verification OTP</title>
+        <style>
+            body {{
+                font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+                background-color: #FFFDF7;
+                color: #0F172A;
+                margin: 0;
+                padding: 0;
+            }}
+            .container {{
+                max-width: 520px;
+                margin: 32px auto;
+                background-color: #FFFFFF;
+                border-radius: 24px;
+                overflow: hidden;
+                box-shadow: 0 8px 30px rgba(37, 99, 235, 0.08);
+                border: 1px solid #D6E4F7;
+            }}
+            .header {{
+                background: linear-gradient(135deg, #EFF6FF, #DBEAFE);
+                padding: 28px 24px;
+                text-align: center;
+                border-bottom: 1px solid #D6E4F7;
+            }}
+            .header h1 {{
+                margin: 0;
+                font-size: 22px;
+                color: #1D4ED8;
+                font-weight: 800;
+            }}
+            .content {{
+                padding: 30px 26px;
+                line-height: 1.6;
+                text-align: center;
+            }}
+            .otp-box {{
+                display: inline-block;
+                margin: 18px 0;
+                padding: 14px 28px;
+                border-radius: 16px;
+                background-color: #EFF6FF;
+                border: 2px dashed #2563EB;
+                font-family: 'Courier New', Courier, monospace;
+                font-size: 30px;
+                font-weight: 800;
+                letter-spacing: 8px;
+                color: #1D4ED8;
+            }}
+            .footer {{
+                background-color: #F8FAFC;
+                padding: 16px 24px;
+                text-align: center;
+                font-size: 12px;
+                color: #64748B;
+                border-top: 1px solid #E2E8F0;
+            }}
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="header">
+                <img src="https://jyotishasutra.com/logo-blue.png" alt="JyotishaSutra AI" style="width: 48px; height: 48px; border-radius: 12px; margin-bottom: 10px; object-fit: contain;">
+                <h1>JyotishaSutra AI Verification</h1>
+            </div>
+            <div class="content">
+                <p style="margin-top: 0; font-size: 15px; color: #334155;">
+                    Use the one-time verification code below to {action_label}:
+                </p>
+                <div class="otp-box">{otp_code}</div>
+                <p style="font-size: 12px; color: #64748B; margin-bottom: 0;">
+                    This code expires in <strong>10 minutes</strong>. Do not share it with anyone.
+                </p>
+            </div>
+            <div class="footer">
+                If you did not request this code, you can safely ignore this email.
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+    _send_single_email(safe_email, subject, html_content)
+
+
