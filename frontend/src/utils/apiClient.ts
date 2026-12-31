@@ -4,8 +4,13 @@ export async function getAuthHeader(): Promise<Record<string, string>> {
   const currentUser = auth.currentUser
   if (currentUser) {
     try {
-      const token = await currentUser.getIdToken()
-      return { Authorization: `Bearer ${token}` }
+      const token = await Promise.race<string | null>([
+        currentUser.getIdToken(),
+        new Promise((resolve) => window.setTimeout(() => resolve(null), 6000)),
+      ])
+      if (token) {
+        return { Authorization: `Bearer ${token}` }
+      }
     } catch (e) {
       console.warn('Failed to get Firebase ID token:', e)
     }

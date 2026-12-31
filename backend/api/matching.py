@@ -2,10 +2,11 @@
 Kundli Matching (Gun Milan) API Router.
 """
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 import pytz
 from fastapi import APIRouter, HTTPException
-from models.request import KundliMatchRequest, PersonMatchInput
+from models.request import KundliMatchAiReportRequest, KundliMatchRequest, PersonMatchInput
 from services.astrology.horoscope import calculate_matching_horoscope_data
 from services.astrology.kundli_matching import calculate_kundli_matching
 from services.prompts.matching_prompt import MATCHING_SYSTEM_PROMPT, format_matching_context
@@ -114,11 +115,38 @@ def resolve_person_chart(person: PersonMatchInput) -> tuple:
     return chart_data, name
 
 
+def _generate_matching_ai_report(match_result: dict) -> str:
+    """Generate narrative AI compatibility report from an already-computed match_result."""
+    name_a = match_result.get("person_a_name") or "Partner A"
+    name_b = match_result.get("person_b_name") or "Partner B"
+    context_text = format_matching_context(match_result)
+    user_prompt = f"Please provide a comprehensive Vedic Kundli Matching report for {name_a} and {name_b}:\n\n{context_text}"
+
+    client = LLMFactory.get_client()
+    from utils.trust_note import append_trust_note
+
+    try:
+        ai_report = client.generate(MATCHING_SYSTEM_PROMPT, user_prompt, max_tokens=4000)
+        return append_trust_note(ai_report)
+    except Exception as llm_err:
+        print(f"[Matching API] LLM Generation warning: {llm_err}")
+        ai_report = (
+            f"### 💖 Kundli Compatibility Summary\n\n"
+            f"Overall Ashtakoota Score: **{match_result.get('ashtakoota', {}).get('total_score')}/36 Gunas** "
+            f"({match_result.get('ashtakoota', {}).get('verdict')}).\n\n"
+            f"{match_result.get('ashtakoota', {}).get('recommendation')}"
+        )
+        return append_trust_note(ai_report)
+
+
 @router.post("/match-kundli")
 def match_kundli(req: KundliMatchRequest):
     try:
-        chart_a, name_a = resolve_person_chart(req.person_a)
-        chart_b, name_b = resolve_person_chart(req.person_b)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            fut_a = pool.submit(resolve_person_chart, req.person_a)
+            fut_b = pool.submit(resolve_person_chart, req.person_b)
+            chart_a, name_a = fut_a.result()
+            chart_b, name_b = fut_b.result()
 
         if not chart_a or not chart_b:
             raise HTTPException(status_code=400, detail="Could not calculate birth chart for one or both partners.")
@@ -126,26 +154,48 @@ def match_kundli(req: KundliMatchRequest):
         # Run 10-point Kundli Matching engine
         match_result = calculate_kundli_matching(chart_a, chart_b, name_a, name_b)
 
-        # Generate AI Compatibility Report
-        context_text = format_matching_context(match_result)
-        user_prompt = f"Please provide a comprehensive Vedic Kundli Matching report for {name_a} and {name_b}:\n\n{context_text}"
-
-        client = LLMFactory.get_client()
-        from utils.trust_note import append_trust_note
-
-        try:
-            ai_report = client.generate(MATCHING_SYSTEM_PROMPT, user_prompt, max_tokens=4000)
-            ai_report = append_trust_note(ai_report)
-        except Exception as llm_err:
-            print(f"[Matching API] LLM Generation warning: {llm_err}")
-            ai_report = f"### 💖 Kundli Compatibility Summary\n\nOverall Ashtakoota Score: **{match_result.get('ashtakoota', {}).get('total_score')}/36 Gunas** ({match_result.get('ashtakoota', {}).get('verdict')}).\n\n{match_result.get('ashtakoota', {}).get('recommendation')}"
-            ai_report = append_trust_note(ai_report)
+        ai_report = _generate_matching_ai_report(match_result) if req.include_ai_report else None
 
         return {
             "success": True,
             "matching": match_result,
             "ai_report": ai_report,
         }
+    except HTTPException:
+        raise
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/match-kundli/ai-report")
+def generate_match_ai_report(req: KundliMatchAiReportRequest):
+    """Generate the AI Master Compatibility Report on demand when the user clicks the button."""
+    try:
+        match_result = req.matching
+        if not isinstance(match_result, dict) or not match_result.get("ashtakoota"):
+            if not req.person_a or not req.person_b:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Either computed matching data or both person_a and person_b details are required.",
+                )
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                fut_a = pool.submit(resolve_person_chart, req.person_a)
+                fut_b = pool.submit(resolve_person_chart, req.person_b)
+                chart_a, name_a = fut_a.result()
+                chart_b, name_b = fut_b.result()
+            if not chart_a or not chart_b:
+                raise HTTPException(status_code=400, detail="Could not calculate birth chart for one or both partners.")
+            match_result = calculate_kundli_matching(chart_a, chart_b, name_a, name_b)
+
+        ai_report = _generate_matching_ai_report(match_result)
+        return {
+            "success": True,
+            "ai_report": ai_report,
+        }
+    except HTTPException:
+        raise
     except Exception as e:
         import traceback
         traceback.print_exc()

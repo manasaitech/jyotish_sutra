@@ -20,3 +20,5 @@ razorpay>=1.4.0
 qrcode>=7.4.2
 Pillow>=10.0.0
 python-multipart>=0.0.6
+reportlab>=4.0.0
+fonttools>=4.40.0

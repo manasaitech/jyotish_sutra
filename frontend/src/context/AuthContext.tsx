@@ -10,7 +10,8 @@ import {
   onAuthStateChanged,
 } from 'firebase/auth'
 import { auth } from '../firebase/firebase'
-import { setCurrentTier } from '../utils/subscriptionManager'
+import { setCurrentTier, setYear2027PassUnlocked } from '../utils/subscriptionManager'
+import { type SubscriptionTier } from '../config/subscriptionConfig'
 import { PolicyUpdateModal } from '../components/auth/PolicyUpdateModal'
 import { authenticatedFetch } from '../utils/apiClient'
 import { clearMatchingCaches } from '../utils/matchingCache'
@@ -21,6 +22,8 @@ export interface AuthUser {
   displayName: string | null
   photoURL: string | null
   token: string | null
+  subscriptionTier?: SubscriptionTier
+  year2027Unlocked?: boolean
   predictionRequestsUsed?: number
   needsPolicyReacceptance?: boolean
 }
@@ -37,6 +40,7 @@ interface AuthContextType {
   getIdToken: () => Promise<string | null>
   updateAccountProfile: (name: string) => Promise<void>
   updatePredictionCount: (count: number) => void
+  grantYear2027Access: () => void
   agreeToLatestPolicy: () => Promise<void>
 }
 
@@ -65,19 +69,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
           ? 'http://localhost:8000'
           : 'https://jyotishasutrabackend.onrender.com')
-      const res = await fetch(`${backendUrl}/api/auth/verify`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ token: idToken }),
-      })
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}))
-        const errMsg = errJson.detail || res.statusText || 'Unknown error'
-        throw new Error(`Database synchronization failed: ${errMsg}`)
+      const controller = new AbortController()
+      const abortId = window.setTimeout(() => controller.abort(), 8000)
+      try {
+        const res = await fetch(`${backendUrl}/api/auth/verify`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ token: idToken }),
+          signal: controller.signal,
+        })
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => ({}))
+          const errMsg = errJson.detail || res.statusText || 'Unknown error'
+          throw new Error(`Database synchronization failed: ${errMsg}`)
+        }
+        return res.json()
+      } finally {
+        window.clearTimeout(abortId)
       }
-      return res.json()
     })()
 
     syncCache[idToken] = promise
@@ -94,13 +105,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const mapUser = async (user: User | null): Promise<AuthUser | null> => {
     if (!user) return null
-    const idToken = await user.getIdToken()
+    const idToken = await Promise.race<string>([
+      user.getIdToken(),
+      new Promise((_, reject) =>
+        window.setTimeout(() => reject(new Error('Firebase token retrieval timed out')), 8000)
+      ),
+    ])
     let syncResult: any = null
     try {
       syncResult = await syncWithPostgreSQL(idToken)
       if (syncResult && syncResult.db_user && syncResult.db_user.subscription_tier) {
         const dbUser = syncResult.db_user
         setCurrentTier(dbUser.subscription_tier)
+        const isPaid = dbUser.subscription_tier === 'standard' || dbUser.subscription_tier === 'pro'
+        setYear2027PassUnlocked(Boolean(dbUser.year_2027_unlocked) || isPaid)
         
         // Handle Downgrade Detection on Load / Refresh
         const hadProTrial = localStorage.getItem('astro_had_pro_trial')
@@ -131,12 +149,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     setToken(idToken)
+    const subTier = (syncResult?.db_user?.subscription_tier as SubscriptionTier) || 'free'
+    const isPaid = subTier === 'standard' || subTier === 'pro'
     return {
       uid: user.uid,
       email: user.email,
       displayName: user.displayName || user.email?.split('@')[0] || 'Seeker',
       photoURL: user.photoURL,
       token: idToken,
+      subscriptionTier: subTier,
+      year2027Unlocked: Boolean(syncResult?.db_user?.year_2027_unlocked) || isPaid,
       predictionRequestsUsed: syncResult?.db_user?.prediction_requests_used || 0,
       needsPolicyReacceptance: syncResult?.db_user?.needs_policy_reacceptance || false,
     }
@@ -178,16 +200,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }, 2000)
 
-    // Safety timeout for logged-in users (slow network / cold backend): 30 seconds
+    // Safety timeout for logged-in users (slow network / cold backend): 12 seconds
     const sessionTimeoutId = setTimeout(() => {
       const hasSession = localStorage.getItem('astro_is_logged_in') === 'true'
       if (!unsubscribed && hasSession) {
         console.warn('Session restore timed out')
-        localStorage.removeItem('astro_is_logged_in')
-        clearMatchingCaches()
         setLoading(false)
       }
-    }, 30000)
+    }, 12000)
 
     try {
       if (auth && typeof auth === 'object') {
@@ -195,21 +215,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           auth,
           async (currUser) => {
             clearTimeout(timeoutId)
-            clearTimeout(sessionTimeoutId)
             setFirebaseUser(currUser)
-            if (currUser) {
-              try {
-                const mapped = await mapUser(currUser)
-                setAuthUser(mapped)
-              } catch (e) {
-                console.warn('User mapping warning:', e)
+            try {
+              if (currUser) {
+                try {
+                  const mapped = await mapUser(currUser)
+                  if (!unsubscribed) setAuthUser(mapped)
+                } catch (e) {
+                  console.warn('User mapping warning:', e)
+                }
+              } else {
+                if (!unsubscribed) {
+                  setAuthUser(null)
+                  setToken(null)
+                }
+                setCurrentTier('free')
+                setYear2027PassUnlocked(false)
+                localStorage.removeItem('astro_is_logged_in')
               }
-            } else {
-              setAuthUser(null)
-              setToken(null)
-              localStorage.removeItem('astro_is_logged_in')
+            } finally {
+              clearTimeout(sessionTimeoutId)
+              if (!unsubscribed) setLoading(false)
             }
-            setLoading(false)
           },
           (err) => {
             console.error('Auth state error:', err)
@@ -271,6 +298,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await signOut(auth)
     setAuthUser(null)
     setToken(null)
+    setCurrentTier('free')
+    setYear2027PassUnlocked(false)
     localStorage.removeItem('astro_is_logged_in')
     clearMatchingCaches()
   }
@@ -296,6 +325,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const updatePredictionCount = (count: number) => {
     setAuthUser((prev) => prev ? { ...prev, predictionRequestsUsed: count } : null)
+  }
+
+  const grantYear2027Access = () => {
+    setYear2027PassUnlocked(true)
+    setAuthUser((prev) => prev ? { ...prev, year2027Unlocked: true } : null)
   }
 
   const agreeToLatestPolicy = async (): Promise<void> => {
@@ -335,6 +369,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         getIdToken,
         updateAccountProfile,
         updatePredictionCount,
+        grantYear2027Access,
         agreeToLatestPolicy,
       }}
     >

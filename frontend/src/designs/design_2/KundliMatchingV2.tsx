@@ -27,6 +27,8 @@ interface KundliMatchingV2Props {
   loading: boolean
   matchResult: any
   aiReport: string
+  loadingAiReport?: boolean
+  onGenerateAiReport?: () => void
   renderPlaceField: (side: 'a' | 'b') => ReactNode
 }
 
@@ -113,6 +115,8 @@ export default function KundliMatchingV2({
   loading,
   matchResult,
   aiReport,
+  loadingAiReport = false,
+  onGenerateAiReport,
   renderPlaceField,
 }: KundliMatchingV2Props) {
   const [selectedKootaKey, setSelectedKootaKey] = useState<string | null>(null)
@@ -829,7 +833,7 @@ export default function KundliMatchingV2({
                     text={
                       matchResult.ashtakoota?.recommendation ||
                       matchResult.marriage_timing ||
-                      'Click Full AI Report below for detailed planetary synthesis and marriage timing.'
+                      'Generate the AI Compatibility Report below for detailed planetary synthesis and marriage timing.'
                     }
                     max={155}
                     title="Ashtakoota Synthesis & Timing"
@@ -838,16 +842,32 @@ export default function KundliMatchingV2({
                     fullMarkdown={aiReport || matchResult.ashtakoota?.recommendation || matchResult.marriage_timing || undefined}
                   />
                 </p>
-                {(aiReport || matchResult.marriage_timing) && (
-                  <button
-                    type="button"
-                    onClick={() => setShowReportModal(true)}
-                    className="text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
-                    style={{ color: 'var(--d2-coral-deep)' }}
-                  >
-                    <span>Read Full AI Report &amp; Timing →</span>
-                  </button>
-                )}
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {!aiReport && onGenerateAiReport && (
+                    <button
+                      type="button"
+                      onClick={onGenerateAiReport}
+                      disabled={loadingAiReport}
+                      className="px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-opacity disabled:opacity-60 disabled:cursor-not-allowed"
+                      style={{
+                        backgroundColor: 'var(--d2-coral-deep)',
+                        color: '#FFFFFF',
+                      }}
+                    >
+                      <span>{loadingAiReport ? 'Generating AI Report…' : 'Generate AI Compatibility Report'}</span>
+                    </button>
+                  )}
+                  {(aiReport || matchResult.marriage_timing) && (
+                    <button
+                      type="button"
+                      onClick={() => setShowReportModal(true)}
+                      className="text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                      style={{ color: 'var(--d2-coral-deep)' }}
+                    >
+                      <span>{aiReport ? 'Read Full AI Report & Timing →' : 'View Timing & Dosha Details →'}</span>
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -1024,10 +1044,41 @@ export default function KundliMatchingV2({
                 </div>
               </div>
 
-              {aiReport && (
+              {aiReport ? (
                 <div className="markdown-container text-sm leading-relaxed" style={{ color: 'var(--d2-text-main)' }}>
                   <ReactMarkdown>{aiReport}</ReactMarkdown>
                 </div>
+              ) : (
+                onGenerateAiReport && (
+                  <div
+                    className="rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                    style={{
+                      backgroundColor: 'var(--d2-bg-elevated, var(--d2-bg-page))',
+                      border: '1px solid var(--d2-border-subtle)',
+                    }}
+                  >
+                    <div>
+                      <p className="text-sm font-bold" style={{ color: 'var(--d2-text-main)' }}>
+                        Detailed AI Compatibility Report
+                      </p>
+                      <p className="text-xs" style={{ color: 'var(--d2-text-secondary)' }}>
+                        Generated only when requested to keep Ashtakoota matching instant.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onGenerateAiReport}
+                      disabled={loadingAiReport}
+                      className="px-4 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                      style={{
+                        backgroundColor: 'var(--d2-coral-deep)',
+                        color: '#FFFFFF',
+                      }}
+                    >
+                      {loadingAiReport ? 'Generating AI Report…' : 'Generate AI Compatibility Report'}
+                    </button>
+                  </div>
+                )
               )}
             </div>
           </div>

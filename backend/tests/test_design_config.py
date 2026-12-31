@@ -28,7 +28,7 @@ class DesignConfigTests(unittest.TestCase):
         self.override_patcher.stop()
         app.dependency_overrides.clear()
 
-    def test_get_design_falls_back_to_design_1_on_missing_or_db_error(self):
+    def test_get_design_falls_back_to_default_on_missing_or_db_error(self):
         broken_db = MagicMock()
         broken_db.query.side_effect = RuntimeError("DB unavailable")
         app.dependency_overrides[get_db] = lambda: broken_db
@@ -36,7 +36,7 @@ class DesignConfigTests(unittest.TestCase):
         res = self.client.get("/api/config/design")
         self.assertEqual(res.status_code, 200)
         data = res.json()
-        self.assertEqual(data["active_design"], "design_1")
+        self.assertEqual(data["active_design"], "design_2")
         self.assertFalse(data["is_preview"])
         self.assertFalse(data["is_admin"])
 
@@ -56,7 +56,7 @@ class DesignConfigTests(unittest.TestCase):
         setting.value = "design_999"
         res_invalid = self.client.get("/api/config/design")
         self.assertEqual(res_invalid.status_code, 200)
-        self.assertEqual(res_invalid.json()["active_design"], "design_1")
+        self.assertEqual(res_invalid.json()["active_design"], "design_2")
 
     def test_normal_user_cannot_override_via_preview_query(self):
         setting = MagicMock()

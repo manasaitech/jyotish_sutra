@@ -3,8 +3,9 @@ import { BrowserRouter, Routes, Route, useNavigate, useLocation, Link, Navigate 
 import ChatPage from './pages/ChatPage'
 import LoginPage from './pages/LoginPage'
 import LandingPage from './pages/LandingPage'
-import { isAdminEmail, isBentoDesign } from './designs/registry'
+import { getBrandLogoSrc, isAdminEmail, isBentoDesign } from './designs/registry'
 import PricingPage from './pages/PricingPage'
+import KnowYour2027Page from './pages/KnowYour2027Page'
 import ContactPage from './pages/ContactPage'
 import PrivacyPage from './pages/PrivacyPage'
 import TermsPage from './pages/TermsPage'
@@ -61,8 +62,19 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
   const [isExpertModalOpen, setIsExpertModalOpen] = useState(false)
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false)
   const [activeHomeSection, setActiveHomeSection] = useState<'home' | 'features' | 'testimonials'>('home')
+  const [isNavScrolled, setIsNavScrolled] = useState(false)
   const moreMenuRef = useRef<HTMLDivElement>(null)
   const isDesign2 = isBentoDesign(activeDesign)
+
+  useEffect(() => {
+    const onScroll = () => {
+      const next = window.scrollY > 8
+      setIsNavScrolled((prev) => (prev === next ? prev : next))
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   // Scroll to top whenever the route changes and close More menu
   useEffect(() => {
@@ -130,7 +142,9 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div
-      className="min-h-screen font-sans text-on-background selection:bg-primary-fixed selection:text-primary overflow-x-hidden flex flex-col"
+      className={`min-h-screen font-sans text-on-background selection:bg-primary-fixed selection:text-primary ${
+        isDesign2 ? 'overflow-x-clip' : 'overflow-x-hidden'
+      } flex flex-col`}
       style={{
         backgroundImage:
           'radial-gradient(circle at 2px 2px, rgba(137, 115, 101, 0.05) 1px, transparent 0)',
@@ -142,11 +156,18 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
       <WebinarBannerStrip />
 
       {/* ══════════════ TOP NAVIGATION BAR ══════════════ */}
-      <nav className="sticky top-0 w-full z-50 backdrop-blur-md border-b border-outline-variant/60 bg-background/90">
+      <nav
+        data-scrolled={isNavScrolled}
+        className={
+          isDesign2
+            ? 'd2-public-nav sticky top-0 w-full z-50 border-b'
+            : 'sticky top-0 w-full z-50 backdrop-blur-md border-b border-outline-variant/60 bg-background/90'
+        }
+      >
         <div
           className={`flex justify-between items-center px-2.5 sm:px-6 ${
-            isDesign2 ? 'md:px-6 xl:px-10 gap-2 lg:gap-4' : 'md:px-10'
-          } py-2.5 sm:py-3.5 max-w-7xl mx-auto`}
+            isDesign2 ? 'md:px-6 xl:px-10 gap-2 lg:gap-4 py-2 sm:py-2.5' : 'md:px-10 py-2.5 sm:py-3.5'
+          } max-w-7xl mx-auto`}
         >
 
           {/* Logo */}
@@ -157,7 +178,13 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
               isDesign2 ? 'xl:text-2xl' : 'md:text-2xl'
             } text-primary font-bold italic tracking-tight cursor-pointer no-underline whitespace-nowrap shrink-0 mr-1 sm:mr-0`}
           >
-            <img src="/logo.png" alt="JyotishaSutra AI Logo" className="w-7 h-7 sm:w-8 sm:h-8 object-contain rounded-xl shrink-0 animate-fade-in" />
+            <img
+              src={getBrandLogoSrc(activeDesign)}
+              alt="JyotishaSutra AI Logo"
+              className={`${
+                isDesign2 ? 'w-9 h-9 sm:w-10 sm:h-10' : 'w-7 h-7 sm:w-8 sm:h-8'
+              } object-contain rounded-xl shrink-0 animate-fade-in`}
+            />
             <span>JyotishaSutra AI</span>
           </Link>
 
@@ -212,6 +239,7 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
               <div className="relative" ref={moreMenuRef}>
                 {(() => {
                   const isMoreRoute =
+                    location.pathname === '/2027' ||
                     location.pathname === '/pricing' ||
                     location.pathname === '/contact' ||
                     location.pathname.startsWith('/blogs')
@@ -242,9 +270,10 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
                 {isMoreMenuOpen && (
                   <div
                     role="menu"
-                    className="absolute right-0 top-full mt-2 w-44 rounded-2xl border border-outline-variant bg-surface p-1.5 shadow-lg z-50 flex flex-col gap-0.5"
+                    className="absolute right-0 top-full mt-2 w-48 rounded-2xl border border-outline-variant bg-surface p-1.5 shadow-lg z-50 flex flex-col gap-0.5"
                   >
                     {[
+                      { label: '2027 Horoscope', to: '/2027', active: location.pathname === '/2027' },
                       { label: 'Pricing', to: '/pricing', active: location.pathname === '/pricing' },
                       { label: 'Contact', to: '/contact', active: location.pathname === '/contact' },
                       { label: 'Blog', to: '/blogs', active: location.pathname.startsWith('/blogs') },
@@ -302,6 +331,7 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
               >
                 Testimonials
               </a>
+              {navLink('2027 Report', '/2027')}
               {navLink('Pricing', '/pricing')}
               {navLink('Contact', '/contact')}
               {navLink('Blog', '/blogs')}
@@ -313,7 +343,9 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
             {/* Talk to Expert Button */}
             <button
               onClick={() => setIsExpertModalOpen(true)}
-              className="flex items-center justify-center gap-1 px-2.5 lg:px-3 xl:px-3.5 py-1.5 lg:py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-[11px] lg:text-xs tracking-wider uppercase shadow-md transition-all cursor-pointer border border-amber-300 shrink-0"
+              className={`flex items-center justify-center gap-1 px-2.5 lg:px-3 xl:px-3.5 py-1.5 lg:py-2 ${
+                isDesign2 ? 'rounded-full' : 'rounded-xl'
+              } bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-[11px] lg:text-xs tracking-wider uppercase shadow-md transition-all cursor-pointer border border-amber-300 shrink-0`}
               title="Talk to Expert"
             >
               <span className="material-symbols-outlined text-sm sm:text-base" style={{ fontVariationSettings: "'FILL' 1" }}>
@@ -328,7 +360,9 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
                 {isAdminEmail(user.email) && (
                   <button
                     onClick={() => navigate('/admin/campaigns')}
-                    className="text-amber-600 border border-amber-500/40 hover:bg-amber-500/10 px-2.5 lg:px-4 py-1.5 lg:py-2.5 text-[11px] lg:text-xs font-extrabold tracking-wider uppercase transition-all cursor-pointer rounded-xl whitespace-nowrap flex items-center gap-1.5"
+                    className={`text-amber-600 border border-amber-500/40 hover:bg-amber-500/10 px-2.5 lg:px-4 py-1.5 lg:py-2.5 text-[11px] lg:text-xs font-extrabold tracking-wider uppercase transition-all cursor-pointer ${
+                      isDesign2 ? 'rounded-full' : 'rounded-xl'
+                    } whitespace-nowrap flex items-center gap-1.5`}
                   >
                     <span className="material-symbols-outlined text-sm sm:text-base">settings_suggest</span>
                     <span>Admin</span>
@@ -336,14 +370,18 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
                 )}
                 <button
                   onClick={handleGoDashboard}
-                  className="bg-primary text-white px-2.5 lg:px-4 py-1.5 lg:py-2.5 text-[11px] lg:text-xs font-semibold tracking-wider uppercase hover:bg-primary-container transition-all cursor-pointer shadow-md flex items-center gap-1.5 rounded-xl whitespace-nowrap"
+                  className={`bg-primary text-white px-2.5 lg:px-4 py-1.5 lg:py-2.5 text-[11px] lg:text-xs font-semibold tracking-wider uppercase hover:bg-primary-container transition-all cursor-pointer shadow-md flex items-center gap-1.5 ${
+                    isDesign2 ? 'rounded-full' : 'rounded-xl'
+                  } whitespace-nowrap`}
                 >
                   <span className="material-symbols-outlined text-sm sm:text-base hidden xs:inline">dashboard</span>
                   <span>Dashboard</span>
                 </button>
                 <button
                   onClick={handleSignOut}
-                  className="text-on-surface-variant hover:text-rose-600 border border-outline-variant hover:border-rose-300 px-2 lg:px-3 py-1.5 lg:py-2.5 text-[11px] lg:text-xs font-medium tracking-wider uppercase transition-all cursor-pointer bg-transparent rounded-xl whitespace-nowrap"
+                  className={`text-on-surface-variant hover:text-rose-600 border border-outline-variant hover:border-rose-300 px-2 lg:px-3 py-1.5 lg:py-2.5 text-[11px] lg:text-xs font-medium tracking-wider uppercase transition-all cursor-pointer bg-transparent ${
+                    isDesign2 ? 'rounded-full' : 'rounded-xl'
+                  } whitespace-nowrap`}
                   title="Sign Out"
                 >
                   Sign Out
@@ -353,13 +391,17 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
               <>
                 <button
                   onClick={handleSignIn}
-                  className="text-primary border border-primary/45 hover:bg-primary-fixed/30 px-2.5 lg:px-4 py-1.5 lg:py-2.5 text-[11px] lg:text-xs font-semibold tracking-wider uppercase transition-all cursor-pointer bg-transparent rounded-xl whitespace-nowrap"
+                  className={`text-primary border border-primary/45 hover:bg-primary-fixed/30 px-2.5 lg:px-4 py-1.5 lg:py-2.5 text-[11px] lg:text-xs font-semibold tracking-wider uppercase transition-all cursor-pointer bg-transparent ${
+                    isDesign2 ? 'rounded-full' : 'rounded-xl'
+                  } whitespace-nowrap`}
                 >
                   Sign In
                 </button>
                 <button
                   onClick={handleSignIn}
-                  className="bg-primary text-white px-3 lg:px-5 py-1.5 lg:py-2.5 text-[11px] lg:text-xs font-semibold tracking-wider uppercase hover:bg-primary-container transition-all cursor-pointer shadow-md rounded-xl whitespace-nowrap"
+                  className={`bg-primary text-white px-3 lg:px-5 py-1.5 lg:py-2.5 text-[11px] lg:text-xs font-semibold tracking-wider uppercase hover:bg-primary-container transition-all cursor-pointer shadow-md ${
+                    isDesign2 ? 'rounded-full' : 'rounded-xl'
+                  } whitespace-nowrap`}
                   style={{ boxShadow: '2px 2px 0px rgba(137, 115, 101, 0.1)' }}
                 >
                   Get Started
@@ -468,6 +510,18 @@ function AppRoutes() {
             <LandingPage onGetStarted={() => navigate('/login')} />
           </PublicLayout>
         }
+      />
+      <Route
+        path="/2027"
+        element={
+          <PublicLayout>
+            <KnowYour2027Page />
+          </PublicLayout>
+        }
+      />
+      <Route
+        path="/know-your-2027"
+        element={<Navigate to="/2027" replace />}
       />
       <Route
         path="/pricing"

@@ -28,6 +28,7 @@ from api.campaign import router as campaign_router
 from api.webinar import router as webinar_router
 from api.prediction_history import router as prediction_history_router
 from api.design_config import router as design_config_router, ensure_system_settings_table
+from api.year_2027 import router as year_2027_router
 
 IS_PRODUCTION = os.getenv("ENV") == "production"
 
@@ -97,6 +98,7 @@ app.include_router(campaign_router, prefix="/api", tags=["Campaigns & Promotions
 app.include_router(webinar_router, prefix="/api", tags=["Webinar & Masterclass"])
 app.include_router(prediction_history_router, prefix="/api", tags=["Prediction History"])
 app.include_router(design_config_router, prefix="/api", tags=["Design Configuration"])
+app.include_router(year_2027_router, prefix="/api", tags=["Know Your Year 2027"])
 
 from fastapi.staticfiles import StaticFiles
 # Mount static directory for uploaded screenshots fallback

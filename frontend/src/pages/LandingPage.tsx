@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import HeroKundliChart from '../components/landing/HeroKundliChart'
 import GocharaOrbits from '../components/landing/GocharaOrbits'
 import usePageSEO from '../hooks/usePageSEO'
@@ -124,6 +125,22 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
                 >
                   Philosophy
                 </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link
+                  to="/2027"
+                  className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-primary hover:underline no-underline w-fit"
+                >
+                  <span className="material-symbols-outlined text-base">auto_awesome</span>
+                  <span>Know Your Year: Aapka 2027 Kaisa Rahega (₹89 · Free for Paid) →</span>
+                </Link>
+                <Link
+                  to="/2027?sample=1"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full hover:bg-emerald-100 no-underline"
+                >
+                  <span className="material-symbols-outlined text-xs">visibility</span>
+                  <span>Free Sample Report</span>
+                </Link>
               </div>
             </div>
 

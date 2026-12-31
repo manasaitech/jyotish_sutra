@@ -41,12 +41,18 @@ export default function Footer() {
         </div>
 
         {/* Quick links */}
-        <div className="flex flex-wrap justify-center gap-5 sm:gap-8">
+        <div className="flex flex-wrap justify-center gap-4 sm:gap-6">
           <Link
             to={user ? '/dashboard' : '/'}
             className="text-on-surface-variant hover:text-primary transition-colors text-[11px] sm:text-xs tracking-[0.12em] uppercase no-underline font-semibold"
           >
             {user ? 'Dashboard' : 'Home'}
+          </Link>
+          <Link
+            to="/2027"
+            className="text-on-surface-variant hover:text-primary transition-colors text-[11px] sm:text-xs tracking-[0.12em] uppercase no-underline font-semibold"
+          >
+            2027 Report
           </Link>
           <Link
             to="/pricing"

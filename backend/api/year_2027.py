@@ -1,0 +1,576 @@
+"""
+API Router for "Know Your Year: Aapka 2027 Kaisa Rahega".
+
+Endpoints:
+  - GET  /api/year-2027/places            : City / Pincode autocomplete with lat, lon, timezone
+  - POST /api/year-2027/report            : Generate personalized 2027 Vedic Annual Report JSON
+  - POST /api/year-2027/subscribe-alerts  : Monthly alert opt-in (WhatsApp / Email)
+"""
+
+from __future__ import annotations
+
+import datetime
+import json
+import os
+import re
+import threading
+import uuid
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import requests
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from api.auth import consume_year_2027_credit, get_year_2027_credit_state, has_year_2027_entitlement
+from api.chart import find_timezone_offset
+from backend.astrology.year_2027_engine import generate_2027_annual_report
+from backend.utils.year_2027_cache import (
+    build_year2027_profile_key,
+    get_cached_report_for_user,
+    list_cached_reports_for_user,
+    save_cached_report_for_user,
+)
+from backend.utils.year_2027_pdf import generate_2027_report_pdf
+from core.auth import get_current_user
+from db import get_db
+from db.models.identity import User
+
+router = APIRouter()
+
+YEAR_2027_PRICE_INR = 89
+
+
+def _resolve_user_entitlement_state(
+    current_user: Optional[Dict[str, Any]], db: Session
+) -> Dict[str, Any]:
+    if not current_user or not current_user.get("uid"):
+        return {
+            "has_access": False,
+            "can_generate_new": False,
+            "credits_remaining": 0,
+            "cached_report_count": 0,
+            "reason": "unauthenticated",
+            "tier": "free",
+        }
+    try:
+        user = db.query(User).filter(User.firebase_uid == current_user["uid"]).first()
+        if not user and current_user.get("email"):
+            user = db.query(User).filter(User.email == current_user["email"]).first()
+        return get_year_2027_credit_state(db, user, owner_uid=current_user["uid"])
+    except Exception:
+        # Fail-closed on database error so unpaid requests can never bypass the paywall
+        return {
+            "has_access": False,
+            "can_generate_new": False,
+            "credits_remaining": 0,
+            "cached_report_count": 0,
+            "reason": "locked",
+            "tier": "free",
+        }
+
+
+def _resolve_user_entitlement(
+    current_user: Optional[Dict[str, Any]], db: Session
+) -> tuple[bool, str, str]:
+    state = _resolve_user_entitlement_state(current_user, db)
+    return bool(state["has_access"]), str(state["reason"]), str(state["tier"])
+
+
+def require_year_2027_access(
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Enforce ₹89 one-time paywall for free/unauthenticated users; open for Standard/Pro & cached/credit holders."""
+    state = _resolve_user_entitlement_state(current_user, db)
+    if not state["has_access"]:
+        raise HTTPException(
+            status_code=402,
+            detail={
+                "code": "PAYWALL_REQUIRED",
+                "reason": state["reason"],
+                "tier": state["tier"],
+                "price_inr": YEAR_2027_PRICE_INR,
+                "message": "Know Your Year 2027 requires an active paid plan or a ₹89 pass.",
+            },
+        )
+    return {"claims": current_user, **state}
+
+
+_SAMPLE_REPORT_LOCK = threading.Lock()
+_CACHED_SAMPLE_REPORT: Optional[Dict[str, Any]] = None
+
+
+def _get_or_build_sample_report() -> Dict[str, Any]:
+    """Generate and cache a realistic public Sample 2027 Report (no user billing bypass possible)."""
+    global _CACHED_SAMPLE_REPORT
+    with _SAMPLE_REPORT_LOCK:
+        if _CACHED_SAMPLE_REPORT is None:
+            rep = generate_2027_annual_report(
+                full_name="Aanya Sharma (Sample)",
+                dob_str="18/08/1995",
+                tob_str="09:15 AM",
+                unknown_time=False,
+                place_name="Jaipur, Rajasthan, India",
+                latitude=26.9124,
+                longitude=75.7873,
+                timezone_offset=5.5,
+                timezone_name="Asia/Kolkata",
+                focus_area="all",
+                llm_provider="groq",
+            )
+            rep["is_sample"] = True
+            _CACHED_SAMPLE_REPORT = rep
+        return _CACHED_SAMPLE_REPORT
+
+
+@router.get("/year-2027/access")
+def get_year_2027_access_status(
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return whether caller has access to view/generate 2027 reports and remaining single-report credits."""
+    state = _resolve_user_entitlement_state(current_user, db)
+    return {
+        "has_access": state["has_access"],
+        "can_generate_new": state.get("can_generate_new", False),
+        "credits_remaining": int(state.get("credits_remaining") or 0),
+        "cached_report_count": int(state.get("cached_report_count") or 0),
+        "reason": state["reason"],
+        "tier": state["tier"],
+        "price_inr": YEAR_2027_PRICE_INR,
+    }
+
+
+@router.get("/year-2027/cached-reports")
+def get_cached_year_2027_reports(
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return all cached 2027 reports for the authenticated user plus current single-report credit balance."""
+    uid = (current_user or {}).get("uid")
+    if not uid:
+        return {
+            "reports": [],
+            "access": {
+                "has_access": False,
+                "can_generate_new": False,
+                "credits_remaining": 0,
+                "cached_report_count": 0,
+                "reason": "unauthenticated",
+                "tier": "free",
+                "price_inr": YEAR_2027_PRICE_INR,
+            },
+        }
+
+    reports = list_cached_reports_for_user(uid)
+    state = _resolve_user_entitlement_state(current_user, db)
+    return {
+        "reports": reports,
+        "access": {
+            "has_access": state["has_access"],
+            "can_generate_new": state.get("can_generate_new", False),
+            "credits_remaining": int(state.get("credits_remaining") or 0),
+            "cached_report_count": len(reports),
+            "reason": state["reason"],
+            "tier": state["tier"],
+            "price_inr": YEAR_2027_PRICE_INR,
+        },
+    }
+
+
+@router.get("/year-2027/sample-report")
+def get_year_2027_sample_report():
+    """Public free-of-cost sample 2027 report so unpaid visitors can preview full depth before unlocking."""
+    try:
+        return _get_or_build_sample_report()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to load sample 2027 report: {exc}")
+
+
+@router.get("/year-2027/sample-pdf")
+def export_year_2027_sample_pdf(
+    lang: str = Query(default="en"),
+    inline: bool = Query(default=False),
+):
+    """Public free 8-page Sample 2027 PDF (supports inline frame preview or attachment download)."""
+    try:
+        sample_report = _get_or_build_sample_report()
+        pdf_buf = generate_2027_report_pdf(sample_report, lang=lang)
+        disp = "inline" if inline else "attachment"
+        return StreamingResponse(
+            pdf_buf,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'{disp}; filename="JyotishaSutra-2027-Sample-Report.pdf"',
+                "Access-Control-Expose-Headers": "Content-Disposition",
+            },
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to generate sample 2027 PDF: {exc}")
+
+_ALERTS_LOCK = threading.Lock()
+_ALERTS_FILE = Path(__file__).resolve().parent.parent / "data" / "year2027_alerts.json"
+
+# Fast offline-first curated city & pincode index so autocomplete works instantaneously
+CURATED_PLACES: List[Dict[str, Any]] = [
+    {"display_name": "New Delhi, Delhi, India", "city": "New Delhi", "pincode": "110001", "lat": 28.6139, "lon": 77.2090, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Mumbai, Maharashtra, India", "city": "Mumbai", "pincode": "400001", "lat": 19.0760, "lon": 72.8777, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Bengaluru, Karnataka, India", "city": "Bengaluru", "pincode": "560001", "lat": 12.9716, "lon": 77.5946, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Hyderabad, Telangana, India", "city": "Hyderabad", "pincode": "500001", "lat": 17.3850, "lon": 78.4867, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Chennai, Tamil Nadu, India", "city": "Chennai", "pincode": "600001", "lat": 13.0827, "lon": 80.2707, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Kolkata, West Bengal, India", "city": "Kolkata", "pincode": "700001", "lat": 22.5726, "lon": 88.3639, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Pune, Maharashtra, India", "city": "Pune", "pincode": "411001", "lat": 18.5204, "lon": 73.8567, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Jaipur, Rajasthan, India", "city": "Jaipur", "pincode": "302001", "lat": 26.9124, "lon": 75.7873, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Lucknow, Uttar Pradesh, India", "city": "Lucknow", "pincode": "226001", "lat": 26.8467, "lon": 80.9462, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Ahmedabad, Gujarat, India", "city": "Ahmedabad", "pincode": "380001", "lat": 23.0225, "lon": 72.5714, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Varanasi, Uttar Pradesh, India", "city": "Varanasi", "pincode": "221001", "lat": 25.3176, "lon": 82.9739, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Patna, Bihar, India", "city": "Patna", "pincode": "800001", "lat": 25.5941, "lon": 85.1376, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Indore, Madhya Pradesh, India", "city": "Indore", "pincode": "452001", "lat": 22.7196, "lon": 75.8577, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Bhopal, Madhya Pradesh, India", "city": "Bhopal", "pincode": "462001", "lat": 23.2599, "lon": 77.4126, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Chandigarh, India", "city": "Chandigarh", "pincode": "160001", "lat": 30.7333, "lon": 76.7794, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Noida, Uttar Pradesh, India", "city": "Noida", "pincode": "201301", "lat": 28.5355, "lon": 77.3910, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Gurugram, Haryana, India", "city": "Gurugram", "pincode": "122001", "lat": 28.4595, "lon": 77.0266, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Kanpur, Uttar Pradesh, India", "city": "Kanpur", "pincode": "208001", "lat": 26.4499, "lon": 80.3319, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Agra, Uttar Pradesh, India", "city": "Agra", "pincode": "282001", "lat": 27.1767, "lon": 78.0081, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Surat, Gujarat, India", "city": "Surat", "pincode": "395001", "lat": 21.1702, "lon": 72.8311, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Nagpur, Maharashtra, India", "city": "Nagpur", "pincode": "440001", "lat": 21.1458, "lon": 79.0882, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Kochi, Kerala, India", "city": "Kochi", "pincode": "682001", "lat": 9.9312, "lon": 76.2673, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Bhubaneswar, Odisha, India", "city": "Bhubaneswar", "pincode": "751001", "lat": 20.2961, "lon": 85.8245, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Ranchi, Jharkhand, India", "city": "Ranchi", "pincode": "834001", "lat": 23.3441, "lon": 85.3096, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Guwahati, Assam, India", "city": "Guwahati", "pincode": "781001", "lat": 26.1445, "lon": 91.7362, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Dehradun, Uttarakhand, India", "city": "Dehradun", "pincode": "248001", "lat": 30.3165, "lon": 78.0322, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Prayagraj, Uttar Pradesh, India", "city": "Prayagraj", "pincode": "211001", "lat": 25.4358, "lon": 81.8463, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Ujjain, Madhya Pradesh, India", "city": "Ujjain", "pincode": "456001", "lat": 23.1765, "lon": 75.7885, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "London, United Kingdom", "city": "London", "pincode": "SW1A", "lat": 51.5074, "lon": -0.1278, "timezone_name": "Europe/London", "timezone_offset": 0.0},
+    {"display_name": "New York, NY, United States", "city": "New York", "pincode": "10001", "lat": 40.7128, "lon": -74.0060, "timezone_name": "America/New_York", "timezone_offset": -5.0},
+    {"display_name": "Dubai, United Arab Emirates", "city": "Dubai", "pincode": "00000", "lat": 25.2048, "lon": 55.2708, "timezone_name": "Asia/Dubai", "timezone_offset": 4.0},
+    {"display_name": "Singapore", "city": "Singapore", "pincode": "018989", "lat": 1.3521, "lon": 103.8198, "timezone_name": "Asia/Singapore", "timezone_offset": 8.0},
+    {"display_name": "Toronto, Ontario, Canada", "city": "Toronto", "pincode": "M5H", "lat": 43.6532, "lon": -79.3832, "timezone_name": "America/Toronto", "timezone_offset": -5.0},
+    {"display_name": "Sydney, NSW, Australia", "city": "Sydney", "pincode": "2000", "lat": -33.8688, "lon": 151.2093, "timezone_name": "Australia/Sydney", "timezone_offset": 10.0},
+]
+
+
+class Year2027ReportRequest(BaseModel):
+    full_name: str = Field(..., min_length=1, max_length=120)
+    dob: str = Field(..., description="DD/MM/YYYY or YYYY-MM-DD")
+    tob: Optional[str] = Field(None, description="HH:MM AM/PM or HH:MM")
+    unknown_time: bool = False
+    place_name: str = Field(default="New Delhi, Delhi, India")
+    latitude: float = Field(default=28.6139, ge=-90.0, le=90.0)
+    longitude: float = Field(default=77.2090, ge=-180.0, le=180.0)
+    timezone_offset: Optional[float] = Field(default=None, ge=-12.0, le=14.0)
+    focus_area: Optional[str] = Field(default="all")
+    llm_provider: Optional[str] = Field(default="auto", description="auto | claude | groq")
+
+
+class Year2027AlertSubscriptionRequest(BaseModel):
+    full_name: Optional[str] = "Seeker"
+    whatsapp: Optional[str] = None
+    email: Optional[str] = None
+    moon_sign: Optional[str] = None
+    lagna: Optional[str] = None
+    focus_area: Optional[str] = "all"
+    language: Optional[str] = "en"
+
+
+class Year2027PdfRequest(BaseModel):
+    lang: str = Field(default="en")
+    report: Optional[Dict[str, Any]] = None
+    birth_request: Optional[Year2027ReportRequest] = None
+
+
+@router.get("/year-2027/places")
+def search_places_2027(q: str = Query(..., min_length=2, max_length=100)):
+    """
+    Search City or Pincode with fast curated matches + OpenStreetMap Nominatim backup.
+    Returns display_name, lat, lon, timezone_name, and timezone_offset.
+    """
+    term = q.strip().lower()
+    matches: List[Dict[str, Any]] = []
+
+    for item in CURATED_PLACES:
+        if (
+            term in item["display_name"].lower()
+            or term in item["city"].lower()
+            or term in item["pincode"].lower()
+        ):
+            matches.append(dict(item))
+        if len(matches) >= 6:
+            break
+
+    # Query OpenStreetMap Nominatim if curated list has < 4 matches
+    if len(matches) < 4:
+        try:
+            res = requests.get(
+                "https://nominatim.openstreetmap.org/search",
+                params={
+                    "format": "json",
+                    "q": q.strip(),
+                    "limit": 5,
+                    "addressdetails": 1,
+                },
+                headers={"User-Agent": "JyotishaSutraAI-2027Report/1.0"},
+                timeout=2.5,
+            )
+            if res.ok:
+                seen_names = {m["display_name"].lower() for m in matches}
+                for row in res.json():
+                    disp = row.get("display_name", "")
+                    if not disp or disp.lower() in seen_names:
+                        continue
+                    lat = float(row["lat"])
+                    lon = float(row["lon"])
+                    tz_name, tz_off = find_timezone_offset(lat, lon, "2027-01-01")
+                    matches.append({
+                        "display_name": disp,
+                        "city": disp.split(",")[0].strip(),
+                        "pincode": (row.get("address") or {}).get("postcode", ""),
+                        "lat": lat,
+                        "lon": lon,
+                        "timezone_name": tz_name,
+                        "timezone_offset": tz_off,
+                    })
+                    seen_names.add(disp.lower())
+                    if len(matches) >= 6:
+                        break
+        except Exception:
+            pass
+
+    return {"results": matches[:6]}
+
+
+@router.post("/year-2027/report")
+def compute_year_2027_report(
+    req: Year2027ReportRequest,
+    _access: Dict[str, Any] = Depends(require_year_2027_access),
+    db: Session = Depends(get_db),
+):
+    """
+    Return cached 2027 report if already calculated for this user & profile,
+    or compute, cache, and consume 1 ₹89 report credit for a new person (self or family/friend).
+    """
+    if not req.full_name.strip():
+        raise HTTPException(status_code=422, detail="Full name is required.")
+
+    claims = _access.get("claims") or {}
+    owner_uid = claims.get("uid") or ""
+    profile_key = build_year2027_profile_key(
+        req.full_name,
+        req.dob,
+        req.tob,
+        req.unknown_time,
+        req.latitude,
+        req.longitude,
+    )
+
+    if owner_uid:
+        cached_entry = get_cached_report_for_user(owner_uid, profile_key)
+        if cached_entry and isinstance(cached_entry.get("report"), dict):
+            cached_rep = dict(cached_entry["report"])
+            cached_rep["from_cache"] = True
+            cached_rep["profile_key"] = profile_key
+            return cached_rep
+
+    # Cache miss -> generating a new report requires an active single-report credit (or paid 1st self slot)
+    if not _access.get("can_generate_new", True):
+        raise HTTPException(
+            status_code=402,
+            detail={
+                "code": "PAYMENT_REQUIRED_FOR_ADDITIONAL",
+                "reason": "credit_exhausted",
+                "tier": _access.get("tier", "free"),
+                "price_inr": YEAR_2027_PRICE_INR,
+                "message": "One ₹89 payment covers 1 report. Purchase another ₹89 pass to generate a report for family or friend.",
+            },
+        )
+
+    tz_name = "Asia/Kolkata"
+    tz_offset = req.timezone_offset
+    if tz_offset is None:
+        tz_name, tz_offset = find_timezone_offset(req.latitude, req.longitude, req.dob)
+    else:
+        resolved_name, _ = find_timezone_offset(req.latitude, req.longitude, req.dob)
+        tz_name = resolved_name
+
+    try:
+        report = generate_2027_annual_report(
+            full_name=req.full_name,
+            dob_str=req.dob,
+            tob_str=req.tob,
+            unknown_time=req.unknown_time,
+            place_name=req.place_name,
+            latitude=req.latitude,
+            longitude=req.longitude,
+            timezone_offset=float(tz_offset),
+            timezone_name=tz_name,
+            focus_area=req.focus_area,
+            llm_provider=req.llm_provider or "auto",
+        )
+        if owner_uid:
+            save_cached_report_for_user(owner_uid, profile_key, report)
+            user_obj = None
+            try:
+                user_obj = db.query(User).filter(User.firebase_uid == owner_uid).first()
+            except Exception:
+                user_obj = None
+            remaining = consume_year_2027_credit(db, user_obj, owner_uid=owner_uid)
+            report = dict(report)
+            report["from_cache"] = False
+            report["profile_key"] = profile_key
+            report["credits_remaining"] = remaining
+        return report
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to compute 2027 report: {exc}")
+
+
+@router.post("/year-2027/pdf")
+def export_year_2027_pdf(
+    req: Year2027PdfRequest,
+    _access: Dict[str, Any] = Depends(require_year_2027_access),
+):
+    """
+    Generate and stream a downloadable PDF for the 2027 Year Forecast.
+    Uses the already-computed report JSON if provided, or computes on demand from birth_request.
+    """
+    report_data = req.report
+    if not report_data and req.birth_request:
+        b = req.birth_request
+        tz_name, tz_offset = find_timezone_offset(b.latitude, b.longitude, b.dob)
+        if b.timezone_offset is not None:
+            tz_offset = b.timezone_offset
+        report_data = generate_2027_annual_report(
+            full_name=b.full_name,
+            dob_str=b.dob,
+            tob_str=b.tob,
+            unknown_time=b.unknown_time,
+            place_name=b.place_name,
+            latitude=b.latitude,
+            longitude=b.longitude,
+            timezone_offset=float(tz_offset),
+            timezone_name=tz_name,
+            focus_area=b.focus_area,
+        )
+
+    if not report_data or not isinstance(report_data, dict):
+        raise HTTPException(status_code=422, detail="Either report data or birth_request is required to build PDF.")
+
+    report_data = dict(report_data)
+    report_data.pop("is_sample", None)
+
+    try:
+        pdf_buf = generate_2027_report_pdf(report_data, lang=req.lang)
+        first_name = (
+            (report_data.get("natal") or {}).get("first_name")
+            or (report_data.get("natal") or {}).get("full_name")
+            or "Seeker"
+        )
+        safe_name = re.sub(r"[^A-Za-z0-9_-]", "", str(first_name)) or "Seeker"
+        filename = f"JyotishaSutra-2027-Forecast-{safe_name}.pdf"
+        return StreamingResponse(
+            pdf_buf,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Access-Control-Expose-Headers": "Content-Disposition",
+            },
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to generate 2027 PDF: {exc}")
+
+
+@router.post("/year-2027/subscribe-alerts")
+def subscribe_2027_monthly_alerts(req: Year2027AlertSubscriptionRequest):
+    """
+    Register user for automated 1st-of-month 2027 Vedic forecast alerts via WhatsApp or Email.
+    Stores into PostgreSQL when available, with atomic JSON fallback for local/serverless portability.
+    """
+    whatsapp = (req.whatsapp or "").strip()
+    email = (req.email or "").strip()
+    if not whatsapp and not email:
+        raise HTTPException(
+            status_code=422,
+            detail="Please enter at least a WhatsApp number or Email address.",
+        )
+
+    sub_id = f"Y27-{uuid.uuid4().hex[:8].upper()}"
+    record = {
+        "subscription_id": sub_id,
+        "full_name": (req.full_name or "Seeker").strip(),
+        "whatsapp": whatsapp or None,
+        "email": email or None,
+        "moon_sign": req.moon_sign,
+        "lagna": req.lagna,
+        "focus_area": req.focus_area or "all",
+        "language": req.language or "en",
+        "created_at": datetime.datetime.utcnow().isoformat() + "Z",
+    }
+
+    stored_in_db = False
+    try:
+        from sqlalchemy import text
+        from db import engine
+
+        with engine.connect() as conn:
+            conn.execute(text("CREATE SCHEMA IF NOT EXISTS comms"))
+            conn.execute(
+                text(
+                    """
+                    CREATE TABLE IF NOT EXISTS comms.year2027_alerts (
+                        subscription_id VARCHAR(32) PRIMARY KEY,
+                        full_name VARCHAR(120) NOT NULL,
+                        whatsapp VARCHAR(40),
+                        email VARCHAR(255),
+                        moon_sign VARCHAR(40),
+                        lagna VARCHAR(40),
+                        focus_area VARCHAR(40),
+                        language VARCHAR(20),
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO comms.year2027_alerts
+                        (subscription_id, full_name, whatsapp, email, moon_sign, lagna, focus_area, language)
+                    VALUES
+                        (:subscription_id, :full_name, :whatsapp, :email, :moon_sign, :lagna, :focus_area, :language)
+                    """
+                ),
+                record,
+            )
+            conn.commit()
+            stored_in_db = True
+    except Exception:
+        # Graceful fallback to atomic local JSON ledger when Postgres is absent
+        pass
+
+    if not stored_in_db:
+        with _ALERTS_LOCK:
+            _ALERTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+            existing: List[Dict[str, Any]] = []
+            if _ALERTS_FILE.exists():
+                try:
+                    existing = json.loads(_ALERTS_FILE.read_text(encoding="utf-8"))
+                    if not isinstance(existing, list):
+                        existing = []
+                except Exception:
+                    existing = []
+            existing.append(record)
+            tmp_path = _ALERTS_FILE.with_suffix(".tmp")
+            tmp_path.write_text(json.dumps(existing, indent=2), encoding="utf-8")
+            os.replace(tmp_path, _ALERTS_FILE)
+
+    return {
+        "status": "subscribed",
+        "subscription_id": sub_id,
+        "storage": "database" if stored_in_db else "local_ledger",
+        "message": {
+            "en": "You're subscribed! Your personalized monthly transit brief will arrive on the 1st of every month in 2027.",
+            "hinglish": "Subscription Done! Har mahine ki 1 tarikh ko aapka 2027 personal transit alert mil jaayega.",
+        },
+    }

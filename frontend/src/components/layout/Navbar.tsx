@@ -5,7 +5,8 @@ import { TIER_CONFIG } from '../../config/subscriptionConfig'
 import { Link } from 'react-router-dom'
 import ExpertConsultationModal from '../expert/ExpertConsultationModal'
 import { useAuth } from '../../context/AuthContext'
-import { isAdminEmail } from '../../designs/registry'
+import { getBrandLogoSrc, isAdminEmail } from '../../designs/registry'
+import { useDesign } from '../../context/DesignContext'
 
 interface NavbarProps {
   profiles?: UserProfile[]
@@ -21,6 +22,7 @@ export default function Navbar({
   onOpenPricing,
 }: NavbarProps) {
   const { user } = useAuth()
+  const { activeDesign } = useDesign()
   const [isExpertModalOpen, setIsExpertModalOpen] = useState(false)
   const currentTier = getCurrentTier()
   const tierConfig = TIER_CONFIG[currentTier]
@@ -33,7 +35,7 @@ export default function Navbar({
         {/* Clickable Logo Link */}
         <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink">
           <Link to="/" className="flex items-center gap-1.5 min-w-0 hover:opacity-90 transition-opacity no-underline cursor-pointer">
-            <img src="/logo.png" alt="JyotishaSutra AI Logo" className="w-7 h-7 sm:w-10 sm:h-10 object-contain rounded-xl shrink-0" />
+            <img src={getBrandLogoSrc(activeDesign)} alt="JyotishaSutra AI Logo" className="w-7 h-7 sm:w-10 sm:h-10 object-contain rounded-xl shrink-0" />
             <div className="min-w-0 text-left">
               <h1 className="font-display text-[13px] xs:text-[15px] sm:text-[22px] md:text-[26px] leading-tight font-bold text-primary truncate">
                 JyotishaSutra AI

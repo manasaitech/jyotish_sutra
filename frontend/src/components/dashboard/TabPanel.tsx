@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
+import KnowYour2027Experience from '../year2027/KnowYour2027Experience'
 import { authenticatedFetch } from '../../utils/apiClient'
 import type { TabType } from './TabNavigation'
 import { ALL_TABS } from './TabNavigation'
@@ -43,7 +45,7 @@ import {
   isRelationshipTargetAllowed,
   isCareerSubTabAllowed,
 } from '../../config/subscriptionConfig'
-import { getCurrentTier } from '../../utils/subscriptionManager'
+import { getCurrentTier, hasYear2027Access } from '../../utils/subscriptionManager'
 import { useAuth } from '../../context/AuthContext'
 import { useDesign } from '../../context/DesignContext'
 import { isBentoDesign } from '../../designs/registry'
@@ -98,11 +100,12 @@ export default function TabPanel({
 
   const isAllowed = isTabAllowed && isTargetAllowed && isSubTabAllowed
 
-  // Freemium gating: non-overview tabs on free tier show curiosity prompts (except matching and doshas which remain free as they are)
+  // Freemium gating: non-overview tabs on free tier show curiosity prompts (except matching, doshas, and 2027 interactive roadmap)
   const isFreemiumGated = FEATURE_FLAGS.freePredictionLimitEnabled &&
     currentTier === 'free' &&
     tab !== 'matching' &&
-    tab !== 'doshas'
+    tab !== 'doshas' &&
+    tab !== 'year_2027'
 
   // Auto-select first allowed relationship target if current choice is locked for user's tier
   useEffect(() => {
@@ -136,7 +139,7 @@ export default function TabPanel({
 
   // Sync state if cached item exists, cache key changes, or tabCacheMap hydrates from backend
   useEffect(() => {
-    if (!isAllowed || tab === 'matching' || tab === 'doshas') return
+    if (!isAllowed || tab === 'matching' || tab === 'doshas' || tab === 'year_2027') return
 
     const currentKey = getCacheKey()
     const fbKey = `${userId ? `${userId}_` : ''}${tab}`
@@ -336,6 +339,33 @@ export default function TabPanel({
   const displayTitle = getDisplayTitle()
   const scientificLink = tab !== 'marriage' ? SCIENTIFIC_REFERENCE_LINKS[tab] : null
 
+  if (tab === 'year_2027') {
+    return (
+      <div className="space-y-6">
+        <KnowYour2027Experience
+          apiBaseUrl={apiBaseUrl}
+          dashboardBirthData={birthData}
+          dashboardChartData={chartData}
+          dashboardProfiles={profiles}
+          embeddedInDashboard={true}
+        />
+        {isBento && (
+          <TabChat
+            tab={tab}
+            tabName={displayTitle}
+            sessionId={sessionId}
+            userId={userId}
+            birthData={birthData}
+            messages={messages.filter(m => !(m.role === 'user' && (m.content || m.text || '').startsWith('Provide a detailed')))}
+            loading={loadingChat}
+            onSendMessage={handleSendMessage}
+            onOpenPricing={onOpenPricing}
+          />
+        )}
+      </div>
+    )
+  }
+
   const renderMainContent = () => {
     if (tab === 'matching' || tab === 'doshas') return null
 
@@ -372,6 +402,45 @@ export default function TabPanel({
         {/* Overview Tab Features */}
         {tab === 'overview' && (
           <>
+            {!isBento && (
+              <Link
+                to="/dashboard/2027"
+                className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-3xl border-2 border-amber-300 bg-gradient-to-r from-[#FFF6D6] via-[#FFF9E6] to-[#FEF0C3] shadow-sm hover:shadow-md transition-all no-underline group"
+              >
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-extrabold uppercase tracking-wider">
+                    <span className="material-symbols-outlined text-xs">
+                      {hasYear2027Access(currentTier) ? 'event_upcoming' : 'lock'}
+                    </span>
+                    <span>
+                      {hasYear2027Access(currentTier)
+                        ? 'Open · 2027 Annual Roadmap'
+                        : '₹89 Unlock · Free for Paid Plans'}
+                    </span>
+                  </div>
+                  <h3 className="font-display text-xl sm:text-2xl font-bold text-amber-950 leading-tight">
+                    Know Your Year: Aapka 2027 Kaisa Rahega
+                  </h3>
+                  <p className="text-xs sm:text-sm text-amber-900/80 font-medium">
+                    Unlock your 2027 Vibe Score, Golden Month, Sade Sati check & month-by-month roadmap in English or Hinglish.
+                  </p>
+                </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
+                    <Link
+                      to="/dashboard/2027?sample=1"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-white border border-amber-300 text-amber-900 text-xs font-bold hover:bg-amber-50 no-underline"
+                    >
+                      <span className="material-symbols-outlined text-sm">visibility</span>
+                      <span>Free Sample</span>
+                    </Link>
+                    <span className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-primary text-white text-xs font-bold uppercase tracking-wider group-hover:scale-[1.02] transition-transform">
+                      <span>Open 2027 Report</span>
+                      <span className="material-symbols-outlined text-base">arrow_forward</span>
+                    </span>
+                  </div>
+              </Link>
+            )}
             {chartData?.mode === 'prashna' ? (
               <PrashnaDashboardView chartData={chartData} />
             ) : (

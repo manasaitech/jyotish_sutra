@@ -99,6 +99,7 @@ def verify_token_endpoint(req: TokenVerifyRequest, db: Session = Depends(get_db)
             "last_login_at": user.last_login_at.isoformat() if user.last_login_at else None,
             "subscription_tier": get_user_subscription_tier(db, user.id),
             "subscription_expires_at": get_user_subscription_expiry(db, user.id),
+            "year_2027_unlocked": has_year_2027_entitlement(db, user)[0],
             "prediction_requests_used": get_prediction_requests_used(db, user.id),
             "agreed_policy_version": agreed_version,
             "needs_policy_reacceptance": needs_reacceptance
@@ -156,6 +157,143 @@ def get_user_subscription_expiry(db: Session, user_id) -> Optional[str]:
         return sub.current_period_end.isoformat() + "Z"
     return None
 
+
+def get_year_2027_credit_state(
+    db: Session, user: Optional[User], owner_uid: Optional[str] = None
+) -> Dict[str, Any]:
+    """
+    Resolve both report-viewing entitlement and single-report credit balance for Know Your Year 2027.
+    Strict 1 payment = 1 report invariant:
+      - Paid plan ('standard', 'pro', 'enterprise') includes 1 primary report when cached_report_count == 0.
+      - Each ₹89 purchase mints +1 credit; generating a new person's report consumes 1 credit and caches it.
+      - Viewing/downloading PDF of already-cached reports stays permanently unlocked with zero extra charge.
+    """
+    if user is None:
+        return {
+            "has_access": False,
+            "can_generate_new": False,
+            "credits_remaining": 0,
+            "cached_report_count": 0,
+            "reason": "unauthenticated",
+            "tier": "free",
+        }
+
+    uid = owner_uid or getattr(user, "firebase_uid", None) or str(user.id)
+    try:
+        tier = get_user_subscription_tier(db, user.id)
+    except Exception:
+        tier = "free"
+
+    is_paid_plan = tier in ("standard", "pro", "enterprise")
+
+    try:
+        from backend.utils.year_2027_cache import list_cached_reports_for_user
+
+        cached_reports = list_cached_reports_for_user(uid)
+        cached_count = len(cached_reports)
+    except Exception:
+        cached_count = 0
+
+    credits_remaining = 0
+    prefs = None
+    try:
+        prefs = db.query(UserPreference).filter(UserPreference.user_id == user.id).first()
+    except Exception:
+        prefs = None
+
+    settings = prefs.custom_settings if (prefs and isinstance(prefs.custom_settings, dict)) else {}
+    if "year_2027_credits" in settings:
+        try:
+            credits_remaining = max(0, int(settings.get("year_2027_credits") or 0))
+        except Exception:
+            credits_remaining = 0
+    elif settings.get("year_2027_unlocked") is True:
+        # Legacy single-unlock accounts created before credit tracking get 1 report if unused
+        credits_remaining = 1 if cached_count == 0 else 0
+    else:
+        try:
+            from db.models.billing import Payment
+
+            payments = (
+                db.query(Payment)
+                .filter(
+                    Payment.user_id == user.id,
+                    Payment.status == "completed",
+                    Payment.amount >= 89,
+                )
+                .all()
+            )
+            y27_paid_count = 0
+            for p in payments:
+                meta = p.metadata_ if isinstance(p.metadata_, dict) else {}
+                if meta.get("feature") == "year_2027" or str(p.gateway_order_id or "").startswith("y27_"):
+                    y27_paid_count += 1
+            if y27_paid_count > 0:
+                credits_remaining = max(0, y27_paid_count - cached_count)
+        except Exception:
+            pass
+
+    included_free_available = is_paid_plan and cached_count == 0
+    can_generate_new = (credits_remaining > 0) or included_free_available
+    has_access = (cached_count > 0) or can_generate_new
+
+    if credits_remaining > 0:
+        reason = "year_2027_pass"
+    elif included_free_available:
+        reason = "subscription"
+    elif cached_count > 0:
+        reason = "cached_report"
+    else:
+        reason = "locked"
+
+    return {
+        "has_access": has_access,
+        "can_generate_new": can_generate_new,
+        "credits_remaining": credits_remaining,
+        "cached_report_count": cached_count,
+        "included_free_available": included_free_available,
+        "reason": reason,
+        "tier": tier,
+    }
+
+
+def consume_year_2027_credit(db: Session, user: Optional[User], owner_uid: Optional[str] = None) -> int:
+    """Decrement remaining single-report credit count by 1 after a new report is successfully generated."""
+    if user is None:
+        return 0
+    from sqlalchemy.orm.attributes import flag_modified
+
+    state = get_year_2027_credit_state(db, user, owner_uid=owner_uid)
+    current = int(state.get("credits_remaining") or 0)
+    if current <= 0:
+        return 0
+
+    try:
+        prefs = db.query(UserPreference).filter(UserPreference.user_id == user.id).first()
+        if not prefs:
+            prefs = UserPreference(user_id=user.id, custom_settings={})
+            db.add(prefs)
+        settings = dict(prefs.custom_settings or {})
+        new_balance = max(0, current - 1)
+        settings["year_2027_credits"] = new_balance
+        settings["year_2027_unlocked"] = True
+        prefs.custom_settings = settings
+        flag_modified(prefs, "custom_settings")
+        db.commit()
+        return new_balance
+    except Exception:
+        return max(0, current - 1)
+
+
+def has_year_2027_entitlement(db: Session, user: Optional[User]) -> tuple[bool, str, str]:
+    """
+    Determine whether user has access to Know Your Year 2027 (viewing cached reports or generating new).
+    Fail-closed when unauthenticated or locked with 0 credits & 0 cached reports.
+    """
+    state = get_year_2027_credit_state(db, user)
+    return bool(state["has_access"]), str(state["reason"]), str(state["tier"])
+
+
 @router.get("/auth/me")
 def get_me(
     firebase_user: Dict[str, Any] = Depends(require_current_user),
@@ -181,6 +319,7 @@ def get_me(
             "last_login_at": user.last_login_at.isoformat() if user.last_login_at else None,
             "subscription_tier": get_user_subscription_tier(db, user.id),
             "subscription_expires_at": get_user_subscription_expiry(db, user.id),
+            "year_2027_unlocked": has_year_2027_entitlement(db, user)[0],
             "prediction_requests_used": get_prediction_requests_used(db, user.id),
             "agreed_policy_version": agreed_version,
             "needs_policy_reacceptance": needs_reacceptance

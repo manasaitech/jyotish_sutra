@@ -53,3 +53,9 @@ wealth-analyser/
 # Scratch test scripts
 scratch/
 
+# Local runtime Year 2027 JSON caches & JVM crash logs
+backend/data/year2027_reports.json
+backend/data/year2027_alerts.json
+hs_err_pid*.log
+replay_pid*.log
+

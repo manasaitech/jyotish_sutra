@@ -36,7 +36,7 @@ export const TIER_CONFIG: Record<SubscriptionTier, TierConfig> = {
     bgGradient: 'var(--gradient-free)',
     borderColor: '#E9DFC8',
     allowedTabs: [
-      'overview', 'career', 'dasha_timeline', 'personality', 'health', 
+      'overview', 'year_2027', 'career', 'dasha_timeline', 'personality', 'health', 
       'remedies', 'food', 'finance', 'marriage', 'matching', 
       'spiritual', 'doshas', 'strategic_insights', 'past_events', 
       'wounds_trauma', 'gifts_talents', 'soul_growth'
@@ -61,7 +61,7 @@ export const TIER_CONFIG: Record<SubscriptionTier, TierConfig> = {
     bgGradient: 'var(--gradient-standard)',
     borderColor: '#E67E22',
     allowedTabs: [
-      'overview', 'career', 'dasha_timeline', 'personality', 'health', 
+      'overview', 'year_2027', 'career', 'dasha_timeline', 'personality', 'health', 
       'remedies', 'food', 'finance', 'marriage', 'matching', 
       'spiritual', 'doshas', 'strategic_insights', 'past_events', 
       'wounds_trauma', 'gifts_talents', 'soul_growth'
@@ -72,6 +72,7 @@ export const TIER_CONFIG: Record<SubscriptionTier, TierConfig> = {
     allowBTR: true,
     features: [
       'Everything in Free, plus:',
+      '✨ Know Your Year: 2027 Full Report & 8-Page PDF (Worth ₹89)',
       '📅 Dasha Timeline — 120-Year Vimshottari & Antardashas',
       '🔍 Past Events — AI Event Discovery & Life Timeline',
       'Kundli Matching (36 Gunas, Manglik & AI Report)',
@@ -94,7 +95,7 @@ export const TIER_CONFIG: Record<SubscriptionTier, TierConfig> = {
     color: '#C89B3C',
     bgGradient: 'var(--gradient-pro)',
     borderColor: '#C89B3C',
-    allowedTabs: ['overview', 'career', 'dasha_timeline', 'personality', 'health', 'remedies', 'food', 'finance', 'marriage', 'matching', 'spiritual', 'doshas', 'strategic_insights', 'past_events', 'wounds_trauma', 'gifts_talents', 'soul_growth'],
+    allowedTabs: ['overview', 'year_2027', 'career', 'dasha_timeline', 'personality', 'health', 'remedies', 'food', 'finance', 'marriage', 'matching', 'spiritual', 'doshas', 'strategic_insights', 'past_events', 'wounds_trauma', 'gifts_talents', 'soul_growth'],
     dailyChatLimit: Infinity,
     maxProfiles: 5,
     allowPrashna: true,
@@ -102,6 +103,7 @@ export const TIER_CONFIG: Record<SubscriptionTier, TierConfig> = {
     highlighted: true,
     features: [
       'Everything in Standard, plus:',
+      '✨ Includes Know Your Year: 2027 Full Report & Vector PDF',
       '🎓 Kala, Vidya & Student Receptivity (64 Kalas)',
       'Remedies Tab — Mantras & Gemstones',
       'All 9 Relationship Engines (Including Spouse, Father, In-Laws)',

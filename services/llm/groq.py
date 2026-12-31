@@ -47,7 +47,13 @@ class GroqClient:
                 unique_keys.append(k)
         return unique_keys
 
-    def generate(self, system_prompt: str, user_prompt: str, max_tokens: int = 4000) -> str:
+    def generate(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        max_tokens: int = 4000,
+        json_mode: bool = False,
+    ) -> str:
         """Call Groq API using thread-safe round-robin across all available API keys with model fallback."""
         keys = self._get_all_keys()
         if not keys:
@@ -64,14 +70,13 @@ class GroqClient:
         last_error_message = "No API key configured."
         models = [
             "openai/gpt-oss-120b",
+            "qwen/qwen3.8-27b",
             "openai/gpt-oss-20b",
-            "groq/compound-mini",
-            "llama-3.3-70b-versatile",
-            "llama-3.1-8b-instant"
         ]
         bad_keys = set()
 
         for model_name in models:
+            model_missing = False
             for key in ordered_keys:
                 if not key or key in bad_keys:
                     continue
@@ -80,29 +85,40 @@ class GroqClient:
                     url = "https://api.groq.com/openai/v1/chat/completions"
                     headers = {
                         "Authorization": f"Bearer {key}",
-                        "Content-Type": "application/json"
+                        "Content-Type": "application/json",
                     }
                     data = {
                         "model": model_name,
                         "messages": [
                             {"role": "system", "content": system_prompt},
-                            {"role": "user", "content": user_prompt}
+                            {"role": "user", "content": user_prompt},
                         ],
                         "temperature": 0.7,
-                        "max_tokens": max_tokens
+                        "max_tokens": max_tokens,
                     }
+                    if json_mode:
+                        data["response_format"] = {"type": "json_object"}
 
                     response = requests.post(url, headers=headers, json=data, timeout=30)
+                    if not response.ok and json_mode and response.status_code == 400 and "response_format" in response.text:
+                        data.pop("response_format", None)
+                        response = requests.post(url, headers=headers, json=data, timeout=30)
+
                     if response.ok:
                         res_data = response.json()
                         return res_data["choices"][0]["message"]["content"]
-                    else:
-                        last_error_message = f"Model {model_name} with Key ending ...{key[-6:]} HTTP {response.status_code}: {response.text}"
-                        if response.status_code == 401:
-                            bad_keys.add(key)
+
+                    last_error_message = f"Model {model_name} with Key ending ...{key[-6:]} HTTP {response.status_code}: {response.text}"
+                    if response.status_code == 401:
+                        bad_keys.add(key)
+                    elif response.status_code == 404 and "model_not_found" in response.text:
+                        model_missing = True
+                        break
                 except Exception as e:
                     last_error_message = f"Model {model_name} with Key ending ...{key[-6:]} Error: {str(e)}"
                     continue
+            if model_missing:
+                continue
 
         # If all keys and models fail, log warning and return clean offline interpretation
         print(f"[GroqClient] All keys/models failed: {last_error_message}. Using offline fallback.")

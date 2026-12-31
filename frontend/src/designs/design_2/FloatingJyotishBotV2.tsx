@@ -278,10 +278,10 @@ export default function FloatingJyotishBotV2({
                 style={{ color: 'var(--d2-text-main)' }}
               >
                 <img
-                  src="/logo.png"
+                  src="/logo-blue.png"
                   alt=""
                   aria-hidden="true"
-                  className="w-4 h-4 object-contain rounded-full shrink-0"
+                  className="w-5 h-5 object-contain rounded-full shrink-0"
                 />
                 <span>Hare Krishna 🙏</span>
               </button>
@@ -306,7 +306,7 @@ export default function FloatingJyotishBotV2({
             onDoubleClick={resetBotPosition}
             aria-label="Open Jyotish AI Chatbot"
             title={`Drag to move · Double-click to reset · Ask ${activeTabName} AI`}
-            className={`w-14 h-14 rounded-full flex items-center justify-center relative border-2 p-2 select-none ${
+            className={`w-14 h-14 rounded-full flex items-center justify-center relative border-2 p-1.5 select-none ${
               isDragging
                 ? 'cursor-grabbing scale-105'
                 : 'cursor-grab hover:scale-105 active:scale-95 transition-transform'
@@ -319,7 +319,7 @@ export default function FloatingJyotishBotV2({
             }}
           >
             <img
-              src="/logo.png"
+              src="/logo-blue.png"
               alt="JyotishaSutra AI"
               draggable={false}
               className="w-full h-full object-contain rounded-full pointer-events-none"
@@ -387,14 +387,14 @@ export default function FloatingJyotishBotV2({
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span
-                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 border p-1.5"
+                  className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 border p-1"
                   style={{
-                    backgroundColor: 'var(--d2-bg-subtle)',
+                    backgroundColor: 'var(--d2-bg-card)',
                     borderColor: 'var(--d2-border)',
                   }}
                 >
                   <img
-                    src="/logo.png"
+                    src="/logo-blue.png"
                     alt="JyotishaSutra AI"
                     className="w-full h-full object-contain rounded-full"
                   />

@@ -76,9 +76,14 @@ export default function DashboardPage({
   useEffect(() => {
     if (historyLoaded) return
 
+    const controller = new AbortController()
+    const timeoutId = window.setTimeout(() => controller.abort(), 8000)
+
     const fetchPredictionHistory = async () => {
       try {
-        const res = await authenticatedFetch(`${apiBaseUrl}/api/predictions/history`)
+        const res = await authenticatedFetch(`${apiBaseUrl}/api/predictions/history`, {
+          signal: controller.signal,
+        })
         if (!res.ok) {
           console.warn('[DashboardPage] Failed to fetch prediction history:', res.status)
           setHistoryLoaded(true)
@@ -138,11 +143,16 @@ export default function DashboardPage({
       } catch (err) {
         console.warn('[DashboardPage] Error fetching prediction history:', err)
       } finally {
+        window.clearTimeout(timeoutId)
         setHistoryLoaded(true)
       }
     }
 
     fetchPredictionHistory()
+    return () => {
+      window.clearTimeout(timeoutId)
+      controller.abort()
+    }
   }, [historyLoaded, apiBaseUrl, userId, activeProfileId])
 
   const handleUpdateCacheByKey = (key: string, item: TabCacheItem) => {

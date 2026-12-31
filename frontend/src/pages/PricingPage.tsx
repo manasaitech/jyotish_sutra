@@ -12,7 +12,9 @@ import {
 } from '../utils/subscriptionManager'
 import { authenticatedFetch } from '../utils/apiClient'
 import { useAuth } from '../context/AuthContext'
-import { LOGO_BASE64 } from '../assets/logoBase64'
+import { useDesign } from '../context/DesignContext'
+import { isBentoDesign } from '../designs/registry'
+import { LOGO_BASE64, LOGO_BLUE_BASE64 } from '../assets/logoBase64'
 
 interface PricingPageProps {
   onNavigateBack: () => void
@@ -38,6 +40,8 @@ export default function PricingPage({
   onNavigateBack,
 }: PricingPageProps) {
   usePageSEO()
+  const { activeDesign } = useDesign()
+  const brandLogoBase64 = isBentoDesign(activeDesign) ? LOGO_BLUE_BASE64 : LOGO_BASE64
   const [activeTier, setActiveTier] = useState<SubscriptionTier>(getCurrentTier())
   const [loadingTier, setLoadingTier] = useState<SubscriptionTier | null>(null)
   const [successTier, setSuccessTier] = useState<SubscriptionTier | null>(null)
@@ -126,7 +130,7 @@ export default function PricingPage({
         currency: orderData.currency,
         name: "JyotishaSutra AI",
         description: `Purchase ${questionsCount} Astro Questions`,
-        image: LOGO_BASE64,
+        image: brandLogoBase64,
         order_id: orderData.order_id,
         handler: async function (response: any) {
           try {
@@ -222,7 +226,7 @@ export default function PricingPage({
         currency: orderData.currency,
         name: "JyotishaSutra AI",
         description: `Upgrade to ${tier === 'pro' ? 'Pro' : 'Standard'} Plan`,
-        image: LOGO_BASE64,
+        image: brandLogoBase64,
         order_id: orderData.order_id,
         modal: {
           ondismiss: function () {

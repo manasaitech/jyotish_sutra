@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { useDesign } from '../context/DesignContext'
+import { getBrandLogoSrc } from '../designs/registry'
 import usePageSEO from '../hooks/usePageSEO'
 import WebinarBannerStrip from '../components/layout/WebinarBannerStrip'
 
@@ -11,6 +13,7 @@ interface LoginPageProps {
 export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
   usePageSEO()
   const { loginWithGoogle, user } = useAuth()
+  const { activeDesign } = useDesign()
 
   const isReturningUser =
     localStorage.getItem('astro_has_signed_up') === 'true' ||
@@ -72,7 +75,7 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
           {/* LOGO & HEADER */}
           <div className="text-center space-y-2.5">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-800 text-[11px] sm:text-xs font-bold uppercase tracking-wider">
-              <img src="/logo.png" alt="Logo" className="w-4 h-4 object-contain rounded-xs" />
+              <img src={getBrandLogoSrc(activeDesign)} alt="Logo" className="w-4 h-4 object-contain rounded-xs" />
               JyotishaSutra AI Auth
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold text-on-surface font-serif leading-tight">

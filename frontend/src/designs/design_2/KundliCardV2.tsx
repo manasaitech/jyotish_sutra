@@ -4,7 +4,7 @@ import {
   getHouseSignNumber,
   PLANET_INFO_MAP,
 } from '../../utils/kundliGeometry'
-import { formatPlanetWithHindi, formatSignWithHindi } from '../../utils/hindiMapping'
+import { formatPlanetWithHindi } from '../../utils/hindiMapping'
 import { extractLuckyInfo, formatDashaStrip, shortSignName } from './Design2Layout'
 
 const WIDE_HOUSE_POLYGONS: Record<number, string> = {
@@ -44,10 +44,27 @@ interface KundliCardV2Props {
   chartData: any
   birthData?: any
   computed?: any
+  showGrahaTable?: boolean
+  onToggleGrahaTable?: () => void
 }
 
-export default function KundliCardV2({ chartData, birthData, computed }: KundliCardV2Props) {
-  const [showGrahaTable, setShowGrahaTable] = useState(false)
+export default function KundliCardV2({
+  chartData,
+  birthData,
+  computed,
+  showGrahaTable: controlledShowGrahaTable,
+  onToggleGrahaTable,
+}: KundliCardV2Props) {
+  const [internalShowGrahaTable, setInternalShowGrahaTable] = useState(false)
+  const showGrahaTable =
+    controlledShowGrahaTable !== undefined ? controlledShowGrahaTable : internalShowGrahaTable
+  const handleToggleGrahaTable = () => {
+    if (onToggleGrahaTable) {
+      onToggleGrahaTable()
+    } else {
+      setInternalShowGrahaTable((prev) => !prev)
+    }
+  }
   const [hoveredHouse, setHoveredHouse] = useState<number | null>(null)
   const [pinnedHouse, setPinnedHouse] = useState<number | null>(null)
   const [showAyanamshaTip, setShowAyanamshaTip] = useState(false)
@@ -124,43 +141,40 @@ export default function KundliCardV2({ chartData, birthData, computed }: KundliC
       aria-label="Lagna Chart"
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <img
-            src="/logo.png"
-            alt=""
-            aria-hidden="true"
-            className="w-5 h-5 object-contain rounded-md shrink-0"
-          />
+      <div className="flex items-start justify-between gap-2 shrink-0">
+        <div className="min-w-0">
           <h2
-            className="d2-display text-lg sm:text-xl font-bold truncate"
+            className="d2-display text-xl sm:text-2xl font-bold leading-tight truncate"
             style={{ color: 'var(--d2-text-main)' }}
           >
             Lagna Chart
           </h2>
+          <p className="text-[11px] font-medium mt-0.5 truncate" style={{ color: 'var(--d2-text-secondary)' }}>
+            Sidereal Lahiri · H1 = {shortSignName(ascSign)}
+          </p>
         </div>
 
         <button
           type="button"
-          onClick={() => setShowGrahaTable((prev) => !prev)}
-          className="inline-flex items-center gap-1 px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 border"
+          onClick={handleToggleGrahaTable}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 border"
           style={{
-            backgroundColor: showGrahaTable ? 'var(--d2-primary)' : 'var(--d2-primary-soft)',
-            color: showGrahaTable ? 'var(--d2-text-on-primary)' : 'var(--d2-primary)',
+            backgroundColor: showGrahaTable ? 'var(--d2-primary)' : 'var(--d2-bg-card)',
+            color: showGrahaTable ? 'var(--d2-text-on-primary)' : 'var(--d2-text-main)',
             borderColor: 'var(--d2-border)',
           }}
         >
-          <span className="material-symbols-outlined text-sm leading-none">
+          <span className="material-symbols-outlined text-sm leading-none" style={{ color: showGrahaTable ? 'var(--d2-text-on-primary)' : 'var(--d2-primary)' }}>
             {showGrahaTable ? 'grid_view' : 'table_chart'}
           </span>
-          <span>{showGrahaTable ? 'View Chart' : 'View 9 Grahas'}</span>
+          <span>{showGrahaTable ? 'Lagna Chart' : '9 Grahas'}</span>
         </button>
       </div>
 
       {/* Main Chart OR 9 Grahas Table — clean borderless full-bleed wide rectangular chart */}
       {!showGrahaTable ? (
         <div className="flex-1 min-h-0 flex flex-col items-center justify-center relative w-full">
-          <div className="w-full h-full max-h-[272px] xl:max-h-[305px] min-h-[230px] relative flex items-center justify-center">
+          <div className="w-full h-full max-h-[310px] xl:max-h-[345px] min-h-[245px] relative flex items-center justify-center">
             <svg
               viewBox="4 4 512 322"
               preserveAspectRatio="none"
@@ -312,22 +326,30 @@ export default function KundliCardV2({ chartData, birthData, computed }: KundliC
                       {signNum}
                     </text>
 
-                    {hNum === 1 && planetsInHouse.length === 0 && (
-                      <text
-                        x={houseInfo.planetX}
-                        y={houseInfo.planetY}
-                        textAnchor="middle"
-                        dominantBaseline="central"
-                        fontSize="16"
-                        fontWeight="800"
-                        fill="var(--d2-primary)"
-                      >
-                        Asc
-                      </text>
+                    {hNum === 1 && (
+                      <g transform={`translate(${houseInfo.planetX}, ${planetsInHouse.length > 0 ? houseInfo.planetY - 22 : houseInfo.planetY})`}>
+                        <rect
+                          x="-22"
+                          y="-12"
+                          width="44"
+                          height="24"
+                          rx="11"
+                          fill="var(--d2-primary)"
+                        />
+                        <text
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          fontSize="12"
+                          fontWeight="800"
+                          fill="#FFFFFF"
+                        >
+                          Asc
+                        </text>
+                      </g>
                     )}
 
                     {planetsInHouse.length > 0 && (
-                      <g transform={`translate(${houseInfo.planetX}, ${houseInfo.planetY})`}>
+                      <g transform={`translate(${houseInfo.planetX}, ${hNum === 1 ? houseInfo.planetY + 12 : houseInfo.planetY})`}>
                         {planetsInHouse.map((p, idx) => {
                           const info = PLANET_INFO_MAP[p.key] || {
                             short: p.key.slice(0, 2).toUpperCase(),
@@ -335,29 +357,22 @@ export default function KundliCardV2({ chartData, birthData, computed }: KundliC
                           const total = planetsInHouse.length
                           const spacing = total >= 3 ? 30 : 34
                           const offsetX = (idx - (total - 1) / 2) * spacing
-                          const dignity = p.data?.dignity
-                          const isStrong = dignity === 'exalted' || dignity === 'own'
-                          const isWeak = dignity === 'debilitated'
+                          const isCoralPlanet = p.key === 'mars' || p.key === 'venus' || p.key === 'sun'
+                          const isMintPlanet = p.key === 'saturn' || p.key === 'mercury' || p.key === 'jupiter'
 
                           return (
                             <g key={p.key} transform={`translate(${offsetX}, 0)`}>
                               <circle
                                 r="14"
-                                fill={
-                                  isStrong
-                                    ? 'var(--d2-success-bg)'
-                                    : isWeak
-                                      ? 'var(--d2-accent-soft)'
-                                      : 'var(--d2-bg-card)'
-                                }
+                                fill={p.key === 'sun' ? 'var(--d2-accent-soft)' : 'var(--d2-bg-card)'}
                                 stroke={
                                   isHighlighted
                                     ? 'var(--d2-primary)'
-                                    : isStrong
-                                      ? 'var(--d2-success-border)'
-                                      : isWeak
-                                        ? 'var(--d2-accent-border)'
-                                        : 'var(--d2-border)'
+                                    : isCoralPlanet
+                                      ? 'var(--d2-coral)'
+                                      : isMintPlanet
+                                        ? 'var(--d2-success)'
+                                        : 'var(--d2-primary)'
                                 }
                                 strokeWidth="1.6"
                               />
@@ -366,7 +381,7 @@ export default function KundliCardV2({ chartData, birthData, computed }: KundliC
                                 dominantBaseline="central"
                                 fontSize="11.5"
                                 fontWeight="800"
-                                fill={isStrong ? 'var(--d2-success)' : 'var(--d2-text-main)'}
+                                fill="var(--d2-text-main)"
                               >
                                 {info.short}
                               </text>
@@ -492,81 +507,69 @@ export default function KundliCardV2({ chartData, birthData, computed }: KundliC
       )}
 
       {/* Chart Details directly below the chart */}
-      <div
-        className="px-3 py-2 rounded-2xl border grid grid-cols-2 gap-2.5 shrink-0"
-        style={{
-          backgroundColor: 'var(--d2-bg-page)',
-          borderColor: 'var(--d2-border)',
-        }}
-      >
-        <div className="min-w-0">
-          <div className="text-xs font-medium" style={{ color: 'var(--d2-text-secondary)' }}>
+      <div className="grid grid-cols-2 gap-2.5 shrink-0">
+        <div
+          className="px-3.5 py-2.5 rounded-2xl border min-w-0"
+          style={{
+            backgroundColor: 'var(--d2-bg-subtle)',
+            borderColor: 'var(--d2-border-subtle)',
+          }}
+        >
+          <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--d2-text-secondary)' }}>
             Birth Details
           </div>
-          <div className="text-xs font-bold truncate mt-0.5" style={{ color: 'var(--d2-text-main)' }}>
+          <div className="text-xs sm:text-sm font-bold truncate mt-0.5" style={{ color: 'var(--d2-text-main)' }}>
             {birthData?.dateOfBirth || '—'}
             {birthData?.timeOfBirth ? ` · ${birthData.timeOfBirth}` : ''}
           </div>
-          <div className="text-xs truncate" style={{ color: 'var(--d2-text-secondary)' }}>
-            {birthData?.placeName || 'Saved chart'}
-          </div>
         </div>
 
-        <div className="min-w-0">
-          <div className="text-xs font-medium" style={{ color: 'var(--d2-text-secondary)' }}>
+        <div
+          className="px-3.5 py-2.5 rounded-2xl border min-w-0"
+          style={{
+            backgroundColor: 'var(--d2-tile-blush-bg)',
+            borderColor: 'var(--d2-coral-border)',
+          }}
+        >
+          <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--d2-tile-blush-sub)' }}>
             Lucky & Element
           </div>
-          <div className="text-xs font-bold truncate mt-0.5" style={{ color: 'var(--d2-text-main)' }}>
-            {lucky.color} · #{lucky.number}
-          </div>
-          <div className="text-xs truncate" style={{ color: 'var(--d2-text-secondary)' }}>
-            {lucky.day} · {lucky.element}
+          <div className="text-xs sm:text-sm font-bold truncate mt-0.5" style={{ color: 'var(--d2-tile-blush-ink)' }}>
+            {lucky.color} · #{lucky.number} · {String(lucky.day || '').slice(0, 3)} · {lucky.element}
           </div>
         </div>
       </div>
 
-      {/* Refined 2x2 Kundli Vitals Strip */}
+      {/* Compact Horizontal Lagna / Moon / Nakshatra / Dasha Pills */}
       <div className="grid grid-cols-2 gap-2 shrink-0">
         {vitals.map((v) => (
           <div
             key={v.label}
-            className="px-3 py-2 rounded-2xl border flex items-center gap-2.5 transition-all hover:-translate-y-0.5"
+            className="px-2.5 sm:px-3.5 py-2 rounded-2xl border flex items-center justify-between gap-1.5 transition-all"
             style={{
               backgroundColor: v.highlight ? 'var(--d2-accent-soft)' : 'var(--d2-bg-subtle)',
               borderColor: v.highlight ? 'var(--d2-accent-border)' : 'var(--d2-border-subtle)',
             }}
           >
             <span
-              className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border"
-              style={{
-                backgroundColor: v.iconBg,
-                color: v.iconColor,
-                borderColor: v.highlight ? 'var(--d2-accent-border)' : 'var(--d2-border)',
-              }}
+              className="text-xs font-medium shrink-0"
+              style={{ color: v.highlight ? 'var(--d2-tile-gold-sub)' : 'var(--d2-text-secondary)' }}
             >
-              <span className="material-symbols-outlined text-[17px]">{v.icon}</span>
+              {v.label}
             </span>
-            <div className="min-w-0">
-              <div
-                className="text-xs font-medium leading-tight"
-                style={{ color: v.highlight ? 'var(--d2-text-main)' : 'var(--d2-text-secondary)' }}
-              >
-                {v.label}
-              </div>
-              <div
-                className="text-sm font-bold truncate leading-snug"
-                style={{ color: 'var(--d2-text-main)' }}
-              >
-                {v.value}
-              </div>
-            </div>
+            <span
+              className="text-xs sm:text-sm font-bold truncate text-right"
+              style={{ color: 'var(--d2-text-main)' }}
+            >
+              {v.value}
+            </span>
           </div>
         ))}
       </div>
 
       {/* Footer with secondary Ayanamsha tooltip */}
       <div
-        className="pt-2 border-t flex items-center justify-between gap-2 text-xs shrink-0 relative"
+        className="pt-1.5 border-t flex items-center justify-between gap-2 text-xs shrink-0 relative"
         style={{
           borderColor: 'var(--d2-border-subtle)',
           color: 'var(--d2-text-secondary)',
@@ -607,7 +610,7 @@ export default function KundliCardV2({ chartData, birthData, computed }: KundliC
             color: 'var(--d2-primary)',
           }}
         >
-          H1 = {formatSignWithHindi(ascSign).split(' (')[0]}
+          {birthData?.placeName || 'Saved chart'}
         </span>
       </div>
     </section>

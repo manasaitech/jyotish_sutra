@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { useAuth } from './AuthContext'
 import {
   DEFAULT_DESIGN_ID,
+  getBrandLogoSrc,
   resolveEffectiveDesign,
   type DesignId,
 } from '../designs/registry'
@@ -90,7 +91,7 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
         setAvailableDesigns(data.available_designs)
       }
     } catch (err) {
-      console.warn('[DesignContext] Falling back to design_1:', err)
+      console.warn(`[DesignContext] Falling back to ${DEFAULT_DESIGN_ID}:`, err)
       setActiveDesign(DEFAULT_DESIGN_ID)
       setConfiguredDesign(DEFAULT_DESIGN_ID)
       setIsPreview(false)
@@ -101,9 +102,16 @@ export function DesignProvider({ children }: { children: React.ReactNode }) {
   }, [user?.token])
 
   useEffect(() => {
-    // Sync data-design attribute on <html> so design_2 tokens apply smoothly across all routes
+    // Sync data-design attribute on <html> and browser tab favicon so design tokens apply smoothly across all routes
     if (designReady) {
       document.documentElement.setAttribute('data-design', activeDesign)
+      const logoHref = getBrandLogoSrc(activeDesign)
+      document.querySelectorAll('link[rel="icon"]').forEach((link) => {
+        const el = link as HTMLLinkElement
+        if (el.href.endsWith('/logo.png') || el.href.endsWith('/logo-blue.png')) {
+          el.href = logoHref
+        }
+      })
     }
   }, [activeDesign, designReady])
 

@@ -11,7 +11,7 @@ export interface DesignRegistryEntry {
   supportedTabs: TabType[] | 'all'
 }
 
-export const DEFAULT_DESIGN_ID: DesignId = 'design_1'
+export const DEFAULT_DESIGN_ID: DesignId = 'design_2'
 
 export const DESIGN_REGISTRY: Record<DesignId, DesignRegistryEntry> = {
   design_1: {
@@ -40,6 +40,11 @@ export const DESIGN_REGISTRY: Record<DesignId, DesignRegistryEntry> = {
 /** Whether the design uses the smooth Bento Studio component family (design_2 or design_3) */
 export function isBentoDesign(candidate: string | null | undefined): boolean {
   return candidate === 'design_2' || candidate === 'design_3'
+}
+
+/** Return the design-appropriate brand logo path (/logo-blue.png for design_2/design_3, /logo.png for design_1) */
+export function getBrandLogoSrc(candidate: string | null | undefined): string {
+  return isBentoDesign(candidate) ? '/logo-blue.png' : '/logo.png'
 }
 
 /** Shared admin email check matching backend ADMIN_EMAIL (and legacy spaced variant) */

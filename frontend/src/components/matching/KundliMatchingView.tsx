@@ -143,6 +143,7 @@ export default function KundliMatchingView({
   })
 
   const [loading, setLoading] = useState(false)
+  const [loadingAiReport, setLoadingAiReport] = useState(false)
   const [matchResult, setMatchResult] = useState<any>(() => initialCache?.matchResult || null)
   const [aiReport, setAiReport] = useState<string>(() => initialCache?.aiReport || '')
 
@@ -283,6 +284,7 @@ export default function KundliMatchingView({
 
   const handleMatch = async () => {
     setLoading(true)
+    setLoadingAiReport(false)
     try {
       let resolvedA = personA
       let resolvedB = personB
@@ -304,6 +306,7 @@ export default function KundliMatchingView({
 
       const payload = {
         session_id: sessionId,
+        include_ai_report: false,
         person_a: {
           profile_id: resolvedA.mode === 'profile' ? resolvedA.profileId : null,
           name: resolvedA.fullName || 'Partner A',
@@ -330,15 +333,16 @@ export default function KundliMatchingView({
 
       if (res.ok) {
         const data = await res.json()
+        const nextReport = data.ai_report || ''
         setMatchResult(data.matching)
-        setAiReport(data.ai_report)
+        setAiReport(nextReport)
         setMessages([])
         writeMatchingCache({
           sessionId,
           personA: resolvedA,
           personB: resolvedB,
           matchResult: data.matching,
-          aiReport: data.ai_report || '',
+          aiReport: nextReport,
           messages: [],
           cachedAt: Date.now(),
         })
@@ -351,6 +355,44 @@ export default function KundliMatchingView({
       alert('Error connecting to Kundli Matching server.')
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleGenerateAiReport = async () => {
+    if (!matchResult || loadingAiReport) return
+    setLoadingAiReport(true)
+    try {
+      const res = await authenticatedFetch(`${apiBaseUrl}/api/match-kundli/ai-report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          session_id: sessionId,
+          matching: matchResult,
+        }),
+      })
+
+      if (res.ok) {
+        const data = await res.json()
+        const generatedReport = data.ai_report || ''
+        setAiReport(generatedReport)
+        writeMatchingCache({
+          sessionId,
+          personA,
+          personB,
+          matchResult,
+          aiReport: generatedReport,
+          messages,
+          cachedAt: Date.now(),
+        })
+      } else {
+        const errData = await res.json().catch(() => ({}))
+        alert(errData.detail || 'Failed to generate AI Compatibility Report. Please try again.')
+      }
+    } catch (err) {
+      console.error('AI Compatibility Report generation failed:', err)
+      alert('Error connecting to Kundli Matching AI server.')
+    } finally {
+      setLoadingAiReport(false)
     }
   }
 
@@ -389,6 +431,8 @@ export default function KundliMatchingView({
           loading={loading}
           matchResult={matchResult}
           aiReport={aiReport}
+          loadingAiReport={loadingAiReport}
+          onGenerateAiReport={handleGenerateAiReport}
           renderPlaceField={(side) => {
             const target = side === 'a' ? personA : personB
             const setter = side === 'a' ? setPersonA : setPersonB
@@ -699,7 +743,7 @@ export default function KundliMatchingView({
         <div className="py-12 text-center space-y-4">
           <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
           <p className="text-xs text-on-surface-variant font-medium animate-pulse">
-            Calculating Ashtakoota 36 Gunas, Manglik Alignment & Synthesizing AI Compatibility Report…
+            Calculating Ashtakoota 36 Gunas & Manglik Alignment…
           </p>
         </div>
       )}
@@ -799,8 +843,8 @@ export default function KundliMatchingView({
             </div>
           </div>
 
-          {/* AI Compatibility Report */}
-          {aiReport && (
+          {/* AI Compatibility Report (on-demand) */}
+          {aiReport ? (
             <div className="celestial-card p-6 sm:p-8 rounded-3xl bg-surface border border-outline-variant/60 shadow-xs">
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-10 h-10 bg-primary-fixed rounded-2xl flex items-center justify-center text-primary font-bold shadow-xs">
@@ -819,6 +863,45 @@ export default function KundliMatchingView({
               <div className="markdown-container text-sm leading-relaxed text-on-background">
                 <ReactMarkdown>{aiReport}</ReactMarkdown>
               </div>
+            </div>
+          ) : (
+            <div className="celestial-card p-6 sm:p-8 rounded-3xl bg-surface border border-outline-variant/60 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-primary-fixed rounded-2xl flex items-center justify-center text-primary font-bold shadow-xs shrink-0">
+                  <span className="material-symbols-outlined text-2xl" style={{ fontVariationSettings: "'FILL' 1" }}>
+                    auto_awesome
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-display text-xl font-bold text-primary">
+                    AI Master Compatibility Report
+                  </h3>
+                  <p className="text-xs text-on-surface-variant">
+                    Want deeper planetary synthesis, relationship dynamics, and personalized remedies?
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleGenerateAiReport}
+                disabled={loadingAiReport}
+                className="px-5 py-2.5 rounded-2xl bg-primary text-on-primary text-xs font-bold shadow-xs hover:opacity-95 disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+              >
+                {loadingAiReport ? (
+                  <>
+                    <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                    <span>Generating AI Report…</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="material-symbols-outlined text-base" style={{ fontVariationSettings: "'FILL' 1" }}>
+                      auto_awesome
+                    </span>
+                    <span>Generate AI Compatibility Report</span>
+                  </>
+                )}
+              </button>
             </div>
           )}
 

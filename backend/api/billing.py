@@ -594,4 +594,166 @@ def verify_mobile_purchase(
     }
 
 
+# ---------------------------------------------------------------------------
+# KNOW YOUR YEAR 2027 ONE-TIME PASS (₹89 FOR UNPAID USERS)
+# ---------------------------------------------------------------------------
+
+YEAR_2027_PRICE_INR = 89.0
+
+
+@router.post("/billing/create-year2027-order")
+def create_year_2027_order(
+    current_user: dict = Depends(require_current_user),
+    db: Session = Depends(get_db),
+):
+    """Create a Razorpay order (₹89 INR) for 1 Year-2027 report credit (initial or additional family/friend)."""
+    from api.auth import get_year_2027_credit_state
+
+    firebase_uid = current_user.get("uid")
+    user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not synchronized in database.")
+
+    credit_state = get_year_2027_credit_state(db, user, owner_uid=firebase_uid)
+    if credit_state.get("can_generate_new"):
+        return {
+            "success": True,
+            "already_unlocked": True,
+            "has_access": True,
+            "can_generate_new": True,
+            "credits_remaining": int(credit_state.get("credits_remaining") or 0),
+            "reason": credit_state.get("reason"),
+            "price_inr": int(YEAR_2027_PRICE_INR),
+        }
+
+    client, key_id = get_razorpay_client()
+    price_in_paise = int(YEAR_2027_PRICE_INR * 100)
+    try:
+        order_receipt = f"y27_{str(user.id)[:8]}_{int(time.time())}"
+        order = client.order.create(
+            data={
+                "amount": price_in_paise,
+                "currency": "INR",
+                "receipt": order_receipt,
+                "payment_capture": 1,
+                "notes": {"feature": "year_2027", "year": "2027"},
+            }
+        )
+        order_id = order["id"]
+    except Exception as e:
+        print(f"[Year 2027 Razorpay Order Error] {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to create Year 2027 order: {str(e)}")
+
+    payment = Payment(
+        user_id=user.id,
+        amount=YEAR_2027_PRICE_INR,
+        currency="INR",
+        gateway="razorpay",
+        gateway_order_id=order_id,
+        status="pending",
+        metadata_={"feature": "year_2027", "year": 2027},
+    )
+    db.add(payment)
+    db.commit()
+
+    return {
+        "success": True,
+        "already_unlocked": False,
+        "has_access": False,
+        "order_id": order_id,
+        "amount": price_in_paise,
+        "currency": "INR",
+        "price_inr": int(YEAR_2027_PRICE_INR),
+        "key_id": key_id,
+        "user": {
+            "email": user.email,
+            "name": user.display_name or "Seeker",
+            "phone": getattr(user, "phone", "") or "",
+        },
+    }
+
+
+@router.post("/billing/verify-year2027-payment")
+def verify_year_2027_payment(
+    req: VerifyPaymentRequest,
+    current_user: dict = Depends(require_current_user),
+    db: Session = Depends(get_db),
+):
+    """Verify Razorpay HMAC signature for the ₹89 Year 2027 pass and unlock user entitlement."""
+    from sqlalchemy.orm.attributes import flag_modified
+    from db.models.identity import UserPreference
+
+    firebase_uid = current_user.get("uid")
+    user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not synchronized in database.")
+
+    client, _ = get_razorpay_client()
+    try:
+        client.utility.verify_payment_signature(
+            {
+                "razorpay_order_id": req.razorpay_order_id,
+                "razorpay_payment_id": req.razorpay_payment_id,
+                "razorpay_signature": req.razorpay_signature,
+            }
+        )
+    except Exception as sig_err:
+        print(f"[Year 2027 Signature Failed] {sig_err}")
+        payment = db.query(Payment).filter(Payment.gateway_order_id == req.razorpay_order_id).first()
+        if payment:
+            payment.status = "failed"
+            db.commit()
+        raise HTTPException(status_code=400, detail="Invalid payment signature. Verification failed.")
+
+    payment = (
+        db.query(Payment)
+        .filter(
+            Payment.gateway_order_id == req.razorpay_order_id,
+            Payment.user_id == user.id,
+        )
+        .first()
+    )
+    if not payment:
+        raise HTTPException(status_code=404, detail="Original Year 2027 order record not found.")
+
+    if float(payment.amount) < YEAR_2027_PRICE_INR:
+        raise HTTPException(status_code=400, detail="Order amount is insufficient for Year 2027 unlock.")
+
+    payment.status = "completed"
+    payment.gateway_payment_id = req.razorpay_payment_id
+    payment.payment_method = "razorpay"
+    meta = dict(payment.metadata_ or {})
+    meta.update({"feature": "year_2027", "year": 2027})
+    payment.metadata_ = meta
+    flag_modified(payment, "metadata_")
+
+    prefs = db.query(UserPreference).filter(UserPreference.user_id == user.id).first()
+    if not prefs:
+        prefs = UserPreference(user_id=user.id, custom_settings={})
+        db.add(prefs)
+    settings = dict(prefs.custom_settings or {})
+    credited_ids = list(settings.get("year_2027_credited_payment_ids") or [])
+    if req.razorpay_payment_id not in credited_ids:
+        credited_ids.append(req.razorpay_payment_id)
+        settings["year_2027_credited_payment_ids"] = credited_ids
+        settings["year_2027_credits"] = int(settings.get("year_2027_credits") or 0) + 1
+    settings["year_2027_unlocked"] = True
+    settings["year_2027_unlocked_at"] = datetime.utcnow().isoformat()
+    settings["year_2027_payment_id"] = req.razorpay_payment_id
+    prefs.custom_settings = settings
+    flag_modified(prefs, "custom_settings")
+
+    db.commit()
+
+    return {
+        "success": True,
+        "has_access": True,
+        "can_generate_new": True,
+        "credits_remaining": int(settings.get("year_2027_credits") or 1),
+        "reason": "year_2027_pass",
+        "price_inr": int(YEAR_2027_PRICE_INR),
+        "message": "1 Year-2027 report credit unlocked successfully!",
+    }
+
+
 

@@ -5,6 +5,7 @@
 
 export interface FeatureFlags {
   enableOverviewTab: boolean
+  enableYear2027Tab: boolean
   enableCareerTab: boolean
   enableDashaTimelineTab: boolean
   enableMarriageTab: boolean
@@ -27,6 +28,7 @@ export interface FeatureFlags {
 
 export const FEATURE_FLAGS: FeatureFlags = {
   enableOverviewTab: true,
+  enableYear2027Tab: true, // ✅ Enabled "Know Your Year: Aapka 2027 Kaisa Rahega" tab
   enableCareerTab: true,
   enableDashaTimelineTab: true, // ✅ Enabled Vimshottari Dasha Timeline tab
   enableMarriageTab: true,
@@ -53,6 +55,8 @@ export function isTabEnabled(tabId: string): boolean {
   switch (tabId) {
     case 'overview':
       return FEATURE_FLAGS.enableOverviewTab
+    case 'year_2027':
+      return FEATURE_FLAGS.enableYear2027Tab
     case 'career':
       return FEATURE_FLAGS.enableCareerTab
     case 'dasha_timeline':

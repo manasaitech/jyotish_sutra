@@ -29,7 +29,7 @@ from db.models.system import SystemSetting
 router = APIRouter()
 
 ACTIVE_DESIGN_KEY = "active_design"
-DEFAULT_DESIGN = "design_1"
+DEFAULT_DESIGN = "design_2"
 VALID_DESIGNS = ("design_1", "design_2", "design_3")
 BUILT_DESIGNS = {"design_1", "design_2", "design_3"}
 
@@ -66,7 +66,7 @@ def ensure_system_settings_table() -> None:
             text(
                 """
                 INSERT INTO platform.system_settings (key, value)
-                VALUES ('active_design', 'design_1')
+                VALUES ('active_design', 'design_2')
                 ON CONFLICT (key) DO NOTHING
                 """
             )

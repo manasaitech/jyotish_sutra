@@ -56,3 +56,11 @@ class KundliMatchRequest(BaseModel):
     session_id: str
     person_a: PersonMatchInput
     person_b: PersonMatchInput
+    include_ai_report: bool = False
+
+
+class KundliMatchAiReportRequest(BaseModel):
+    session_id: str
+    matching: Optional[Dict[str, Any]] = None
+    person_a: Optional[PersonMatchInput] = None
+    person_b: Optional[PersonMatchInput] = None

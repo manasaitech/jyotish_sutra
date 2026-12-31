@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import GocharaOrbits from '../../components/landing/GocharaOrbits'
 import HeroKundliChart from '../../components/landing/HeroKundliChart'
 
@@ -250,6 +251,34 @@ export default function LandingPageV2({ onGetStarted }: LandingPageV2Props) {
                 <span>Open Your Free Kundli</span>
                 <span className="material-symbols-outlined text-lg">arrow_forward</span>
               </button>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <Link
+                  to="/2027"
+                  className="flex-1 py-2.5 px-4 rounded-full text-xs sm:text-sm font-bold border transition-all hover:opacity-95 flex items-center justify-center gap-1.5 no-underline"
+                  style={{
+                    backgroundColor: 'var(--d2-bg-card)',
+                    borderColor: 'var(--d2-amber-border)',
+                    color: 'var(--d2-text-main)',
+                  }}
+                >
+                  <span className="material-symbols-outlined text-base" style={{ color: 'var(--d2-primary)' }}>
+                    auto_awesome
+                  </span>
+                  <span>Know Your 2027 (₹89 / Paid) →</span>
+                </Link>
+                <Link
+                  to="/2027?sample=1"
+                  className="py-2.5 px-4 rounded-full text-xs font-bold border transition-all hover:opacity-95 flex items-center justify-center gap-1 no-underline"
+                  style={{
+                    backgroundColor: '#ECFDF5',
+                    borderColor: '#A7F3D0',
+                    color: '#065F46',
+                  }}
+                >
+                  <span className="material-symbols-outlined text-sm">visibility</span>
+                  <span>Free Sample</span>
+                </Link>
+              </div>
               <p className="text-xs text-center font-medium" style={{ color: 'var(--d2-tile-gold-sub)' }}>
                 Instant chart calculation · Includes 3 free personalized AI predictions
               </p>

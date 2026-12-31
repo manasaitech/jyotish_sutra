@@ -64,6 +64,11 @@
   --d2-tile-blush-sub: #854D0E;
   --d2-tile-blush-icon: #B45309;
 
+  --d2-tile-pink-bg: #DBEAFE;
+  --d2-tile-pink-ink: #0F172A;
+  --d2-tile-pink-sub: #1E40AF;
+  --d2-tile-pink-icon: #2563EB;
+
   --d2-tile-rose-bg: #1D4ED8;
   --d2-tile-rose-ink: #FFFFFF;
   --d2-tile-rose-sub: #FEF08A;
@@ -126,6 +131,16 @@
 [data-design="design_3"] .d2-sticky-header[data-scrolled="true"] {
   background-color: rgba(248, 251, 255, 0.76);
   border-color: rgba(219, 234, 254, 0.9);
+}
+
+[data-design="design_3"] .d2-public-nav {
+  background-color: rgba(248, 251, 255, 0.86);
+  border-color: rgba(219, 234, 254, 0.7);
+}
+
+[data-design="design_3"] .d2-public-nav[data-scrolled="true"] {
+  background-color: rgba(248, 251, 255, 0.68);
+  border-color: rgba(219, 234, 254, 0.95);
 }
 
 [data-design="design_3"] .celestial-card {

@@ -5,6 +5,8 @@
 import { useState } from 'react'
 import type { UserProfile } from '../types/profile'
 import { useAuth } from '../context/AuthContext'
+import { useDesign } from '../context/DesignContext'
+import { getBrandLogoSrc } from '../designs/registry'
 import { getCurrentTier } from '../utils/subscriptionManager'
 import { TIER_CONFIG, getMaxProfilesForTier } from '../config/subscriptionConfig'
 import { useTheme } from '../hooks/useTheme'
@@ -31,6 +33,7 @@ export default function ProfilePage({
   onEditProfileDetails,
 }: ProfilePageProps) {
   const { user, logout, updateAccountProfile } = useAuth()
+  const { activeDesign } = useDesign()
   const { theme, toggleTheme } = useTheme()
 
   const [isEditingName, setIsEditingName] = useState(false)
@@ -79,7 +82,7 @@ export default function ProfilePage({
           <span className="text-sm font-medium">Back</span>
         </button>
         <div className="flex items-center gap-3">
-          <img src="/logo.png" alt="JyotishaSutra AI Logo" className="w-8 h-8 object-contain rounded-xl" />
+          <img src={getBrandLogoSrc(activeDesign)} alt="JyotishaSutra AI Logo" className="w-8 h-8 object-contain rounded-xl" />
           <h1 className="font-display text-xl sm:text-2xl font-semibold text-primary">
             Profile & Settings
           </h1>

@@ -80,6 +80,8 @@ interface Design2LayoutProps {
   onOpenPricing?: () => void
   viewportLocked?: boolean
   showHeaderVitals?: boolean
+  showGrahas?: boolean
+  onToggleGrahas?: () => void
   children: React.ReactNode
 }
 
@@ -95,6 +97,8 @@ export default function Design2Layout({
   onOpenPricing,
   viewportLocked = false,
   showHeaderVitals = true,
+  showGrahas = false,
+  onToggleGrahas,
   children,
 }: Design2LayoutProps) {
   const { user } = useAuth()
@@ -102,6 +106,7 @@ export default function Design2Layout({
 
   const [showDetailsPopover, setShowDetailsPopover] = useState(false)
   const [showMoreDesktop, setShowMoreDesktop] = useState(false)
+  const [showHeaderMore, setShowHeaderMore] = useState(false)
   const [showMoreMobile, setShowMoreMobile] = useState(false)
   const [isSidebarHovered, setIsSidebarHovered] = useState(false)
   const [isSidebarPinned, setIsSidebarPinned] = useState(false)
@@ -110,6 +115,7 @@ export default function Design2Layout({
   const [isExporting, setIsExporting] = useState(false)
   const hoverTimerRef = useRef<number | null>(null)
   const moreMenuRef = useRef<HTMLDivElement | null>(null)
+  const headerMoreRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     const onScroll = () => {
@@ -149,14 +155,27 @@ export default function Design2Layout({
   }, [])
 
   useEffect(() => {
-    if (!showMoreDesktop) return
+    setShowHeaderMore(false)
+    setShowMoreDesktop(false)
+    setShowDetailsPopover(false)
+  }, [activeTab])
+
+  useEffect(() => {
+    if (!showMoreDesktop && !showHeaderMore) return
     const handleOutside = (e: MouseEvent) => {
-      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node
+      if (showMoreDesktop && moreMenuRef.current && !moreMenuRef.current.contains(target)) {
         setShowMoreDesktop(false)
+      }
+      if (showHeaderMore && headerMoreRef.current && !headerMoreRef.current.contains(target)) {
+        setShowHeaderMore(false)
       }
     }
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowMoreDesktop(false)
+      if (e.key === 'Escape') {
+        setShowMoreDesktop(false)
+        setShowHeaderMore(false)
+      }
     }
     document.addEventListener('mousedown', handleOutside)
     window.addEventListener('keydown', handleEsc)
@@ -164,7 +183,7 @@ export default function Design2Layout({
       document.removeEventListener('mousedown', handleOutside)
       window.removeEventListener('keydown', handleEsc)
     }
-  }, [showMoreDesktop])
+  }, [showMoreDesktop, showHeaderMore])
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId) || profiles[0]
   const displayName =
@@ -269,36 +288,37 @@ export default function Design2Layout({
         >
           <div className="flex flex-col gap-2.5 w-full min-h-0">
             {/* Smooth Non-Jumping Logo Row */}
-            <div className="relative h-11 w-full flex items-center">
+            <div className="relative h-12 w-full flex items-center">
               <button
                 type="button"
                 onClick={() => setIsSidebarPinned((prev) => !prev)}
                 aria-expanded={isSidebarExpanded}
                 aria-label={isSidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
                 title={isSidebarPinned ? 'Click to collapse sidebar' : 'Click to pin sidebar open'}
-                className="relative w-full h-11 rounded-2xl flex items-center cursor-pointer group focus:outline-none overflow-hidden"
+                className="relative w-full h-12 rounded-2xl flex items-center cursor-pointer group focus:outline-none overflow-hidden"
               >
                 <span
-                  className="w-10 h-10 rounded-2xl flex items-center justify-center border shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+                  className="w-12 h-12 rounded-2xl flex items-center justify-center border shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
                   style={{
-                    backgroundColor: 'var(--d2-primary-soft)',
+                    backgroundColor: 'var(--d2-bg-card)',
                     borderColor: 'var(--d2-border)',
+                    boxShadow: 'var(--d2-shadow-card)',
                     transform: isSidebarExpanded
-                      ? 'translate3d(4px, 0, 0)'
-                      : 'translate3d(10px, 0, 0)',
+                      ? 'translate3d(2px, 0, 0)'
+                      : 'translate3d(6px, 0, 0)',
                   }}
                 >
                   <img
-                    src="/logo.png"
+                    src="/logo-blue.png"
                     alt="JyotishaSutra AI"
-                    className="w-6 h-6 object-contain rounded-lg"
+                    className="w-10 h-10 object-contain rounded-xl"
                   />
                 </span>
                 <span
                   className="font-display text-lg font-bold italic tracking-tight whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                   style={{
                     color: 'var(--d2-primary)',
-                    marginLeft: '12px',
+                    marginLeft: '10px',
                     opacity: isSidebarExpanded ? 1 : 0,
                     transform: isSidebarExpanded
                       ? 'translate3d(0, 0, 0)'
@@ -593,33 +613,61 @@ export default function Design2Layout({
         {/* Sticky Translucent Unified Header Across All Tabs */}
         <header
           data-scrolled={isScrolled}
-          className="d2-sticky-header flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0"
+          className="d2-sticky-header flex flex-wrap lg:flex-nowrap items-center justify-between gap-3 shrink-0"
         >
-          <div className="min-w-0 flex flex-col gap-0.5">
-            <div className="flex flex-wrap items-center gap-1.5">
+          {/* Left: Greeting + Tier Pill + Subline */}
+          <div className="min-w-0 flex flex-col gap-0.5 shrink-0 relative">
+            <div className="flex items-center gap-2">
               <img
-                src="/logo.png"
+                src="/logo-blue.png"
                 alt="JyotishaSutra AI"
-                className="w-5 h-5 object-contain rounded-md shrink-0"
+                className="lg:hidden w-7 h-7 object-contain rounded-lg shrink-0"
               />
-              <span
-                className="font-display text-base sm:text-lg font-bold italic tracking-tight leading-none"
-                style={{ color: 'var(--d2-primary)' }}
+              <h1
+                className="d2-display text-xl sm:text-2xl xl:text-[26px] font-bold leading-tight truncate"
+                style={{ color: 'var(--d2-text-main)' }}
               >
-                JyotishaSutra AI
+                {isOverview
+                  ? `Welcome, ${displayName}`
+                  : `${activeTabMeta?.label || 'Module'} · ${displayName}`}
+              </h1>
+              <button
+                type="button"
+                onClick={onOpenPricing}
+                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider cursor-pointer transition-all shrink-0"
+                style={{
+                  backgroundColor: 'var(--d2-accent)',
+                  color: 'var(--d2-text-main)',
+                }}
+                title="View plan & benefits"
+              >
+                {tierInfo.label}
+              </button>
+              {isPreview && (
+                <span
+                  className="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold"
+                  style={{
+                    backgroundColor: 'var(--d2-primary-soft)',
+                    color: 'var(--d2-primary)',
+                  }}
+                >
+                  Preview
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--d2-text-secondary)' }}>
+              <span className="truncate">
+                JyotishaSutra · {shortSignName(meta.ascendant_sign)} Lagna · {dashaLabel}
               </span>
               {showHeaderVitals && (
                 <>
-                  <span style={{ color: 'var(--d2-border)' }} aria-hidden="true">·</span>
+                  <span aria-hidden="true">·</span>
                   <button
                     type="button"
                     onClick={() => setShowDetailsPopover((prev) => !prev)}
-                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-semibold cursor-pointer transition-all"
-                    style={{
-                      backgroundColor: showDetailsPopover ? 'var(--d2-primary-soft)' : 'var(--d2-bg-card)',
-                      borderColor: 'var(--d2-border)',
-                      color: 'var(--d2-text-secondary)',
-                    }}
+                    className="inline-flex items-center gap-0.5 font-semibold cursor-pointer hover:underline"
+                    style={{ color: 'var(--d2-primary)' }}
                     aria-expanded={showDetailsPopover}
                   >
                     <span>Chart details</span>
@@ -627,31 +675,9 @@ export default function Design2Layout({
                       {showDetailsPopover ? 'expand_less' : 'expand_more'}
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={onOpenPricing}
-                    className="inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-bold cursor-pointer transition-all"
-                    style={{
-                      backgroundColor: 'var(--d2-accent-soft)',
-                      borderColor: 'var(--d2-accent-border)',
-                      color: 'var(--d2-text-main)',
-                    }}
-                  >
-                    {tierInfo.label}
-                  </button>
                 </>
               )}
             </div>
-
-            {/* Crisp Balanced Greeting / Tab Title Line */}
-            <h1
-              className="d2-display text-2xl xl:text-[26px] font-bold leading-tight truncate"
-              style={{ color: 'var(--d2-text-main)' }}
-            >
-              {isOverview
-                ? `Welcome, ${displayName}`
-                : `${activeTabMeta?.label || 'Module'} · ${displayName}`}
-            </h1>
 
             {/* Expandable Secondary Details Popover */}
             {showDetailsPopover && (
@@ -730,172 +756,250 @@ export default function Design2Layout({
             )}
           </div>
 
-          {/* Right side: slim vitals pill bar + quick utility pills (sub-tabs) OR utility pills (Home) */}
-          {showHeaderVitals ? (
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* Center: Clean Horizontal Pill Tab Switcher with More Dropdown */}
+          <nav
+            aria-label="Quick Tab Navigation"
+            className="hidden xl:flex items-center p-1 rounded-full border gap-0.5 shrink-0"
+            style={{
+              backgroundColor: 'var(--d2-bg-card)',
+              borderColor: 'var(--d2-border)',
+              boxShadow: 'var(--d2-shadow-card)',
+            }}
+          >
+            {visiblePrimaryItems.map((item) => {
+              const isActive = item.id === activeTab
+              const route = TAB_TO_ROUTE_MAP[item.id]
+              const to = route ? `/dashboard/${route}` : '/dashboard'
+              return (
+                <Link
+                  key={item.id}
+                  to={to}
+                  className="px-2.5 2xl:px-3 py-1 rounded-full text-xs font-semibold no-underline transition-all whitespace-nowrap"
+                  style={{
+                    backgroundColor: isActive ? 'var(--d2-primary)' : 'transparent',
+                    color: isActive ? 'var(--d2-text-on-primary)' : 'var(--d2-text-secondary)',
+                    boxShadow: isActive ? 'var(--d2-shadow-pill)' : 'none',
+                  }}
+                >
+                  {item.label}
+                </Link>
+              )
+            })}
+
+            {extraEnabledTabs.length > 0 && (
+              <div className="relative" ref={headerMoreRef}>
+                <button
+                  type="button"
+                  onClick={() => setShowHeaderMore((prev) => !prev)}
+                  aria-expanded={showHeaderMore}
+                  aria-haspopup="menu"
+                  className="inline-flex items-center gap-0.5 px-2.5 2xl:px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap"
+                  style={{
+                    backgroundColor: isExtraActive
+                      ? 'var(--d2-primary)'
+                      : showHeaderMore
+                        ? 'var(--d2-primary-soft)'
+                        : 'transparent',
+                    color: isExtraActive
+                      ? 'var(--d2-text-on-primary)'
+                      : showHeaderMore
+                        ? 'var(--d2-primary)'
+                        : 'var(--d2-text-secondary)',
+                    boxShadow: isExtraActive ? 'var(--d2-shadow-pill)' : 'none',
+                  }}
+                >
+                  <span>More</span>
+                  <span
+                    className={`material-symbols-outlined text-[15px] leading-none transition-transform duration-200 ${
+                      showHeaderMore ? 'rotate-180' : ''
+                    }`}
+                  >
+                    expand_more
+                  </span>
+                </button>
+
+                {showHeaderMore && (
+                  <div
+                    role="menu"
+                    aria-label="More Astrology Modules"
+                    className="d2-pop-in absolute right-0 top-full mt-2.5 w-[388px] p-3 rounded-3xl border z-50 space-y-2"
+                    style={{
+                      backgroundColor: 'var(--d2-bg-card)',
+                      borderColor: 'var(--d2-border)',
+                      boxShadow: 'var(--d2-shadow-elevated)',
+                    }}
+                  >
+                    <div
+                      className="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider flex items-center justify-between"
+                      style={{ color: 'var(--d2-text-secondary)' }}
+                    >
+                      <span>More Modules</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowHeaderMore(false)}
+                        className="cursor-pointer text-[11px] font-semibold hover:underline"
+                        style={{ color: 'var(--d2-primary)' }}
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {extraEnabledTabs.map((t) => {
+                        const route = TAB_TO_ROUTE_MAP[t.id]
+                        const to = route ? `/dashboard/${route}` : '/dashboard'
+                        const isActive = t.id === activeTab
+                        const allowed = isTabAllowedForTier(t.id, currentTier)
+                        return (
+                          <Link
+                            key={t.id}
+                            to={to}
+                            role="menuitem"
+                            onClick={() => setShowHeaderMore(false)}
+                            className="flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-2xl no-underline text-xs font-semibold transition-all hover:opacity-90"
+                            style={{
+                              backgroundColor: isActive
+                                ? 'var(--d2-primary)'
+                                : t.id === 'year_2027'
+                                  ? 'var(--d2-accent-soft)'
+                                  : 'var(--d2-bg-subtle)',
+                              color: isActive ? 'var(--d2-text-on-primary)' : 'var(--d2-text-main)',
+                            }}
+                          >
+                            <span className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                className="material-symbols-outlined text-[16px] leading-none shrink-0"
+                                style={{
+                                  color: isActive
+                                    ? 'var(--d2-text-on-primary)'
+                                    : 'var(--d2-primary)',
+                                }}
+                              >
+                                {t.icon}
+                              </span>
+                              <span className="truncate">{t.label}</span>
+                            </span>
+                            {!allowed && !isActive && t.id !== 'year_2027' && (
+                              <span
+                                className="material-symbols-outlined text-[12px] opacity-65 shrink-0"
+                                style={{ color: 'var(--d2-text-secondary)' }}
+                              >
+                                lock
+                              </span>
+                            )}
+                          </Link>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </nav>
+
+          {/* Right side: Profile Selector Pill + 9 Grahas / Action Pills */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {showHeaderVitals && (
               <div
-                className="grid grid-cols-2 sm:inline-flex items-stretch rounded-2xl border overflow-hidden"
+                className="hidden 2xl:inline-flex items-stretch rounded-full border overflow-hidden"
                 style={{
                   backgroundColor: isScrolled ? 'rgba(255, 255, 255, 0.85)' : 'var(--d2-bg-card)',
                   borderColor: 'var(--d2-border)',
                 }}
               >
-                <div className="px-3 py-1.5 border-b sm:border-b-0 border-r" style={{ borderColor: 'var(--d2-border-subtle)' }}>
-                  <div className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: 'var(--d2-text-secondary)' }}>
-                    Lagna
-                  </div>
-                  <div className="text-xs font-bold whitespace-nowrap" style={{ color: 'var(--d2-text-main)' }}>
-                    {shortSignName(meta.ascendant_sign)}
-                  </div>
+                <div className="px-3 py-1 border-r text-xs" style={{ borderColor: 'var(--d2-border-subtle)' }}>
+                  <span style={{ color: 'var(--d2-text-secondary)' }}>Moon </span>
+                  <strong style={{ color: 'var(--d2-text-main)' }}>{shortSignName(meta.moon_sign)}</strong>
                 </div>
-
-                <div className="px-3 py-1.5 border-b sm:border-b-0 sm:border-r" style={{ borderColor: 'var(--d2-border-subtle)' }}>
-                  <div className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: 'var(--d2-text-secondary)' }}>
-                    Moon
-                  </div>
-                  <div className="text-xs font-bold whitespace-nowrap" style={{ color: 'var(--d2-text-main)' }}>
-                    {shortSignName(meta.moon_sign)}
-                  </div>
-                </div>
-
-                <div className="px-3 py-1.5 border-r" style={{ borderColor: 'var(--d2-border-subtle)' }}>
-                  <div className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: 'var(--d2-text-secondary)' }}>
-                    Nakshatra
-                  </div>
-                  <div className="text-xs font-bold whitespace-nowrap" style={{ color: 'var(--d2-text-main)' }}>
-                    {meta.nakshatra} ({meta.pada})
-                  </div>
-                </div>
-
-                <div
-                  className="px-3 py-1.5"
-                  style={{ backgroundColor: 'var(--d2-accent-soft)' }}
-                >
-                  <div className="text-[10px] font-bold uppercase tracking-wide" style={{ color: 'var(--d2-tile-gold-sub)' }}>
-                    Dasha
-                  </div>
-                  <div className="text-xs font-bold whitespace-nowrap" style={{ color: 'var(--d2-text-main)' }}>
-                    {dashaLabel}
-                  </div>
+                <div className="px-3 py-1 text-xs" style={{ backgroundColor: 'var(--d2-accent-soft)' }}>
+                  <span style={{ color: 'var(--d2-tile-gold-sub)' }}>Nakshatra </span>
+                  <strong style={{ color: 'var(--d2-text-main)' }}>{meta.nakshatra}</strong>
                 </div>
               </div>
+            )}
 
-              {onOpenProfile && (
-                <button
-                  type="button"
-                  onClick={onOpenProfile}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-2xl border text-xs font-semibold cursor-pointer transition-all hover:opacity-90"
-                  style={{
-                    backgroundColor: 'var(--d2-primary-soft)',
-                    borderColor: 'var(--d2-border)',
-                    color: 'var(--d2-primary)',
-                  }}
-                  title="Switch birth profile"
-                >
-                  <span className="material-symbols-outlined text-sm leading-none">swap_horiz</span>
-                  <span className="hidden sm:inline max-w-[95px] truncate">{displayName}</span>
-                </button>
-              )}
-
-              {FEATURE_FLAGS.enableDownloadPdf && (
-                <button
-                  type="button"
-                  onClick={handleExportPdf}
-                  disabled={isExporting}
-                  className="inline-flex items-center gap-1 px-2.5 py-2 rounded-2xl border text-xs font-semibold cursor-pointer transition-all disabled:opacity-50"
-                  style={{
-                    backgroundColor: 'var(--d2-bg-card)',
-                    borderColor: 'var(--d2-border)',
-                    color: 'var(--d2-text-main)',
-                  }}
-                  title="Download Astrology PDF Report"
-                  aria-label="Download Astrology PDF Report"
-                >
-                  <span className="material-symbols-outlined text-sm leading-none" style={{ color: 'var(--d2-primary)' }}>
-                    download
-                  </span>
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {isAdminEmail(user?.email) && (
-                <Link
-                  to="/admin/campaigns"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-bold no-underline transition-all"
-                  style={{
-                    backgroundColor: 'var(--d2-bg-card)',
-                    borderColor: 'var(--d2-border)',
-                    color: 'var(--d2-primary)',
-                  }}
-                >
-                  <span className="material-symbols-outlined text-sm leading-none">tune</span>
-                  <span>Admin</span>
-                </Link>
-              )}
-
-              {FEATURE_FLAGS.enableDownloadPdf && (
-                <button
-                  type="button"
-                  onClick={handleExportPdf}
-                  disabled={isExporting}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-semibold cursor-pointer transition-all disabled:opacity-50"
-                  style={{
-                    backgroundColor: 'var(--d2-bg-card)',
-                    borderColor: 'var(--d2-border)',
-                    color: 'var(--d2-text-main)',
-                  }}
-                >
-                  <span className="material-symbols-outlined text-sm leading-none" style={{ color: 'var(--d2-primary)' }}>
-                    download
-                  </span>
-                  <span>{isExporting ? 'Exporting...' : 'PDF Report'}</span>
-                </button>
-              )}
-
-              {onOpenProfile && (
-                <button
-                  type="button"
-                  onClick={onOpenProfile}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-semibold cursor-pointer transition-all"
-                  style={{
-                    backgroundColor: 'var(--d2-primary-soft)',
-                    borderColor: 'var(--d2-border)',
-                    color: 'var(--d2-primary)',
-                  }}
-                  title="Switch birth profile"
-                >
-                  <span className="material-symbols-outlined text-sm leading-none">swap_horiz</span>
-                  <span className="max-w-[110px] truncate">{displayName}</span>
-                </button>
-              )}
-
+            {onOpenProfile && (
               <button
                 type="button"
-                onClick={onOpenPricing}
-                className="inline-flex items-center px-3.5 py-2 rounded-full border text-xs font-bold cursor-pointer transition-all"
+                onClick={onOpenProfile}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-semibold cursor-pointer transition-all hover:opacity-90"
                 style={{
-                  backgroundColor: 'var(--d2-accent-soft)',
-                  borderColor: 'var(--d2-accent-border)',
+                  backgroundColor: 'var(--d2-bg-card)',
+                  borderColor: 'var(--d2-border)',
                   color: 'var(--d2-text-main)',
+                  boxShadow: 'var(--d2-shadow-card)',
+                }}
+                title={`Switch birth profile (${displayName})`}
+              >
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: 'var(--d2-primary)' }}
+                  aria-hidden="true"
+                />
+                <span className="font-bold">{shortSignName(meta.ascendant_sign)}</span>
+                <span className="hidden sm:inline" style={{ color: 'var(--d2-text-secondary)' }}>·</span>
+                <span className="hidden sm:inline max-w-[110px] truncate" style={{ color: 'var(--d2-text-secondary)' }}>
+                  {dashaLabel}
+                </span>
+                <span className="material-symbols-outlined text-sm leading-none" style={{ color: 'var(--d2-text-secondary)' }}>
+                  expand_more
+                </span>
+              </button>
+            )}
+
+            {onToggleGrahas && (
+              <button
+                type="button"
+                onClick={onToggleGrahas}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-all hover:opacity-95"
+                style={{
+                  backgroundColor: 'var(--d2-primary)',
+                  color: 'var(--d2-text-on-primary)',
+                  boxShadow: 'var(--d2-shadow-pill)',
                 }}
               >
-                {tierInfo.label}
-              </button>
-
-              {isPreview && (
-                <span
-                  className="px-3.5 py-2 rounded-full text-xs font-bold"
-                  style={{
-                    backgroundColor: 'var(--d2-accent)',
-                    color: 'var(--d2-text-main)',
-                  }}
-                >
-                  Admin Preview
+                <span className="material-symbols-outlined text-sm leading-none">
+                  {showGrahas ? 'grid_view' : 'table_chart'}
                 </span>
-              )}
-            </div>
-          )}
+                <span>{showGrahas ? 'Lagna Chart' : '9 Grahas'}</span>
+              </button>
+            )}
+
+            {isAdminEmail(user?.email) && (
+              <Link
+                to="/admin/campaigns"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-full border no-underline transition-all"
+                style={{
+                  backgroundColor: 'var(--d2-bg-card)',
+                  borderColor: 'var(--d2-border)',
+                  color: 'var(--d2-primary)',
+                }}
+                title="Admin Dashboard"
+                aria-label="Admin Dashboard"
+              >
+                <span className="material-symbols-outlined text-sm leading-none">tune</span>
+              </Link>
+            )}
+
+            {FEATURE_FLAGS.enableDownloadPdf && (
+              <button
+                type="button"
+                onClick={handleExportPdf}
+                disabled={isExporting}
+                className="inline-flex items-center justify-center w-8 h-8 rounded-full border cursor-pointer transition-all disabled:opacity-50"
+                style={{
+                  backgroundColor: 'var(--d2-bg-card)',
+                  borderColor: 'var(--d2-border)',
+                  color: 'var(--d2-primary)',
+                }}
+                title={isExporting ? 'Exporting PDF...' : 'Download Astrology Data PDF'}
+                aria-label="Download Astrology Data PDF"
+              >
+                <span className="material-symbols-outlined text-sm leading-none">
+                  {isExporting ? 'hourglass_top' : 'download'}
+                </span>
+              </button>
+            )}
+          </div>
         </header>
 
         {/* Page Content */}

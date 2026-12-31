@@ -5,6 +5,7 @@ import { getCurrentTier } from '../../utils/subscriptionManager'
 
 export type TabType =
   | 'overview'
+  | 'year_2027'
   | 'career'
   | 'dasha_timeline'
   | 'marriage'
@@ -25,6 +26,9 @@ export type TabType =
 export const ROUTE_TO_TAB_MAP: Record<string, TabType> = {
   '': 'overview',
   'overview': 'overview',
+  '2027': 'year_2027',
+  'year-2027': 'year_2027',
+  'year_2027': 'year_2027',
   'career': 'career',
   'dasha': 'dasha_timeline',
   'dasha-timeline': 'dasha_timeline',
@@ -53,6 +57,7 @@ export const ROUTE_TO_TAB_MAP: Record<string, TabType> = {
 
 export const TAB_TO_ROUTE_MAP: Record<TabType, string> = {
   'overview': '',
+  'year_2027': '2027',
   'career': 'career',
   'dasha_timeline': 'dasha',
   'marriage': 'relationships',
@@ -80,6 +85,7 @@ export interface TabConfig {
 
 export const ALL_TABS: TabConfig[] = [
   { id: 'overview', label: 'Overview', icon: 'grid_view', description: 'Complete Horoscope Summary' },
+  { id: 'year_2027', label: '2027 Year', icon: 'event_upcoming', description: 'Know Your Year: Aapka 2027 Kaisa Rahega' },
   { id: 'career', label: 'Career', icon: 'work', description: 'Profession, Business & Growth' },
   { id: 'dasha_timeline', label: 'Dasha Timeline', icon: 'calendar_month', description: '120-Year Vimshottari Timeline & Antardashas' },
   { id: 'marriage', label: 'Relationships', icon: 'favorite', description: 'Compatibility & Relationships' },

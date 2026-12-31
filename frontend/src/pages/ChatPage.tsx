@@ -56,6 +56,10 @@ export default function ChatPage() {
   // On Mount & User Change — Load saved profiles / hydrate from backend for active User
   // -----------------------------------------------------------------------
   useEffect(() => {
+    const controller = new AbortController()
+    const fetchTimeout = window.setTimeout(() => controller.abort(), 8000)
+    let cancelled = false
+
     const saved = getSavedProfiles()
     const savedActiveId = getActiveProfileId()
 
@@ -80,9 +84,10 @@ export default function ChatPage() {
       }
 
       // 1. Authenticated User flow: Always prioritize checking database profile
-      authenticatedFetch(`${API_BASE_URL}/api/profile/${user.uid}`)
+      authenticatedFetch(`${API_BASE_URL}/api/profile/${user.uid}`, { signal: controller.signal })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
+          if (cancelled) return
           if (data && data.exists && (data.chart_summary || data.natal_chart)) {
             if (data.retail_question_balance !== undefined) {
               localStorage.setItem('jyotishasutra_retail_question_balance', String(data.retail_question_balance))
@@ -147,12 +152,16 @@ export default function ChatPage() {
           }
         })
         .catch((err) => {
+          if (cancelled) return
           console.error("Failed to fetch database profile, falling back to local profile:", err)
           if (activeLocal && activeLocal.chartData) {
             setStep('ready')
           } else {
             setStep('welcome')
           }
+        })
+        .finally(() => {
+          window.clearTimeout(fetchTimeout)
         })
     } else {
       // 2. Anonymous/Guest User flow: Use localStorage
@@ -165,11 +174,13 @@ export default function ChatPage() {
         if (active.chartData && active.chartData.ascendant_sign) {
           setChartData(active.chartData)
           setStep('ready')
+          window.clearTimeout(fetchTimeout)
         } else if (active.id) {
           // Fallback check profile store for active id
-          authenticatedFetch(`${API_BASE_URL}/api/profile/${active.id}`)
+          authenticatedFetch(`${API_BASE_URL}/api/profile/${active.id}`, { signal: controller.signal })
             .then((res) => (res.ok ? res.json() : null))
             .then((data) => {
+              if (cancelled) return
               if (data && data.exists && data.chart_summary) {
                 if (data.retail_question_balance !== undefined) {
                   localStorage.setItem('jyotishasutra_retail_question_balance', String(data.retail_question_balance))
@@ -182,13 +193,26 @@ export default function ChatPage() {
                 setStep('welcome')
               }
             })
-            .catch(() => setStep('welcome'))
+            .catch(() => {
+              if (!cancelled) setStep('welcome')
+            })
+            .finally(() => {
+              window.clearTimeout(fetchTimeout)
+            })
         } else {
           setStep('ready')
+          window.clearTimeout(fetchTimeout)
         }
       } else {
         setStep('welcome')
+        window.clearTimeout(fetchTimeout)
       }
+    }
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(fetchTimeout)
+      controller.abort()
     }
   }, [user?.uid])
 

@@ -19,7 +19,7 @@ class AnthropicClient:
                 raise ValueError("Claude API key or client is not initialized.")
             return self._offline_vedic_interpretation(user_prompt)
             
-        model_name = model or os.environ.get("CLAUDE_MODEL") or "claude-sonnet-4-5-20250929"
+        model_name = model or os.environ.get("CLAUDE_MODEL") or "claude-sonnet-4-6"
         try:
             message = self.client.messages.create(
                 model=model_name,
@@ -40,12 +40,12 @@ class AnthropicClient:
         except Exception as e:
             print(f"Anthropic generation error with model {model_name}: {e}")
             
-            # If the primary model failed and it wasn't the 3.5 fallback, attempt the fallback
-            if model_name != "claude-3-5-sonnet-20241022":
+            fallback_model = "claude-haiku-4-5-20251001"
+            if model_name != fallback_model:
                 try:
-                    print("Attempting fallback to Claude 3.5 Sonnet (claude-3-5-sonnet-20241022)...")
+                    print(f"Attempting fallback to {fallback_model}...")
                     message = self.client.messages.create(
-                        model="claude-3-5-sonnet-20241022",
+                        model=fallback_model,
                         max_tokens=max_tokens,
                         system=[
                             {
@@ -61,7 +61,7 @@ class AnthropicClient:
                     )
                     return message.content[0].text
                 except Exception as e35:
-                    print(f"Anthropic fallback generation error with model claude-3-5-sonnet-20241022: {e35}")
+                    print(f"Anthropic fallback generation error with model {fallback_model}: {e35}")
                     if raise_on_error:
                         raise e35
             

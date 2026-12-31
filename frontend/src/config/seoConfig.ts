@@ -31,6 +31,18 @@ const seoConfig: Record<string, PageSEO> = {
     ogType: 'website',
   },
 
+  '/2027': {
+    title: 'Know Your Year: Aapka 2027 Kaisa Rahega — JyotishaSutra AI',
+    description:
+      'Discover your personalized 2027 Vedic horoscope with Lahiri Ayanamsa, Varshaphala, Gochar, Ashtakavarga & Hinglish/English month-by-month predictions.',
+    canonical: `${SITE_URL}/2027`,
+    ogType: 'website',
+    breadcrumbs: [
+      { name: 'Home', url: `${SITE_URL}/` },
+      { name: '2027 Report', url: `${SITE_URL}/2027` },
+    ],
+  },
+
   '/pricing': {
     title: 'Pricing Plans — Jyotishasutra AI',
     description:

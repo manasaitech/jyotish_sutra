@@ -74,3 +74,27 @@ export function isTabChatLimitReached(tier: SubscriptionTier, tabUserMessagesCou
   if (getRetailQuestionBalance() > 0) return false
   return tabUserMessagesCount >= 1
 }
+
+export const YEAR_2027_PRICE_INR = 89
+const YEAR_2027_PASS_KEY = 'jyotishasutra_year_2027_pass'
+
+export function isPaidTier(tier?: SubscriptionTier): boolean {
+  const active = tier ?? getCurrentTier()
+  return active === 'standard' || active === 'pro'
+}
+
+export function getYear2027PassUnlocked(): boolean {
+  return localStorage.getItem(YEAR_2027_PASS_KEY) === 'true'
+}
+
+export function setYear2027PassUnlocked(unlocked: boolean): void {
+  if (unlocked) {
+    localStorage.setItem(YEAR_2027_PASS_KEY, 'true')
+  } else {
+    localStorage.removeItem(YEAR_2027_PASS_KEY)
+  }
+}
+
+export function hasYear2027Access(tier?: SubscriptionTier): boolean {
+  return isPaidTier(tier) || getYear2027PassUnlocked()
+}
