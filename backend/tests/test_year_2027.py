@@ -242,6 +242,14 @@ def test_year_2027_places_city_and_pincode():
     assert res_pin.status_code == 200
     assert any("Jaipur" in x["display_name"] for x in res_pin.json()["results"])
 
+    res_orai = client.get("/api/year-2027/places?q=Orai")
+    assert res_orai.status_code == 200
+    orai_items = res_orai.json()["results"]
+    assert any("Orai" in x["display_name"] for x in orai_items)
+    orai = next(x for x in orai_items if "Orai" in x["display_name"])
+    assert 25.5 < orai["lat"] < 26.5
+    assert 79.0 < orai["lon"] < 80.0
+
 
 def test_year_2027_report_complete_structure_and_bilingual(monkeypatch, tmp_path):
     from backend.utils import year_2027_cache

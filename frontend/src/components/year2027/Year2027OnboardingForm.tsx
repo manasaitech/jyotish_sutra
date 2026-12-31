@@ -143,15 +143,20 @@ export default function Year2027OnboardingForm({
   const [unknownTime, setUnknownTime] = useState(Boolean(initialValues?.unknown_time))
 
   const [placeQuery, setPlaceQuery] = useState(initialValues?.place_name || '')
-  const [selectedPlace, setSelectedPlace] = useState<PlaceSuggestion>({
-    display_name: initialValues?.place_name || 'New Delhi, Delhi, India',
-    city: 'New Delhi',
-    pincode: '110001',
-    lat: initialValues?.latitude ?? 28.6139,
-    lon: initialValues?.longitude ?? 77.209,
-    timezone_name: 'Asia/Kolkata',
-    timezone_offset: initialValues?.timezone_offset ?? 5.5,
-  })
+  const [selectedPlace, setSelectedPlace] = useState<PlaceSuggestion | null>(
+    initialValues?.place_name
+      ? {
+          display_name: initialValues.place_name,
+          city: initialValues.place_name.split(',')[0].trim(),
+          pincode: '',
+          lat: initialValues.latitude ?? 28.6139,
+          lon: initialValues.longitude ?? 77.209,
+          timezone_name: 'Asia/Kolkata',
+          timezone_offset: initialValues.timezone_offset ?? 5.5,
+        }
+      : null
+  )
+  const [resolvingSubmitPlace, setResolvingSubmitPlace] = useState(false)
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([])
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [loadingPlaces, setLoadingPlaces] = useState(false)
@@ -172,6 +177,88 @@ export default function Year2027OnboardingForm({
     return () => document.removeEventListener('mousedown', onDocClick)
   }, [])
 
+  const fetchPlaceSuggestions = async (rawQuery: string): Promise<PlaceSuggestion[]> => {
+    const q = rawQuery.trim()
+    if (q.length < 2) return []
+
+    // 1) Primary: backend places endpoint (curated + Open-Meteo + pincode + Nominatim)
+    try {
+      const res = await fetch(`${apiBaseUrl}/api/year-2027/places?q=${encodeURIComponent(q)}`)
+      if (res.ok) {
+        const data = await res.json()
+        if (Array.isArray(data.results) && data.results.length > 0) {
+          return data.results
+        }
+      }
+    } catch {
+      // Fall through cleanly to direct browser geocoders
+    }
+
+    // 2) Browser fallback #1: Open-Meteo Geocoding API (CORS-friendly, works even if backend is waking)
+    try {
+      const cityTerm = q.split(',')[0].trim() || q
+      const omRes = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityTerm)}&count=6&language=en&format=json`
+      )
+      if (omRes.ok) {
+        const omData = await omRes.json()
+        if (Array.isArray(omData?.results) && omData.results.length > 0) {
+          return omData.results.map((r: any) => {
+            const parts = [r.name, r.admin1, r.country].filter(Boolean)
+            const lon = Number(r.longitude)
+            const isIndia = r.country_code === 'IN' || r.country === 'India'
+            return {
+              display_name: Array.from(new Set(parts)).join(', '),
+              city: r.name,
+              pincode: Array.isArray(r.postcodes) && r.postcodes[0] ? String(r.postcodes[0]) : '',
+              lat: Number(r.latitude),
+              lon,
+              timezone_name: r.timezone || (isIndia ? 'Asia/Kolkata' : 'UTC'),
+              timezone_offset: isIndia ? 5.5 : Math.round((lon / 15) * 2) / 2,
+            }
+          })
+        }
+      }
+    } catch {
+      // Fall through to Nominatim
+    }
+
+    // 3) Browser fallback #2: OpenStreetMap Nominatim directly from user's browser
+    try {
+      const nomRes = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=5`
+      )
+      if (nomRes.ok) {
+        const nomData = await nomRes.json()
+        if (Array.isArray(nomData) && nomData.length > 0) {
+          return nomData.map((row: any) => {
+            const lat = Number(row.lat)
+            const lon = Number(row.lon)
+            const disp = String(row.display_name || q)
+            const isIndia = disp.toLowerCase().includes('india')
+            return {
+              display_name: disp,
+              city: disp.split(',')[0].trim(),
+              pincode: '',
+              lat,
+              lon,
+              timezone_name: isIndia ? 'Asia/Kolkata' : 'UTC',
+              timezone_offset: isIndia ? 5.5 : Math.round((lon / 15) * 2) / 2,
+            }
+          })
+        }
+      }
+    } catch {
+      // Ignore cleanly
+    }
+
+    // 4) Offline curated subset match
+    const term = q.toLowerCase()
+    return OFFLINE_FALLBACK_PLACES.filter(
+      (p) => p.display_name.toLowerCase().includes(term) || p.pincode.toLowerCase().includes(term)
+    )
+  }
+
   useEffect(() => {
     if (skipNextPlaceFetchRef.current) {
       skipNextPlaceFetchRef.current = false
@@ -184,34 +271,24 @@ export default function Year2027OnboardingForm({
       return
     }
 
+    let cancelled = false
     const timer = window.setTimeout(async () => {
       setLoadingPlaces(true)
       try {
-        const res = await fetch(`${apiBaseUrl}/api/year-2027/places?q=${encodeURIComponent(q)}`)
-        if (res.ok) {
-          const data = await res.json()
-          if (Array.isArray(data.results)) {
-            setSuggestions(data.results)
-            setShowSuggestions(data.results.length > 0)
-            return
-          }
+        const results = await fetchPlaceSuggestions(q)
+        if (!cancelled) {
+          setSuggestions(results)
+          setShowSuggestions(results.length > 0)
         }
-        throw new Error('Places fallback')
-      } catch {
-        const term = q.toLowerCase()
-        const local = OFFLINE_FALLBACK_PLACES.filter(
-          (p) =>
-            p.display_name.toLowerCase().includes(term) ||
-            p.pincode.toLowerCase().includes(term)
-        )
-        setSuggestions(local)
-        setShowSuggestions(local.length > 0)
       } finally {
-        setLoadingPlaces(false)
+        if (!cancelled) setLoadingPlaces(false)
       }
-    }, 300)
+    }, 260)
 
-    return () => window.clearTimeout(timer)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
   }, [placeQuery, apiBaseUrl])
 
   const handleDobTextChange = (raw: string) => {
@@ -253,14 +330,15 @@ export default function Year2027OnboardingForm({
     }
   }
 
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (step < 3) {
       handleNextStep()
       return
     }
     setLocalError(null)
-    if (!placeQuery.trim()) {
+    const cleanQuery = placeQuery.trim()
+    if (!cleanQuery) {
       setLocalError(
         lang === 'hinglish'
           ? 'Kripya apna janm sthan chunein.'
@@ -279,16 +357,50 @@ export default function Year2027OnboardingForm({
       return
     }
 
+    let resolvedPlace = selectedPlace
+    const matchesSelected =
+      resolvedPlace &&
+      resolvedPlace.display_name.trim().toLowerCase() === cleanQuery.toLowerCase()
+
+    if (!matchesSelected) {
+      if (suggestions.length > 0) {
+        resolvedPlace = suggestions[0]
+      } else {
+        setResolvingSubmitPlace(true)
+        try {
+          const liveMatches = await fetchPlaceSuggestions(cleanQuery)
+          if (liveMatches.length > 0) {
+            resolvedPlace = liveMatches[0]
+          }
+        } finally {
+          setResolvingSubmitPlace(false)
+        }
+      }
+
+      if (!resolvedPlace) {
+        setLocalError(
+          lang === 'hinglish'
+            ? `"${cleanQuery}" ke coordinates nahi mile. Kripya sahi shehar ya paas ke bade shehar ka naam chunein.`
+            : `Could not locate coordinates for "${cleanQuery}". Please choose a city from suggestions.`
+        )
+        return
+      }
+      skipNextPlaceFetchRef.current = true
+      setSelectedPlace(resolvedPlace)
+      setPlaceQuery(resolvedPlace.display_name)
+    }
+    if (!resolvedPlace) return
+
     const effectiveUnknown = unknownTime || !time24.trim()
     onSubmit({
       full_name: fullName.trim(),
       dob: dobInput.trim(),
       tob: effectiveUnknown ? '12:00 PM' : format24To12(time24),
       unknown_time: effectiveUnknown,
-      place_name: selectedPlace.display_name || placeQuery.trim(),
-      latitude: selectedPlace.lat,
-      longitude: selectedPlace.lon,
-      timezone_offset: selectedPlace.timezone_offset,
+      place_name: resolvedPlace.display_name || cleanQuery,
+      latitude: resolvedPlace.lat,
+      longitude: resolvedPlace.lon,
+      timezone_offset: resolvedPlace.timezone_offset,
       focus_area: focusArea,
       email: cleanEmail || undefined,
     })
@@ -586,6 +698,7 @@ export default function Year2027OnboardingForm({
                   value={placeQuery}
                   onChange={(e) => {
                     setPlaceQuery(e.target.value)
+                    setSelectedPlace(null)
                     if (localError) setLocalError(null)
                   }}
                   onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
@@ -623,7 +736,11 @@ export default function Year2027OnboardingForm({
               )}
 
               <div className="text-[11px] font-bold pt-0.5" style={{ color: subColor }}>
-                Lat {selectedPlace.lat.toFixed(2)}°, Lon {selectedPlace.lon.toFixed(2)}° · {selectedPlace.timezone_name}
+                {selectedPlace
+                  ? `Lat ${selectedPlace.lat.toFixed(2)}°, Lon ${selectedPlace.lon.toFixed(2)}° · ${selectedPlace.timezone_name}`
+                  : lang === 'hinglish'
+                    ? 'Shehar type karein aur dropdown se chunein (sahi lat/lon ke liye)'
+                    : 'Type your city & pick from suggestions (auto-resolves exact lat/lon)'}
               </div>
             </div>
 
@@ -724,11 +841,13 @@ export default function Year2027OnboardingForm({
           ) : (
             <button
               type="submit"
-              disabled={isLoading}
-              className="flex-1 py-3.5 px-6 rounded-2xl text-sm sm:text-base font-extrabold text-white transition-all cursor-pointer shadow-md hover:opacity-95 text-center"
+              disabled={isLoading || resolvingSubmitPlace}
+              className="flex-1 py-3.5 px-6 rounded-2xl text-sm sm:text-base font-extrabold text-white transition-all cursor-pointer shadow-md hover:opacity-95 text-center disabled:opacity-60"
               style={{ backgroundColor: primaryColor }}
             >
-              {submitLabel || (lang === 'hinglish' ? '2027 Report Dekhein' : 'Reveal My 2027')}
+              {resolvingSubmitPlace
+                ? lang === 'hinglish' ? 'Location check ho rahi hai...' : 'Locating city...'
+                : submitLabel || (lang === 'hinglish' ? '2027 Report Dekhein' : 'Reveal My 2027')}
             </button>
           )}
         </div>

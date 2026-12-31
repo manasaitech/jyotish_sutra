@@ -662,10 +662,10 @@ def generate_2027_report_pdf(report: Dict[str, Any], lang: str = "en") -> BytesI
         "Y27CompactBody",
         parent=styles["Normal"],
         fontName=SANS_FONT,
-        fontSize=8.5,
-        leading=11.9,
+        fontSize=8.2,
+        leading=11.1,
         textColor=slate_dark,
-        spaceAfter=3,
+        spaceAfter=2.2,
     )
     bullet_style = ParagraphStyle(
         "Y27Bullet",
@@ -838,12 +838,12 @@ def generate_2027_report_pdf(report: Dict[str, Any], lang: str = "en") -> BytesI
             section_hdr,
         )
     )
-    _append_highlights(overview.get("highlighted_points") or [], compact_body, two_col=True)
-    for para in overview.get("detailed_reading") or []:
+    _append_highlights((overview.get("highlighted_points") or [])[:6], compact_body, two_col=True)
+    for para in (overview.get("detailed_reading") or [])[:3]:
         txt = _pick(para, mode)
         if txt:
             story.append(Paragraph(_rich_xml(txt), compact_body))
-    ov_bullets = overview.get("bullet_points") or []
+    ov_bullets = (overview.get("bullet_points") or [])[:6]
     if len(ov_bullets) >= 5:
         bp_rows = []
         for idx in range(0, len(ov_bullets), 2):

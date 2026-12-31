@@ -282,6 +282,35 @@ CURATED_PLACES: List[Dict[str, Any]] = [
     {"display_name": "Dehradun, Uttarakhand, India", "city": "Dehradun", "pincode": "248001", "lat": 30.3165, "lon": 78.0322, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
     {"display_name": "Prayagraj, Uttar Pradesh, India", "city": "Prayagraj", "pincode": "211001", "lat": 25.4358, "lon": 81.8463, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
     {"display_name": "Ujjain, Madhya Pradesh, India", "city": "Ujjain", "pincode": "456001", "lat": 23.1765, "lon": 75.7885, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Orai, Uttar Pradesh, India", "city": "Orai", "pincode": "285001", "lat": 25.9898, "lon": 79.4500, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Rampur, Uttar Pradesh, India", "city": "Rampur", "pincode": "244901", "lat": 28.8101, "lon": 79.0270, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Jhansi, Uttar Pradesh, India", "city": "Jhansi", "pincode": "284001", "lat": 25.4484, "lon": 78.5685, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Meerut, Uttar Pradesh, India", "city": "Meerut", "pincode": "250001", "lat": 28.9845, "lon": 77.7064, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Bareilly, Uttar Pradesh, India", "city": "Bareilly", "pincode": "243001", "lat": 28.3670, "lon": 79.4304, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Aligarh, Uttar Pradesh, India", "city": "Aligarh", "pincode": "202001", "lat": 27.8974, "lon": 78.0880, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Moradabad, Uttar Pradesh, India", "city": "Moradabad", "pincode": "244001", "lat": 28.8386, "lon": 78.7733, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Gorakhpur, Uttar Pradesh, India", "city": "Gorakhpur", "pincode": "273001", "lat": 26.7606, "lon": 83.3732, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Mathura, Uttar Pradesh, India", "city": "Mathura", "pincode": "281001", "lat": 27.4924, "lon": 77.6737, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Ghaziabad, Uttar Pradesh, India", "city": "Ghaziabad", "pincode": "201001", "lat": 28.6692, "lon": 77.4538, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Faridabad, Haryana, India", "city": "Faridabad", "pincode": "121001", "lat": 28.4089, "lon": 77.3178, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Kota, Rajasthan, India", "city": "Kota", "pincode": "324001", "lat": 25.2138, "lon": 75.8648, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Jodhpur, Rajasthan, India", "city": "Jodhpur", "pincode": "342001", "lat": 26.2389, "lon": 73.0243, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Udaipur, Rajasthan, India", "city": "Udaipur", "pincode": "313001", "lat": 24.5854, "lon": 73.7125, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Gwalior, Madhya Pradesh, India", "city": "Gwalior", "pincode": "474001", "lat": 26.2183, "lon": 78.1828, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Jabalpur, Madhya Pradesh, India", "city": "Jabalpur", "pincode": "482001", "lat": 23.1815, "lon": 79.9864, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Raipur, Chhattisgarh, India", "city": "Raipur", "pincode": "492001", "lat": 21.2514, "lon": 81.6296, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Amritsar, Punjab, India", "city": "Amritsar", "pincode": "143001", "lat": 31.6340, "lon": 74.8723, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Ludhiana, Punjab, India", "city": "Ludhiana", "pincode": "141001", "lat": 30.9010, "lon": 75.8573, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Vadodara, Gujarat, India", "city": "Vadodara", "pincode": "390001", "lat": 22.3072, "lon": 73.1812, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Rajkot, Gujarat, India", "city": "Rajkot", "pincode": "360001", "lat": 22.3039, "lon": 70.8022, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Nashik, Maharashtra, India", "city": "Nashik", "pincode": "422001", "lat": 19.9975, "lon": 73.7898, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Visakhapatnam, Andhra Pradesh, India", "city": "Visakhapatnam", "pincode": "530001", "lat": 17.6868, "lon": 83.2185, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Vijayawada, Andhra Pradesh, India", "city": "Vijayawada", "pincode": "520001", "lat": 16.5062, "lon": 80.6480, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Coimbatore, Tamil Nadu, India", "city": "Coimbatore", "pincode": "641001", "lat": 11.0168, "lon": 76.9558, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Madurai, Tamil Nadu, India", "city": "Madurai", "pincode": "625001", "lat": 9.9252, "lon": 78.1198, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Mysuru, Karnataka, India", "city": "Mysuru", "pincode": "570001", "lat": 12.2958, "lon": 76.6394, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Thiruvananthapuram, Kerala, India", "city": "Thiruvananthapuram", "pincode": "695001", "lat": 8.5241, "lon": 76.9366, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
+    {"display_name": "Haridwar, Uttarakhand, India", "city": "Haridwar", "pincode": "249401", "lat": 29.9457, "lon": 78.1642, "timezone_name": "Asia/Kolkata", "timezone_offset": 5.5},
     {"display_name": "London, United Kingdom", "city": "London", "pincode": "SW1A", "lat": 51.5074, "lon": -0.1278, "timezone_name": "Europe/London", "timezone_offset": 0.0},
     {"display_name": "New York, NY, United States", "city": "New York", "pincode": "10001", "lat": 40.7128, "lon": -74.0060, "timezone_name": "America/New_York", "timezone_offset": -5.0},
     {"display_name": "Dubai, United Arab Emirates", "city": "Dubai", "pincode": "00000", "lat": 25.2048, "lon": 55.2708, "timezone_name": "Asia/Dubai", "timezone_offset": 4.0},
@@ -321,13 +350,56 @@ class Year2027PdfRequest(BaseModel):
     birth_request: Optional[Year2027ReportRequest] = None
 
 
+def _query_open_meteo_places(query_text: str, filter_hint: str = "") -> List[Dict[str, Any]]:
+    """Query Open-Meteo Geocoding API (fast, free, cloud-friendly — works reliably from Render)."""
+    out: List[Dict[str, Any]] = []
+    try:
+        res = requests.get(
+            "https://geocoding-api.open-meteo.com/v1/search",
+            params={"name": query_text, "count": 8, "language": "en", "format": "json"},
+            timeout=3.5,
+        )
+        if not res.ok:
+            return out
+        hint = filter_hint.strip().lower()
+        for row in (res.json().get("results") or []):
+            name = str(row.get("name") or "").strip()
+            admin1 = str(row.get("admin1") or "").strip()
+            country = str(row.get("country") or "").strip()
+            lat = row.get("latitude")
+            lon = row.get("longitude")
+            if not name or lat is None or lon is None:
+                continue
+            disp_parts = [p for p in (name, admin1, country) if p]
+            disp = ", ".join(dict.fromkeys(disp_parts))
+            if hint and hint not in disp.lower():
+                continue
+            tz_name, tz_off = find_timezone_offset(float(lat), float(lon), "2027-01-01")
+            postcodes = row.get("postcodes") or []
+            out.append(
+                {
+                    "display_name": disp,
+                    "city": name,
+                    "pincode": str(postcodes[0]) if postcodes else "",
+                    "lat": float(lat),
+                    "lon": float(lon),
+                    "timezone_name": tz_name or str(row.get("timezone") or "Asia/Kolkata"),
+                    "timezone_offset": tz_off,
+                }
+            )
+    except Exception:
+        pass
+    return out
+
+
 @router.get("/year-2027/places")
 def search_places_2027(q: str = Query(..., min_length=2, max_length=100)):
     """
-    Search City or Pincode with fast curated matches + OpenStreetMap Nominatim backup.
+    Search City or Pincode with fast curated matches + India Postal / Open-Meteo / Nominatim resolvers.
     Returns display_name, lat, lon, timezone_name, and timezone_offset.
     """
-    term = q.strip().lower()
+    raw_q = q.strip()
+    term = raw_q.lower()
     matches: List[Dict[str, Any]] = []
 
     for item in CURATED_PLACES:
@@ -340,22 +412,59 @@ def search_places_2027(q: str = Query(..., min_length=2, max_length=100)):
         if len(matches) >= 6:
             break
 
-    # Query OpenStreetMap Nominatim if curated list has < 4 matches
+    seen_names = {m["display_name"].lower() for m in matches}
+
+    # Resolve 6-digit Indian pincodes cleanly -> district/city -> Open-Meteo coordinates
+    if len(matches) < 4 and re.match(r"^\d{6}$", raw_q):
+        try:
+            pin_res = requests.get(f"https://api.postalpincode.in/pincode/{raw_q}", timeout=3.0)
+            if pin_res.ok:
+                arr = pin_res.json() or []
+                offices = (arr[0].get("PostOffice") or []) if arr and isinstance(arr[0], dict) else []
+                if offices:
+                    dist = str(offices[0].get("District") or offices[0].get("Block") or "").strip()
+                    state = str(offices[0].get("State") or "").strip()
+                    if dist:
+                        for om in _query_open_meteo_places(dist, filter_hint=state or "india"):
+                            if om["display_name"].lower() not in seen_names:
+                                om["pincode"] = raw_q
+                                matches.append(om)
+                                seen_names.add(om["display_name"].lower())
+                                if len(matches) >= 6:
+                                    break
+        except Exception:
+            pass
+
+    # Query Open-Meteo Geocoding API (handles cloud IPs reliably)
+    if len(matches) < 4 and not re.match(r"^\d{6}$", raw_q):
+        parts = [p.strip() for p in raw_q.split(",") if p.strip()]
+        primary_city = parts[0] if parts else raw_q
+        secondary_hint = parts[1] if len(parts) > 1 else ""
+        om_results = _query_open_meteo_places(raw_q)
+        if not om_results and primary_city:
+            om_results = _query_open_meteo_places(primary_city, filter_hint=secondary_hint) or _query_open_meteo_places(primary_city)
+        for om in om_results:
+            if om["display_name"].lower() not in seen_names:
+                matches.append(om)
+                seen_names.add(om["display_name"].lower())
+            if len(matches) >= 6:
+                break
+
+    # Final fallback: OpenStreetMap Nominatim
     if len(matches) < 4:
         try:
             res = requests.get(
                 "https://nominatim.openstreetmap.org/search",
                 params={
                     "format": "json",
-                    "q": q.strip(),
+                    "q": raw_q,
                     "limit": 5,
                     "addressdetails": 1,
                 },
-                headers={"User-Agent": "JyotishaSutraAI-2027Report/1.0"},
-                timeout=2.5,
+                headers={"User-Agent": "JyotishaSutraAI-2027/1.0 (https://jyotishasutra.com)"},
+                timeout=3.0,
             )
             if res.ok:
-                seen_names = {m["display_name"].lower() for m in matches}
                 for row in res.json():
                     disp = row.get("display_name", "")
                     if not disp or disp.lower() in seen_names:
@@ -396,6 +505,25 @@ def compute_year_2027_report(
     if not req.full_name.strip():
         raise HTTPException(status_code=422, detail="Full name is required.")
 
+    # Safeguard: if client passed a non-Delhi place_name alongside default Delhi coordinates, resolve exact coordinates
+    resolved_place_name = (req.place_name or "New Delhi, Delhi, India").strip()
+    resolved_lat = float(req.latitude)
+    resolved_lon = float(req.longitude)
+    if (
+        resolved_place_name
+        and abs(resolved_lat - 28.6139) < 0.02
+        and abs(resolved_lon - 77.2090) < 0.02
+        and not any(tok in resolved_place_name.lower() for tok in ("delhi", "1100"))
+    ):
+        try:
+            geo = search_places_2027(q=resolved_place_name).get("results") or []
+            if geo:
+                resolved_place_name = geo[0]["display_name"]
+                resolved_lat = float(geo[0]["lat"])
+                resolved_lon = float(geo[0]["lon"])
+        except Exception:
+            pass
+
     claims = _access.get("claims") or {}
     owner_uid = claims.get("uid") or ""
     profile_key = build_year2027_profile_key(
@@ -403,8 +531,8 @@ def compute_year_2027_report(
         req.dob,
         req.tob,
         req.unknown_time,
-        req.latitude,
-        req.longitude,
+        resolved_lat,
+        resolved_lon,
     )
 
     if owner_uid:
@@ -431,9 +559,9 @@ def compute_year_2027_report(
     tz_name = "Asia/Kolkata"
     tz_offset = req.timezone_offset
     if tz_offset is None:
-        tz_name, tz_offset = find_timezone_offset(req.latitude, req.longitude, req.dob)
+        tz_name, tz_offset = find_timezone_offset(resolved_lat, resolved_lon, req.dob)
     else:
-        resolved_name, _ = find_timezone_offset(req.latitude, req.longitude, req.dob)
+        resolved_name, _ = find_timezone_offset(resolved_lat, resolved_lon, req.dob)
         tz_name = resolved_name
 
     try:
@@ -442,9 +570,9 @@ def compute_year_2027_report(
             dob_str=req.dob,
             tob_str=req.tob,
             unknown_time=req.unknown_time,
-            place_name=req.place_name,
-            latitude=req.latitude,
-            longitude=req.longitude,
+            place_name=resolved_place_name,
+            latitude=resolved_lat,
+            longitude=resolved_lon,
             timezone_offset=float(tz_offset),
             timezone_name=tz_name,
             focus_area=req.focus_area,
