@@ -598,7 +598,8 @@ def verify_mobile_purchase(
 # KNOW YOUR YEAR 2027 ONE-TIME PASS (₹89 FOR UNPAID USERS)
 # ---------------------------------------------------------------------------
 
-YEAR_2027_PRICE_INR = 89.0
+# Temporary ₹1 test price
+YEAR_2027_PRICE_INR = 1.0
 
 
 @router.post("/billing/create-year2027-order")
