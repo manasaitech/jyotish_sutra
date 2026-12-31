@@ -71,15 +71,25 @@ function getVariantNavagrahas(variant: 'design_1' | 'design_2' | 'design_3'): Na
     return INITIAL_NAVAGRAHAS.map((g, i) =>
       i % 2 === 0
         ? { ...g, color: '#1D4ED8', bgColor: '#DBEAFE', borderColor: '#3B82F6' }
-        : { ...g, color: '#B45309', bgColor: '#FEF9C3', borderColor: '#FACC15' }
+        : { ...g, color: '#1E40AF', bgColor: '#FEF9C3', borderColor: '#FACC15' }
     )
   }
   if (variant === 'design_2') {
-    return INITIAL_NAVAGRAHAS.map((g) =>
-      g.id === 'venus'
-        ? { ...g, color: '#BE123C', bgColor: '#FFE4E6', borderColor: '#FB7185' }
-        : g
-    )
+    return INITIAL_NAVAGRAHAS.map((g) => {
+      if (g.id === 'sun') {
+        return { ...g, color: '#1D4ED8', bgColor: '#DBEAFE', borderColor: '#3B82F6' }
+      }
+      if (g.id === 'ketu') {
+        return { ...g, color: '#0F7A4F', bgColor: '#DDF8EA', borderColor: '#34D399' }
+      }
+      if (g.id === 'jupiter') {
+        return { ...g, color: '#1E40AF', bgColor: '#FEF9C3', borderColor: '#FACC15' }
+      }
+      if (g.id === 'venus') {
+        return { ...g, color: '#BE123C', bgColor: '#FFE4E6', borderColor: '#FB7185' }
+      }
+      return g
+    })
   }
   return INITIAL_NAVAGRAHAS
 }

@@ -20,16 +20,16 @@
   --d2-accent-soft: #FEF9C3;
   --d2-accent-border: #FDE047;
 
-  --d2-amber: #854D0E;
-  --d2-amber-bg: #FEFCE8;
-  --d2-amber-border: #FDE68A;
+  --d2-amber: #1D4ED8;
+  --d2-amber-bg: #EFF6FF;
+  --d2-amber-border: #BFDBFE;
 
-  /* Alert / Caution roles tuned cleanly into Warm Amber-Yellow family (zero red/purple) */
+  /* Alert / Caution roles tuned cleanly into Royal Blue family (zero saffron/red/purple) */
   --d2-coral: #2563EB;
-  --d2-coral-deep: #B45309;
-  --d2-coral-soft: #FEF3C7;
-  --d2-coral-bg: #FFFBEB;
-  --d2-coral-border: #FDE68A;
+  --d2-coral-deep: #1D4ED8;
+  --d2-coral-soft: #DBEAFE;
+  --d2-coral-bg: #EFF6FF;
+  --d2-coral-border: #93C5FD;
 
   /* Positive / Guidance roles tuned cleanly into Sky-Royal Blue family */
   --d2-success: #1D4ED8;
@@ -51,8 +51,8 @@
 
   --d2-tile-gold-bg: #FEF08A;
   --d2-tile-gold-ink: #0F172A;
-  --d2-tile-gold-sub: #713F12;
-  --d2-tile-gold-icon: #854D0E;
+  --d2-tile-gold-sub: #1E40AF;
+  --d2-tile-gold-icon: #1D4ED8;
 
   --d2-tile-mint-bg: #DBEAFE;
   --d2-tile-mint-ink: #0F172A;
@@ -61,8 +61,8 @@
 
   --d2-tile-blush-bg: #FEF9C3;
   --d2-tile-blush-ink: #0F172A;
-  --d2-tile-blush-sub: #854D0E;
-  --d2-tile-blush-icon: #B45309;
+  --d2-tile-blush-sub: #1E40AF;
+  --d2-tile-blush-icon: #2563EB;
 
   --d2-tile-pink-bg: #DBEAFE;
   --d2-tile-pink-ink: #0F172A;
@@ -74,10 +74,10 @@
   --d2-tile-rose-sub: #FEF08A;
   --d2-tile-rose-icon: #FDE047;
 
-  --d2-tile-coral-bg: #FFFBEB;
+  --d2-tile-coral-bg: #EFF6FF;
   --d2-tile-coral-ink: #0F172A;
-  --d2-tile-coral-sub: #92400E;
-  --d2-tile-coral-icon: #B45309;
+  --d2-tile-coral-sub: #1E40AF;
+  --d2-tile-coral-icon: #1D4ED8;
 
   --d2-tile-royal-bg: #2563EB;
   --d2-tile-royal-ink: #FFFFFF;
@@ -105,6 +105,8 @@
   --color-inverse-surface: #0F172A;
   --shadow-primary-soft: 0 10px 36px -10px rgba(37, 99, 235, 0.16);
   --gradient-free: linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 100%);
+  --gradient-standard: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%);
+  --gradient-pro: linear-gradient(135deg, #DBEAFE 0%, #FEF9C3 100%);
 
   /* Shared Radius, Spacing, Elevation & Font Tokens */
   --d2-radius-sm: 0.875rem;

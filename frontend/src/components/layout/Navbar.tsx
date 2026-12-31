@@ -5,7 +5,7 @@ import { TIER_CONFIG } from '../../config/subscriptionConfig'
 import { Link } from 'react-router-dom'
 import ExpertConsultationModal from '../expert/ExpertConsultationModal'
 import { useAuth } from '../../context/AuthContext'
-import { getBrandLogoSrc, isAdminEmail } from '../../designs/registry'
+import { getBrandLogoSrc, isAdminEmail, isBentoDesign } from '../../designs/registry'
 import { useDesign } from '../../context/DesignContext'
 
 interface NavbarProps {
@@ -23,9 +23,17 @@ export default function Navbar({
 }: NavbarProps) {
   const { user } = useAuth()
   const { activeDesign } = useDesign()
+  const isDesign2 = isBentoDesign(activeDesign)
   const [isExpertModalOpen, setIsExpertModalOpen] = useState(false)
   const currentTier = getCurrentTier()
   const tierConfig = TIER_CONFIG[currentTier]
+  const resolvedTierColor = isDesign2
+    ? currentTier === 'pro'
+      ? '#1D4ED8'
+      : currentTier === 'standard'
+        ? '#2563EB'
+        : '#475569'
+    : tierConfig.color
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId) || profiles[0]
 
@@ -50,7 +58,7 @@ export default function Navbar({
             onClick={onOpenPricing}
             title="Click to view subscription plans"
             className="text-[8px] sm:text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded-full text-white shadow-xs transition-all hover:scale-105 cursor-pointer shrink-0 hidden xs:inline-block"
-            style={{ backgroundColor: tierConfig.color }}
+            style={{ backgroundColor: resolvedTierColor }}
           >
             {tierConfig.label}
           </button>
@@ -62,7 +70,11 @@ export default function Navbar({
           {user && isAdminEmail(user.email) && (
             <Link
               to="/admin/campaigns"
-              className="flex items-center gap-1 px-1.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-2xl border border-amber-500/40 text-amber-500 hover:bg-amber-500/10 font-bold text-[10px] sm:text-xs shadow-xs transition-all cursor-pointer shrink-0 no-underline"
+              className={`flex items-center gap-1 px-1.5 py-1 sm:px-3 sm:py-1.5 ${
+                isDesign2
+                  ? 'rounded-full border border-primary/40 text-primary hover:bg-primary/10'
+                  : 'rounded-lg sm:rounded-2xl border border-amber-500/40 text-amber-500 hover:bg-amber-500/10'
+              } font-bold text-[10px] sm:text-xs shadow-xs transition-all cursor-pointer shrink-0 no-underline`}
             >
               <span className="material-symbols-outlined text-xs sm:text-base">
                 settings_suggest
@@ -75,7 +87,11 @@ export default function Navbar({
           {/* Talk to Expert Button */}
           <button
             onClick={() => setIsExpertModalOpen(true)}
-            className="flex items-center gap-1 px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-[10px] sm:text-xs shadow-md transition-all cursor-pointer shrink-0 border border-amber-300"
+            className={`flex items-center gap-1 px-2 py-1 sm:px-3 sm:py-1.5 ${
+              isDesign2
+                ? 'rounded-full bg-[var(--d2-accent)] hover:opacity-95 text-[var(--d2-text-main)] border border-[var(--d2-accent-border)]'
+                : 'rounded-lg sm:rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-300'
+            } font-extrabold text-[10px] sm:text-xs shadow-md transition-all cursor-pointer shrink-0`}
           >
             <span className="material-symbols-outlined text-xs sm:text-base" style={{ fontVariationSettings: "'FILL' 1" }}>
               support_agent
@@ -87,7 +103,11 @@ export default function Navbar({
           {/* Upgrade / Pricing Button */}
           <button
             onClick={onOpenPricing}
-            className="flex items-center gap-1 px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold text-[10px] sm:text-xs shadow-md shadow-orange-500/20 transition-all cursor-pointer shrink-0"
+            className={`flex items-center gap-1 px-2 py-1 sm:px-3 sm:py-1.5 ${
+              isDesign2
+                ? 'rounded-full bg-primary hover:bg-primary-container shadow-primary/20'
+                : 'rounded-lg sm:rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 shadow-orange-500/20'
+            } text-white font-bold text-[10px] sm:text-xs shadow-md transition-all cursor-pointer shrink-0`}
           >
             <span className="material-symbols-outlined text-xs sm:text-base" style={{ fontVariationSettings: "'FILL' 1" }}>
               workspace_premium

@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
+import { useDesign } from '../../context/DesignContext'
+import { isBentoDesign } from '../../designs/registry'
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ||
@@ -30,6 +32,8 @@ export default function WebinarRegistrationModal({
   isOpen,
   onClose,
 }: WebinarRegistrationModalProps) {
+  const { activeDesign } = useDesign()
+  const isDesign2 = isBentoDesign(activeDesign)
   const [step, setStep] = useState<'details' | 'processing' | 'success'>('details')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -200,7 +204,7 @@ export default function WebinarRegistrationModal({
                 <span className="text-xs font-bold text-primary bg-primary-fixed px-3 py-1 rounded-full border border-primary/20">
                   Contact Details &amp; Registration
                 </span>
-                <span className="text-xs font-extrabold text-amber-500 bg-amber-500/10 px-2.5 py-0.5 rounded-md border border-amber-500/20">
+                <span className={isDesign2 ? 'text-xs font-extrabold text-primary bg-primary/10 px-2.5 py-0.5 rounded-md border border-primary/20' : 'text-xs font-extrabold text-amber-500 bg-amber-500/10 px-2.5 py-0.5 rounded-md border border-amber-500/20'}>
                   Pass: ₹100.00
                 </span>
               </div>
@@ -253,11 +257,14 @@ export default function WebinarRegistrationModal({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-slate-950 font-extrabold text-sm uppercase tracking-wider transition-all cursor-pointer shadow-md flex items-center justify-center gap-2"
+                  className={isDesign2
+                    ? 'w-full py-3.5 rounded-full bg-primary hover:bg-primary-container disabled:opacity-50 text-white font-extrabold text-sm uppercase tracking-wider transition-all cursor-pointer shadow-md flex items-center justify-center gap-2'
+                    : 'w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-slate-950 font-extrabold text-sm uppercase tracking-wider transition-all cursor-pointer shadow-md flex items-center justify-center gap-2'
+                  }
                 >
                   {isSubmitting ? (
                     <>
-                      <div className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin"></div>
+                      <div className={`w-4 h-4 border-2 ${isDesign2 ? 'border-white' : 'border-slate-950'} border-t-transparent rounded-full animate-spin`}></div>
                       Connecting to Razorpay...
                     </>
                   ) : (
@@ -273,7 +280,7 @@ export default function WebinarRegistrationModal({
               
               <div className="bg-surface-variant/20 border border-outline-variant/60 rounded-xl p-3 text-center">
                 <p className="text-[11px] text-on-surface-variant leading-relaxed font-sans flex items-center justify-center gap-1.5">
-                  <span className="material-symbols-outlined text-xs text-amber-500">verified_user</span>
+                  <span className={`material-symbols-outlined text-xs ${isDesign2 ? 'text-primary' : 'text-amber-500'}`}>verified_user</span>
                   Official payment gateway by <strong>Razorpay</strong>. Instant pass issue.
                 </p>
               </div>

@@ -104,7 +104,7 @@ const MACRO_ICONS: Record<string, string> = {
   varshaphala: 'stars',
 }
 
-function renderRichText(text: string, onDark = false): React.ReactNode {
+function renderRichText(text: string, onDark = false, useBento = false): React.ReactNode {
   const parts = text.split(/(\*\*[^*]+\*\*)/g)
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**')) {
@@ -113,8 +113,12 @@ function renderRichText(text: string, onDark = false): React.ReactNode {
           key={idx}
           className={
             onDark
-              ? 'font-extrabold text-amber-200'
-              : 'font-extrabold text-slate-950 bg-amber-100/80 px-1 py-0.5 rounded'
+              ? useBento
+                ? 'font-extrabold text-[#FEF08A]'
+                : 'font-extrabold text-amber-200'
+              : useBento
+                ? 'font-extrabold text-slate-950 bg-[#DBEAFE]/80 px-1 py-0.5 rounded'
+                : 'font-extrabold text-slate-950 bg-amber-100/80 px-1 py-0.5 rounded'
           }
         >
           {part.slice(2, -2)}
@@ -274,11 +278,11 @@ export default function Year2027ReportView({
       id: 'alerts',
       shortLabel: lang === 'hinglish' ? 'Alerts & Next' : 'Alerts & Share',
       icon: 'notifications_active',
-      accentColor: '#D97706',
+      accentColor: isBento ? '#2563EB' : '#D97706',
     })
 
     return base
-  }, [aspects, conclusion, lang])
+  }, [aspects, conclusion, lang, isBento])
 
   const totalSlides = deckSlides.length
   const safeSlideIdx = Math.max(0, Math.min(totalSlides - 1, activeSlideIdx))
@@ -666,13 +670,21 @@ export default function Year2027ReportView({
         badgeText: '#065F46',
         icon: 'trending_up',
       },
-      alert: {
-        bg: '#FFFBEB',
-        border: '#FDE68A',
-        badgeBg: '#FEF3C7',
-        badgeText: '#92400E',
-        icon: 'warning_amber',
-      },
+      alert: isBento
+        ? {
+            bg: '#EFF6FF',
+            border: '#BFDBFE',
+            badgeBg: '#DBEAFE',
+            badgeText: '#1D4ED8',
+            icon: 'warning_amber',
+          }
+        : {
+            bg: '#FFFBEB',
+            border: '#FDE68A',
+            badgeBg: '#FEF3C7',
+            badgeText: '#92400E',
+            icon: 'warning_amber',
+          },
       focus: {
         bg: '#EFF6FF',
         border: '#BFDBFE',
@@ -765,7 +777,7 @@ export default function Year2027ReportView({
 
               {(ovRecap?.hook_line?.[lang] || report.overview?.summary?.[lang]) && (
                 <p className="text-xs sm:text-[13px] text-white/95 leading-relaxed font-medium">
-                  {renderRichText((ovRecap?.hook_line?.[lang] || report.overview?.summary?.[lang]) ?? '', true)}
+                  {renderRichText((ovRecap?.hook_line?.[lang] || report.overview?.summary?.[lang]) ?? '', true, isBento)}
                 </p>
               )}
 
@@ -964,13 +976,18 @@ export default function Year2027ReportView({
                       key={idx}
                       className="p-2.5 rounded-2xl border text-xs leading-relaxed"
                       style={{
-                        backgroundColor: '#FFFBEB',
-                        borderColor: '#FDE68A',
+                        backgroundColor: isBento ? 'var(--d2-bg-subtle)' : '#FFFBEB',
+                        borderColor: isBento ? 'var(--d2-border)' : '#FDE68A',
                         color: '#1E293B',
                       }}
                     >
-                      <span className="inline-block mr-1 text-amber-600 font-bold">★</span>
-                      {renderRichText(hp[lang])}
+                      <span
+                        className={`inline-block mr-1 font-bold ${isBento ? '' : 'text-amber-600'}`}
+                        style={isBento ? { color: 'var(--d2-primary)' } : undefined}
+                      >
+                        ★
+                      </span>
+                      {renderRichText(hp[lang], false, isBento)}
                     </div>
                   ))}
                 </div>

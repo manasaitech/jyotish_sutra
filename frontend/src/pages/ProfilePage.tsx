@@ -6,7 +6,7 @@ import { useState } from 'react'
 import type { UserProfile } from '../types/profile'
 import { useAuth } from '../context/AuthContext'
 import { useDesign } from '../context/DesignContext'
-import { getBrandLogoSrc } from '../designs/registry'
+import { getBrandLogoSrc, isBentoDesign } from '../designs/registry'
 import { getCurrentTier } from '../utils/subscriptionManager'
 import { TIER_CONFIG, getMaxProfilesForTier } from '../config/subscriptionConfig'
 import { useTheme } from '../hooks/useTheme'
@@ -34,6 +34,7 @@ export default function ProfilePage({
 }: ProfilePageProps) {
   const { user, logout, updateAccountProfile } = useAuth()
   const { activeDesign } = useDesign()
+  const isDesign2 = isBentoDesign(activeDesign)
   const { theme, toggleTheme } = useTheme()
 
   const [isEditingName, setIsEditingName] = useState(false)
@@ -56,6 +57,13 @@ export default function ProfilePage({
 
   const currentTier = getCurrentTier()
   const tierConfig = TIER_CONFIG[currentTier]
+  const resolvedTierColor = isDesign2
+    ? currentTier === 'pro'
+      ? '#1D4ED8'
+      : currentTier === 'standard'
+        ? '#2563EB'
+        : '#475569'
+    : tierConfig.color
   const maxProfiles = getMaxProfilesForTier(currentTier)
   const activeProfile = profiles.find((p) => p.id === activeProfileId) || profiles[0]
 
@@ -281,7 +289,7 @@ export default function ProfilePage({
             <div className="flex items-center gap-3">
               <div
                 className="w-12 h-12 rounded-xl flex items-center justify-center text-white text-xl shadow-md"
-                style={{ backgroundColor: tierConfig.color }}
+                style={{ backgroundColor: resolvedTierColor }}
               >
                 <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>
                   {tierConfig.icon}

@@ -41,7 +41,20 @@ export default function PricingPage({
 }: PricingPageProps) {
   usePageSEO()
   const { activeDesign } = useDesign()
-  const brandLogoBase64 = isBentoDesign(activeDesign) ? LOGO_BLUE_BASE64 : LOGO_BASE64
+  const isDesign2 = isBentoDesign(activeDesign)
+  const brandLogoBase64 = isDesign2 ? LOGO_BLUE_BASE64 : LOGO_BASE64
+  const cosmicAccent = isDesign2 ? '#2563EB' : '#C89B3C'
+  const cosmicBorder = isDesign2 ? 'var(--d2-border, #DBEAFE)' : '#E9DFC8'
+  const resolveTierColor = (tierId: SubscriptionTier, defaultColor: string) =>
+    isDesign2
+      ? tierId === 'pro'
+        ? '#1D4ED8'
+        : tierId === 'standard'
+          ? '#2563EB'
+          : '#475569'
+      : defaultColor
+  const resolveTierBorder = (defaultBorder: string) =>
+    isDesign2 ? 'var(--d2-border, #DBEAFE)' : defaultBorder
   const [activeTier, setActiveTier] = useState<SubscriptionTier>(getCurrentTier())
   const [loadingTier, setLoadingTier] = useState<SubscriptionTier | null>(null)
   const [successTier, setSuccessTier] = useState<SubscriptionTier | null>(null)
@@ -268,7 +281,7 @@ export default function PricingPage({
           contact: orderData.user.phone,
         },
         theme: {
-          color: tier === 'pro' ? '#C89B3C' : '#E67E22',
+          color: isDesign2 ? '#2563EB' : tier === 'pro' ? '#C89B3C' : '#E67E22',
         },
       }
 
@@ -309,6 +322,8 @@ export default function PricingPage({
           {tiers.map((tier) => {
             const isCurrent = activeTier === tier.id
             const isHighlighted = tier.highlighted
+            const tierColor = resolveTierColor(tier.id, tier.color)
+            const tierBorder = resolveTierBorder(tier.borderColor)
 
             return (
               <div
@@ -319,15 +334,15 @@ export default function PricingPage({
                   }`}
                 style={{
                   background: isHighlighted
-                    ? `linear-gradient(135deg, ${tier.color}, ${tier.color}80, ${tier.color})`
-                    : tier.borderColor,
+                    ? `linear-gradient(135deg, ${tierColor}, ${tierColor}80, ${tierColor})`
+                    : tierBorder,
                 }}
               >
                 {/* Most Popular Badge */}
                 {isHighlighted && (
                   <div
                     className="absolute -top-4 left-1/2 -translate-x-1/2 px-5 py-1.5 rounded-full text-white text-xs font-bold shadow-lg z-20 whitespace-nowrap"
-                    style={{ backgroundColor: tier.color }}
+                    style={{ backgroundColor: tierColor }}
                   >
                     ✨ Most Popular
                   </div>
@@ -342,13 +357,13 @@ export default function PricingPage({
                     <div
                       className="w-11 h-11 rounded-xl flex items-center justify-center shadow-sm"
                       style={{
-                        background: `${tier.color}15`,
-                        border: `1.5px solid ${tier.color}30`,
+                        background: `${tierColor}15`,
+                        border: `1.5px solid ${tierColor}30`,
                       }}
                     >
                       <span
                         className="material-symbols-outlined text-2xl"
-                        style={{ color: tier.color, fontVariationSettings: "'FILL' 1" }}
+                        style={{ color: tierColor, fontVariationSettings: "'FILL' 1" }}
                       >
                         {tier.icon}
                       </span>
@@ -358,7 +373,7 @@ export default function PricingPage({
                         {tier.label}
                       </h3>
                       {isCurrent && (
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full text-white" style={{ backgroundColor: tier.color }}>
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full text-white" style={{ backgroundColor: tierColor }}>
                           Current Plan
                         </span>
                       )}
@@ -384,7 +399,7 @@ export default function PricingPage({
                           {!isHeader && (
                             <span
                               className="material-symbols-outlined text-base mt-0.5 shrink-0"
-                              style={{ color: tier.color, fontVariationSettings: "'FILL' 1" }}
+                              style={{ color: tierColor, fontVariationSettings: "'FILL' 1" }}
                             >
                               check_circle
                             </span>
@@ -400,9 +415,9 @@ export default function PricingPage({
                     <div
                       className="w-full py-3 px-6 rounded-2xl text-center text-sm font-bold border-2"
                       style={{
-                        borderColor: tier.color + '40',
-                        color: tier.color,
-                        backgroundColor: tier.color + '10',
+                        borderColor: tierColor + '40',
+                        color: tierColor,
+                        backgroundColor: tierColor + '10',
                       }}
                     >
                       <span className="flex items-center justify-center gap-2">
@@ -418,7 +433,7 @@ export default function PricingPage({
                       disabled={loadingTier !== null}
                       className="w-full py-3 px-6 rounded-2xl text-white font-bold text-sm shadow-lg hover:shadow-xl transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
                       style={{
-                        background: `linear-gradient(135deg, ${tier.color}, ${tier.color}CC)`,
+                        background: `linear-gradient(135deg, ${tierColor}, ${tierColor}CC)`,
                       }}
                     >
                       {loadingTier === tier.id ? (
@@ -440,7 +455,7 @@ export default function PricingPage({
           <div
             className="relative rounded-3xl p-[2px] transition-all duration-300 hover:scale-[1.01]"
             style={{
-              background: '#E9DFC8',
+              background: cosmicBorder,
             }}
           >
             <div
@@ -454,8 +469,8 @@ export default function PricingPage({
                     <div
                       className="w-11 h-11 rounded-xl flex items-center justify-center shadow-sm"
                       style={{
-                        background: '#C89B3C15',
-                        color: '#C89B3C',
+                        background: `${cosmicAccent}15`,
+                        color: cosmicAccent,
                       }}
                     >
                       <span className="material-symbols-outlined font-semibold">payments</span>
@@ -502,7 +517,7 @@ export default function PricingPage({
                         const val = parseInt(e.target.value, 10)
                         setQuestionsCount(isNaN(val) ? 0 : Math.min(500, Math.max(0, val)))
                       }}
-                      className="w-20 px-2 py-1 border border-outline-variant rounded-lg text-xs bg-surface focus:outline-none focus:border-[#C89B3C] text-center font-bold"
+                      className={`w-20 px-2 py-1 border border-outline-variant rounded-lg text-xs bg-surface focus:outline-none text-center font-bold ${isDesign2 ? 'focus:border-primary' : 'focus:border-[#C89B3C]'}`}
                     />
                   </div>
 
@@ -517,7 +532,9 @@ export default function PricingPage({
                           type="button"
                           onClick={() => setQuestionsCount(num)}
                           className={`px-2.5 py-1 rounded-lg border text-[10px] font-semibold transition-all cursor-pointer ${questionsCount === num
-                              ? 'bg-[#C89B3C]/15 border-[#C89B3C] text-[#C89B3C] font-bold'
+                              ? isDesign2
+                                ? 'bg-primary/15 border-primary text-primary font-bold'
+                                : 'bg-[#C89B3C]/15 border-[#C89B3C] text-[#C89B3C] font-bold'
                               : 'border-outline-variant text-on-surface-variant hover:bg-surface-variant/20'
                             }`}
                         >
@@ -527,11 +544,17 @@ export default function PricingPage({
                     </div>
                   </div>
 
-                  <div className="bg-[#C89B3C]/5 border border-[#C89B3C]/10 rounded-xl p-3 text-center">
+                  <div
+                    className="rounded-xl p-3 text-center border"
+                    style={{
+                      backgroundColor: `${cosmicAccent}0D`,
+                      borderColor: `${cosmicAccent}20`,
+                    }}
+                  >
                     <span className="text-[9px] uppercase font-bold text-on-surface-variant block tracking-wider mb-0.5">
                       Total Investment
                     </span>
-                    <span className="text-xl font-display font-black text-[#C89B3C]">
+                    <span className="text-xl font-display font-black" style={{ color: cosmicAccent }}>
                       ₹ {(questionsCount * 9.9).toFixed(1)}
                     </span>
                   </div>
@@ -541,7 +564,7 @@ export default function PricingPage({
               {/* Footer and Button */}
               <div className="space-y-4 mt-auto">
                 <div className="text-[10px] text-center text-on-surface-variant font-medium">
-                  Current balance: <strong className="text-[#C89B3C]">{retailBalance} Questions</strong>
+                  Current balance: <strong style={{ color: cosmicAccent }}>{retailBalance} Questions</strong>
                 </div>
 
                 <button
@@ -549,7 +572,7 @@ export default function PricingPage({
                   disabled={purchasingQuestions || questionsCount <= 0}
                   className="w-full py-3 px-4 text-white font-bold text-xs rounded-2xl shadow-md transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5"
                   style={{
-                    background: 'linear-gradient(135deg, #C89B3C, #C89B3CCC)'
+                    background: `linear-gradient(135deg, ${cosmicAccent}, ${cosmicAccent}CC)`
                   }}
                 >
                   {purchasingQuestions ? (

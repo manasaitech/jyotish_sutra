@@ -21,9 +21,9 @@
   --d2-accent-soft: #FFF6D6;
   --d2-accent-border: #F2CC5C;
 
-  --d2-amber: #9A631A;
-  --d2-amber-bg: #FDF6E9;
-  --d2-amber-border: #EFE0C1;
+  --d2-amber: #1D4ED8;
+  --d2-amber-bg: #EFF6FF;
+  --d2-amber-border: #BFDBFE;
 
   --d2-coral: #DC2626;
   --d2-coral-deep: #B91C1C;
@@ -50,8 +50,8 @@
 
   --d2-tile-gold-bg: #FFE680;
   --d2-tile-gold-ink: #0F172A;
-  --d2-tile-gold-sub: #4E3C00;
-  --d2-tile-gold-icon: #7C5200;
+  --d2-tile-gold-sub: #334155;
+  --d2-tile-gold-icon: #1D4ED8;
 
   --d2-tile-mint-bg: #DDF8EA;
   --d2-tile-mint-ink: #0F172A;
@@ -73,7 +73,7 @@
   --d2-tile-rose-sub: #FEE2E2;
   --d2-tile-rose-icon: #FFFFFF;
 
-  --d2-tile-coral-bg: #FFEDE8;
+  --d2-tile-coral-bg: #FEE2E2;
   --d2-tile-coral-ink: #0F172A;
   --d2-tile-coral-sub: #7F1D1D;
   --d2-tile-coral-icon: #B91C1C;
@@ -104,6 +104,8 @@
   --color-inverse-surface: #0F172A;
   --shadow-primary-soft: 0 10px 36px -10px rgba(29, 78, 216, 0.16);
   --gradient-free: linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 100%);
+  --gradient-standard: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%);
+  --gradient-pro: linear-gradient(135deg, #DBEAFE 0%, #FFFFFF 100%);
 
   /* Spacing & Smooth Roundish Radius Tokens */
   --d2-radius-sm: 0.875rem;
@@ -485,3 +487,58 @@
 }
 
 /* Public Footer keeps original soft-tinted structure under design_2 color tokens */
+
+/* Zero-Saffron Global Overrides scoped strictly to design_2 & design_3 */
+:is([data-design="design_2"], [data-design="design_3"]) {
+  --color-amber-50: #EFF6FF;
+  --color-amber-100: #DBEAFE;
+  --color-amber-200: #BFDBFE;
+  --color-amber-300: #93C5FD;
+  --color-amber-400: #60A5FA;
+  --color-amber-500: #2563EB;
+  --color-amber-600: #1D4ED8;
+  --color-amber-700: #1E40AF;
+  --color-amber-800: #1E3A8A;
+  --color-amber-900: #172554;
+  --color-amber-950: #0F172A;
+
+  --color-orange-50: #EFF6FF;
+  --color-orange-100: #DBEAFE;
+  --color-orange-200: #BFDBFE;
+  --color-orange-300: #93C5FD;
+  --color-orange-400: #60A5FA;
+  --color-orange-500: #2563EB;
+  --color-orange-600: #1D4ED8;
+  --color-orange-700: #1E40AF;
+  --color-orange-800: #1E3A8A;
+  --color-orange-900: #172554;
+  --color-orange-950: #0F172A;
+}
+
+:is([data-design="design_2"], [data-design="design_3"]) .shimmer {
+  background: linear-gradient(90deg, transparent, rgba(37, 99, 235, 0.06), transparent);
+}
+
+:is([data-design="design_2"], [data-design="design_3"]) .disclaimer-card {
+  background-color: var(--d2-bg-subtle);
+  color: var(--d2-text-main);
+  border-color: var(--d2-border);
+}
+
+:is([data-design="design_2"], [data-design="design_3"]) .disclaimer-icon {
+  color: var(--d2-primary);
+}
+
+:is([data-design="design_2"], [data-design="design_3"]) .disclaimer-text {
+  color: var(--d2-text-secondary);
+}
+
+:is([data-design="design_2"], [data-design="design_3"]) .markdown-container blockquote {
+  background-color: rgba(37, 99, 235, 0.05) !important;
+  border-left-color: var(--d2-primary, #2563EB) !important;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.04) !important;
+}
+
+:is([data-design="design_2"], [data-design="design_3"]) .markdown-container blockquote p {
+  color: var(--d2-text-main, #0F172A) !important;
+}

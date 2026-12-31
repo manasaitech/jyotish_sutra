@@ -344,8 +344,10 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
             <button
               onClick={() => setIsExpertModalOpen(true)}
               className={`flex items-center justify-center gap-1 px-2.5 lg:px-3 xl:px-3.5 py-1.5 lg:py-2 ${
-                isDesign2 ? 'rounded-full' : 'rounded-xl'
-              } bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-[11px] lg:text-xs tracking-wider uppercase shadow-md transition-all cursor-pointer border border-amber-300 shrink-0`}
+                isDesign2
+                  ? 'rounded-full bg-[var(--d2-accent)] hover:opacity-95 text-[var(--d2-text-main)] border border-[var(--d2-accent-border)]'
+                  : 'rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-300'
+              } font-extrabold text-[11px] lg:text-xs tracking-wider uppercase shadow-md transition-all cursor-pointer shrink-0`}
               title="Talk to Expert"
             >
               <span className="material-symbols-outlined text-sm sm:text-base" style={{ fontVariationSettings: "'FILL' 1" }}>
@@ -360,9 +362,11 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
                 {isAdminEmail(user.email) && (
                   <button
                     onClick={() => navigate('/admin/campaigns')}
-                    className={`text-amber-600 border border-amber-500/40 hover:bg-amber-500/10 px-2.5 lg:px-4 py-1.5 lg:py-2.5 text-[11px] lg:text-xs font-extrabold tracking-wider uppercase transition-all cursor-pointer ${
-                      isDesign2 ? 'rounded-full' : 'rounded-xl'
-                    } whitespace-nowrap flex items-center gap-1.5`}
+                    className={`${
+                      isDesign2
+                        ? 'text-primary border border-primary/40 hover:bg-primary/10 rounded-full'
+                        : 'text-amber-600 border border-amber-500/40 hover:bg-amber-500/10 rounded-xl'
+                    } px-2.5 lg:px-4 py-1.5 lg:py-2.5 text-[11px] lg:text-xs font-extrabold tracking-wider uppercase transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5`}
                   >
                     <span className="material-symbols-outlined text-sm sm:text-base">settings_suggest</span>
                     <span>Admin</span>

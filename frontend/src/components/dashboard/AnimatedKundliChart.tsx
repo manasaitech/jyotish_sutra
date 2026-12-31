@@ -159,8 +159,8 @@ export default function AnimatedKundliChart({ chartData }: AnimatedKundliChartPr
                       y={houseInfo.signY}
                       textAnchor="middle"
                       dominantBaseline="central"
-                      className={`text-[12px] font-bold fill-[#B37D4E] transition-all ${
-                        isHovered ? 'opacity-100 font-extrabold fill-primary' : 'opacity-75'
+                      className={`text-[12px] font-bold transition-all ${
+                        isHovered ? 'opacity-100 font-extrabold fill-primary' : 'opacity-75 fill-on-surface-variant'
                       }`}
                     >
                       {signNum}
@@ -188,7 +188,7 @@ export default function AnimatedKundliChart({ chartData }: AnimatedKundliChartPr
                           const info = PLANET_INFO_MAP[p.key] || {
                             short: p.key.slice(0, 2).toUpperCase(),
                             icon: '✨',
-                            color: '#E67E22',
+                            color: 'var(--color-primary, #E67E22)',
                           }
 
                           // Offset planets horizontally if multiple exist in same house

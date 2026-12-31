@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import usePageSEO from '../hooks/usePageSEO'
 import { blogArticles } from '../config/blogsData'
+import { useDesign } from '../context/DesignContext'
+import { isBentoDesign } from '../designs/registry'
 
 interface BlogArticlePageProps {
   onNavigateBack: () => void
@@ -10,6 +12,8 @@ interface BlogArticlePageProps {
 export default function BlogArticlePage({ onNavigateBack }: BlogArticlePageProps) {
   const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
+  const { activeDesign } = useDesign()
+  const isDesign2 = isBentoDesign(activeDesign)
 
   const article = blogArticles.find((a) => a.slug === slug)
 
@@ -114,13 +118,15 @@ export default function BlogArticlePage({ onNavigateBack }: BlogArticlePageProps
       {/* ═══════════════════════════════════════════════ */}
       <header
         style={{
-          background: 'radial-gradient(ellipse at 20% -10%, rgba(230, 126, 34, 0.2), transparent 55%), radial-gradient(ellipse at 90% 0%, rgba(200, 155, 60, 0.15), transparent 50%), linear-gradient(180deg, #180d29, #231539 85%)'
+          background: isDesign2
+            ? 'radial-gradient(ellipse at 20% -10%, rgba(37, 99, 235, 0.32), transparent 55%), radial-gradient(ellipse at 90% 0%, rgba(59, 130, 246, 0.22), transparent 50%), linear-gradient(180deg, #0F172A, #1E293B 85%)'
+            : 'radial-gradient(ellipse at 20% -10%, rgba(230, 126, 34, 0.2), transparent 55%), radial-gradient(ellipse at 90% 0%, rgba(200, 155, 60, 0.15), transparent 50%), linear-gradient(180deg, #180d29, #231539 85%)'
         }}
         className="relative py-16 sm:py-24 px-6 text-center border-b border-outline-variant/60 text-[#FAF8F3] overflow-hidden"
       >
         {/* Celestial background overlay */}
         <div className="absolute inset-0 opacity-[0.12] pointer-events-none mix-blend-overlay">
-          <div className="absolute inset-0 bg-[radial-gradient(#E67E22_1px,transparent_1px)] [background-size:16px_16px]"></div>
+          <div className={`absolute inset-0 ${isDesign2 ? 'bg-[radial-gradient(#60A5FA_1px,transparent_1px)]' : 'bg-[radial-gradient(#E67E22_1px,transparent_1px)]'} [background-size:16px_16px]`}></div>
         </div>
 
         <div className="max-w-4xl mx-auto relative z-10 flex flex-col items-center">
