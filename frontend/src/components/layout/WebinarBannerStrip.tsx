@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import WebinarRegistrationModal from './WebinarRegistrationModal'
 import { useDesign } from '../../context/DesignContext'
+import { isBentoDesign } from '../../designs/registry'
 
 export default function WebinarBannerStrip() {
   const [isWebinarModalOpen, setIsWebinarModalOpen] = useState(false)
   const { activeDesign } = useDesign()
-  const isDesign2 = activeDesign === 'design_2'
+  const isDesign2 = isBentoDesign(activeDesign)
 
   return (
     <>

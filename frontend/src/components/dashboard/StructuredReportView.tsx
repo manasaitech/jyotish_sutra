@@ -17,6 +17,7 @@
 
 import { useState } from 'react'
 import { useDesign } from '../../context/DesignContext'
+import { isBentoDesign } from '../../designs/registry'
 import StructuredReportV2 from '../../designs/design_2/StructuredReportV2'
 import type {
   StructuredReport,
@@ -59,7 +60,7 @@ export default function StructuredReportView({ report }: StructuredReportViewPro
   const r = report?.report
   if (!r) return null
 
-  if (activeDesign === 'design_2') {
+  if (isBentoDesign(activeDesign)) {
     return <StructuredReportV2 report={report} />
   }
 

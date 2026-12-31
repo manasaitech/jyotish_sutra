@@ -9,9 +9,11 @@ describe('Design Registry Fallback & Routing', () => {
     expect(resolveEffectiveDesign('design_999')).toBe('design_1')
   })
 
-  it('falls back to design_1 when design_3 is requested (not built yet)', () => {
-    expect(resolveEffectiveDesign('design_3')).toBe('design_1')
-    expect(resolveEffectiveDesign('design_3', 'overview')).toBe('design_1')
+  it('supports all dashboard tabs for design_3', () => {
+    expect(resolveEffectiveDesign('design_3')).toBe('design_3')
+    expect(resolveEffectiveDesign('design_3', 'overview')).toBe('design_3')
+    expect(resolveEffectiveDesign('design_3', 'finance')).toBe('design_3')
+    expect(resolveEffectiveDesign('design_3', 'doshas')).toBe('design_3')
   })
 
   it('supports all dashboard tabs for design_2', () => {

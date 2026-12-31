@@ -243,9 +243,7 @@ export default function AdminCampaignsPage() {
       }
       await refreshDesignConfig()
       setDesignNotice(
-        targetDesign === 'design_3'
-          ? 'Saved design_3 in DB (reserved/unbuilt — users automatically fall back to design_1).'
-          : `Active design switched to ${targetDesign}. Normal users will see it on their next page load.`
+        `Active design switched to ${targetDesign}. Normal users will see it on their next page load.`
       )
     } catch (err: any) {
       alert(err.message || 'Failed to switch design.')

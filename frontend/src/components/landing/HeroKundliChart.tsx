@@ -18,7 +18,7 @@ interface Navagraha {
 }
 
 interface HeroKundliChartProps {
-  variant?: 'design_1' | 'design_2'
+  variant?: 'design_1' | 'design_2' | 'design_3'
 }
 
 // 9 Navagraha planets with color coding matching the Gochar chart
@@ -66,18 +66,41 @@ const SIGN_POSITIONS: { num: number; x: number; y: number }[] = [
   { num: 12, x: 300, y: 38 },
 ]
 
+function getVariantNavagrahas(variant: 'design_1' | 'design_2' | 'design_3'): Navagraha[] {
+  if (variant === 'design_3') {
+    return INITIAL_NAVAGRAHAS.map((g, i) =>
+      i % 2 === 0
+        ? { ...g, color: '#1D4ED8', bgColor: '#DBEAFE', borderColor: '#3B82F6' }
+        : { ...g, color: '#B45309', bgColor: '#FEF9C3', borderColor: '#FACC15' }
+    )
+  }
+  if (variant === 'design_2') {
+    return INITIAL_NAVAGRAHAS.map((g) =>
+      g.id === 'venus'
+        ? { ...g, color: '#BE123C', bgColor: '#FFE4E6', borderColor: '#FB7185' }
+        : g
+    )
+  }
+  return INITIAL_NAVAGRAHAS
+}
+
 export default function HeroKundliChart({ variant = 'design_1' }: HeroKundliChartProps) {
-  const isV2 = variant === 'design_2'
-  const [navagrahas, setNavagrahas] = useState<Navagraha[]>(() =>
-    isV2
-      ? INITIAL_NAVAGRAHAS.map((g) =>
-        g.id === 'venus'
-          ? { ...g, color: '#BE123C', bgColor: '#FFE4E6', borderColor: '#FB7185' }
-          : g
-      )
-      : INITIAL_NAVAGRAHAS
-  )
+  const isV2 = variant === 'design_2' || variant === 'design_3'
+  const [navagrahas, setNavagrahas] = useState<Navagraha[]>(() => getVariantNavagrahas(variant))
   const [visiblePlanetsCount, setVisiblePlanetsCount] = useState(0)
+
+  // Keep Navagraha palette synced if design_2/design_3 resolves asynchronously
+  useEffect(() => {
+    setNavagrahas((prev) => {
+      const paletteMap = new Map(getVariantNavagrahas(variant).map((g) => [g.id, g]))
+      return prev.map((g) => {
+        const nextStyle = paletteMap.get(g.id)
+        return nextStyle
+          ? { ...g, color: nextStyle.color, bgColor: nextStyle.bgColor, borderColor: nextStyle.borderColor }
+          : g
+      })
+    })
+  }, [variant])
 
   // 1. Initial Load: Reveal planets one by one after line animation finishes
   useEffect(() => {

@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, useNavigate, useLocation, Link, Navigate 
 import ChatPage from './pages/ChatPage'
 import LoginPage from './pages/LoginPage'
 import LandingPage from './pages/LandingPage'
-import { isAdminEmail } from './designs/registry'
+import { isAdminEmail, isBentoDesign } from './designs/registry'
 import PricingPage from './pages/PricingPage'
 import ContactPage from './pages/ContactPage'
 import PrivacyPage from './pages/PrivacyPage'
@@ -62,7 +62,7 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false)
   const [activeHomeSection, setActiveHomeSection] = useState<'home' | 'features' | 'testimonials'>('home')
   const moreMenuRef = useRef<HTMLDivElement>(null)
-  const isDesign2 = activeDesign === 'design_2'
+  const isDesign2 = isBentoDesign(activeDesign)
 
   // Scroll to top whenever the route changes and close More menu
   useEffect(() => {

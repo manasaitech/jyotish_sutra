@@ -417,7 +417,7 @@ export default function KundliMatchingV2({
       <section
         className="rounded-3xl p-5 sm:p-6 shadow-sm"
         style={{
-          background: 'linear-gradient(135deg, var(--d2-tile-rose-bg) 0%, var(--d2-coral-deep) 100%)',
+          background: 'var(--d2-match-hero-bg, linear-gradient(135deg, var(--d2-tile-rose-bg) 0%, var(--d2-coral-deep) 100%))',
           color: 'var(--d2-bg-card)',
         }}
       >
@@ -941,7 +941,7 @@ export default function KundliMatchingV2({
             <div
               className="px-6 py-4 flex items-center justify-between gap-3"
               style={{
-                background: 'linear-gradient(135deg, var(--d2-tile-rose-bg) 0%, var(--d2-coral-deep) 100%)',
+                background: 'var(--d2-match-hero-bg, linear-gradient(135deg, var(--d2-tile-rose-bg) 0%, var(--d2-coral-deep) 100%))',
                 color: 'var(--d2-bg-card)',
               }}
             >

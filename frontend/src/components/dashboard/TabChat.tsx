@@ -12,6 +12,7 @@ import {
 import { getChatLimitForTier } from '../../config/subscriptionConfig'
 import { useAuth } from '../../context/AuthContext'
 import { useDesign } from '../../context/DesignContext'
+import { isBentoDesign } from '../../designs/registry'
 import FloatingJyotishBotV2 from '../../designs/design_2/FloatingJyotishBotV2'
 
 export interface Message {
@@ -221,13 +222,13 @@ export default function TabChat({
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (activeDesign === 'design_2') return
+    if (isBentoDesign(activeDesign)) return
     if (messagesEndRef.current) {
       messagesEndRef.current.scrollIntoView({ behavior: 'smooth' })
     }
   }, [messages, loading, activeDesign])
 
-  if (activeDesign === 'design_2') {
+  if (isBentoDesign(activeDesign)) {
     return (
       <FloatingJyotishBotV2
         tab={tab}

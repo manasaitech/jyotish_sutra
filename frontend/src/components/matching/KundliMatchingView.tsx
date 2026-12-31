@@ -5,6 +5,7 @@ import TabChat, { type Message } from '../dashboard/TabChat'
 import { authenticatedFetch } from '../../utils/apiClient'
 import { readMatchingCache, writeMatchingCache } from '../../utils/matchingCache'
 import { useDesign } from '../../context/DesignContext'
+import { isBentoDesign } from '../../designs/registry'
 import KundliMatchingV2 from '../../designs/design_2/KundliMatchingV2'
 
 interface KundliMatchingViewProps {
@@ -373,7 +374,7 @@ export default function KundliMatchingView({
     setPersonB(prevA)
   }
 
-  if (activeDesign === 'design_2') {
+  if (isBentoDesign(activeDesign)) {
     return (
       <>
         <KundliMatchingV2

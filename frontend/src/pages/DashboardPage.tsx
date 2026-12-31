@@ -11,7 +11,7 @@ import { authenticatedFetch } from '../utils/apiClient'
 import { getCurrentTier } from '../utils/subscriptionManager'
 import { FEATURE_FLAGS } from '../config/featureFlags'
 import { useDesign } from '../context/DesignContext'
-import { resolveEffectiveDesign } from '../designs/registry'
+import { resolveEffectiveDesign, isBentoDesign } from '../designs/registry'
 import HomeDashboardV2 from '../designs/design_2/HomeDashboardV2'
 import DashboardShellV2 from '../designs/design_2/DashboardShellV2'
 
@@ -170,7 +170,7 @@ export default function DashboardPage({
   const activeProfile = profiles.find((p) => p.id === activeProfileId) || profiles[0]
   const displayName = birthData?.fullName || (birthData as any)?.name || activeProfile?.name || chartData?.name || 'Seeker'
 
-  if (effectiveDesign === 'design_2') {
+  if (isBentoDesign(effectiveDesign)) {
     if (activeTab === 'overview') {
       return (
         <HomeDashboardV2

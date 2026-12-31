@@ -2,6 +2,7 @@ import type { TabType } from './TabNavigation'
 import { formatSignWithHindi, formatPlanetWithHindi } from '../../utils/hindiMapping'
 import { getCurrentDashaFromChart } from '../../utils/dashaCalculator'
 import { useDesign } from '../../context/DesignContext'
+import { isBentoDesign } from '../../designs/registry'
 
 interface SummaryCardItem {
   label: string
@@ -31,7 +32,7 @@ export default function SummaryCards({
   const { activeDesign } = useDesign()
   const rawCards = getCardsForTab(tab, chartData, computed, birthData, structuredData)
   const cards =
-    activeDesign === 'design_2'
+    isBentoDesign(activeDesign)
       ? rawCards.map((c) => ({
           ...c,
           value: typeof c.value === 'string' ? c.value.replace(/\s*\([^)]*[\u0900-\u097F][^)]*\)/g, '') : c.value,

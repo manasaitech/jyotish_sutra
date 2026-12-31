@@ -98,7 +98,7 @@ export default function Design2Layout({
   children,
 }: Design2LayoutProps) {
   const { user } = useAuth()
-  const { isPreview } = useDesign()
+  const { activeDesign, isPreview } = useDesign()
 
   const [showDetailsPopover, setShowDetailsPopover] = useState(false)
   const [showMoreDesktop, setShowMoreDesktop] = useState(false)
@@ -242,7 +242,7 @@ export default function Design2Layout({
 
   return (
     <div
-      data-design="design_2"
+      data-design={activeDesign}
       className={`d2-studio min-h-[100dvh] overflow-x-clip flex flex-col lg:flex-row ${
         viewportLocked ? 'lg:h-[100dvh] lg:overflow-hidden' : ''
       }`}

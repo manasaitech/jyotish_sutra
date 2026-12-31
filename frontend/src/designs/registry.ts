@@ -30,11 +30,16 @@ export const DESIGN_REGISTRY: Record<DesignId, DesignRegistryEntry> = {
   },
   design_3: {
     id: 'design_3',
-    label: 'Design 3 — Reserved Slot',
-    description: 'Reserved slot for future UI design. Falls back to Design 1 until built.',
-    built: false,
-    supportedTabs: [],
+    label: 'Design 3 — Blue, White & Yellow',
+    description: 'Exact Bento Studio layout with a dedicated Azure Blue, Crisp White & Sunburst Yellow palette.',
+    built: true,
+    supportedTabs: 'all',
   },
+}
+
+/** Whether the design uses the smooth Bento Studio component family (design_2 or design_3) */
+export function isBentoDesign(candidate: string | null | undefined): boolean {
+  return candidate === 'design_2' || candidate === 'design_3'
 }
 
 /** Shared admin email check matching backend ADMIN_EMAIL (and legacy spaced variant) */

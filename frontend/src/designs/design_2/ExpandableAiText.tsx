@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import ReactMarkdown from 'react-markdown'
+import { useDesign } from '../../context/DesignContext'
 
 export interface AiPlacementItem {
   planet: string
@@ -79,6 +80,7 @@ export default function ExpandableAiText({
   className = '',
   style,
 }: ExpandableAiTextProps) {
+  const { activeDesign } = useDesign()
   const [open, setOpen] = useState(false)
   const { preview, truncated } = sliceCleanly(text, max)
   const cleanFullMd = stripMarkdownForPreview(fullMarkdown || '')
@@ -143,7 +145,7 @@ export default function ExpandableAiText({
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            data-design="design_2"
+            data-design={activeDesign}
             className="fixed inset-0 z-[75] flex items-center justify-center p-4"
             style={{ backgroundColor: 'rgba(15, 23, 42, 0.56)', backdropFilter: 'blur(4px)' }}
             onClick={() => setOpen(false)}

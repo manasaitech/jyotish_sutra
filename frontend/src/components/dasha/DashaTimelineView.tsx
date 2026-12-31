@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { useDesign } from '../../context/DesignContext'
+import { isBentoDesign } from '../../designs/registry'
 import DashaTimelineV2 from '../../designs/design_2/DashaTimelineV2'
 
 const backendUrl =
@@ -227,7 +228,7 @@ export default function DashaTimelineView({
     )
   }
 
-  if (activeDesign === 'design_2') {
+  if (isBentoDesign(activeDesign)) {
     return (
       <DashaTimelineV2
         data={data}

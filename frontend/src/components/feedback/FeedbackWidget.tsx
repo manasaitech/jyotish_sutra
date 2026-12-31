@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useDesign } from '../../context/DesignContext'
+import { isBentoDesign } from '../../designs/registry'
 import { getAuthHeader } from '../../utils/apiClient'
 
 const API_BASE_URL =
@@ -156,7 +157,7 @@ export default function FeedbackWidget() {
   }, [])
 
   const isDesign2Dashboard =
-    activeDesign === 'design_2' && location.pathname.startsWith('/dashboard')
+    isBentoDesign(activeDesign) && location.pathname.startsWith('/dashboard')
 
   // Don't render floating widget if user is not authenticated
   if (!user) return null

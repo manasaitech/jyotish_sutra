@@ -46,6 +46,7 @@ import {
 import { getCurrentTier } from '../../utils/subscriptionManager'
 import { useAuth } from '../../context/AuthContext'
 import { useDesign } from '../../context/DesignContext'
+import { isBentoDesign } from '../../designs/registry'
 import { FEATURE_FLAGS } from '../../config/featureFlags'
 
 export interface TabCacheItem {
@@ -85,6 +86,7 @@ export default function TabPanel({
 }: TabPanelProps) {
   const { user, updatePredictionCount } = useAuth()
   const { activeDesign } = useDesign()
+  const isBento = isBentoDesign(activeDesign)
   const [relationshipTarget, setRelationshipTarget] = useState<RelationshipTarget>('spouse')
   const [careerSubTab, setCareerSubTab] = useState<CareerSubTab>('overview')
   const [showExtendedDashaAnalysis, setShowExtendedDashaAnalysis] = useState(false)
@@ -356,14 +358,14 @@ export default function TabPanel({
     return (
       <>
         {/* SummaryCards (compact single-strip for Career under design_2) */}
-        {!(activeDesign === 'design_2' && tab === 'dasha_timeline') && (
+        {!(isBento && tab === 'dasha_timeline') && (
           <SummaryCards
             tab={tab}
             chartData={chartData}
             computed={computed}
             birthData={birthData}
             structuredData={structuredData}
-            compact={activeDesign === 'design_2' && tab === 'career' && Boolean(structuredData)}
+            compact={isBento && tab === 'career' && Boolean(structuredData)}
           />
         )}
 
@@ -425,7 +427,7 @@ export default function TabPanel({
         {/* Tab AI Initial Reading Card */}
         {(() => {
           const isDesign2Structured =
-            activeDesign === 'design_2' &&
+            isBento &&
             Boolean(initialReading) &&
             Boolean(structuredData) &&
             (tab as string) !== 'doshas'
@@ -440,7 +442,7 @@ export default function TabPanel({
             ? undefined
             : { backdropFilter: 'blur(20px)', boxShadow: '0px 15px 35px rgba(230, 126, 34, 0.08)' }
 
-          return (!(activeDesign === 'design_2' && tab === 'dasha_timeline') || showExtendedDashaAnalysis) && (
+          return (!(isBento && tab === 'dasha_timeline') || showExtendedDashaAnalysis) && (
             <div id="dasha-full-horoscope-report" className={containerClass} style={containerStyle}>
               {/* Ambient orange glow for glassmorphism (design_1 & non-structured fallback) */}
               {!isDesign2Structured && (
@@ -667,7 +669,7 @@ export default function TabPanel({
       )}
 
       {/* Doshas Dedicated Tab View (design_1) */}
-      {activeDesign !== 'design_2' && tab === 'doshas' && isTabAllowed && (
+      {!isBento && tab === 'doshas' && isTabAllowed && (
         <DoshasTimelineView
           sessionId={sessionId}
           userId={userId}
@@ -688,7 +690,7 @@ export default function TabPanel({
       )}
 
       {/* Design 2 Love & Career Bento Dashboards */}
-      {activeDesign === 'design_2' && tab === 'marriage' && isTabAllowed ? (
+      {isBento && tab === 'marriage' && isTabAllowed ? (
         <>
           <LoveDashboardV2
             selectedTarget={relationshipTarget}
@@ -719,7 +721,7 @@ export default function TabPanel({
             onOpenPricing={onOpenPricing}
           />
         </>
-      ) : activeDesign === 'design_2' && tab === 'career' && isTabAllowed ? (
+      ) : isBento && tab === 'career' && isTabAllowed ? (
         <>
           <CareerDashboardV2
             activeSubTab={careerSubTab}
@@ -751,7 +753,7 @@ export default function TabPanel({
             onOpenPricing={onOpenPricing}
           />
         </>
-      ) : activeDesign === 'design_2' && tab === 'health' && isTabAllowed ? (
+      ) : isBento && tab === 'health' && isTabAllowed ? (
         <>
           <HealthDashboardV2
             chartData={chartData}
@@ -781,7 +783,7 @@ export default function TabPanel({
             onOpenPricing={onOpenPricing}
           />
         </>
-      ) : activeDesign === 'design_2' && tab === 'food' && isTabAllowed ? (
+      ) : isBento && tab === 'food' && isTabAllowed ? (
         <>
           <DietDashboardV2
             chartData={chartData}
@@ -811,7 +813,7 @@ export default function TabPanel({
             onOpenPricing={onOpenPricing}
           />
         </>
-      ) : activeDesign === 'design_2' && tab === 'remedies' && isTabAllowed ? (
+      ) : isBento && tab === 'remedies' && isTabAllowed ? (
         <>
           <RemediesDashboardV2
             chartData={chartData}
@@ -841,7 +843,7 @@ export default function TabPanel({
             onOpenPricing={onOpenPricing}
           />
         </>
-      ) : activeDesign === 'design_2' && tab === 'finance' && isTabAllowed ? (
+      ) : isBento && tab === 'finance' && isTabAllowed ? (
         <>
           <FinanceDashboardV2
             chartData={chartData}
@@ -870,7 +872,7 @@ export default function TabPanel({
             onOpenPricing={onOpenPricing}
           />
         </>
-      ) : activeDesign === 'design_2' && tab === 'personality' && isTabAllowed ? (
+      ) : isBento && tab === 'personality' && isTabAllowed ? (
         <>
           <PersonalityDashboardV2
             chartData={chartData}
@@ -900,7 +902,7 @@ export default function TabPanel({
             onOpenPricing={onOpenPricing}
           />
         </>
-      ) : activeDesign === 'design_2' && tab === 'doshas' && isTabAllowed ? (
+      ) : isBento && tab === 'doshas' && isTabAllowed ? (
         <DoshasDashboardV2
           sessionId={sessionId}
           userId={userId}
@@ -908,7 +910,7 @@ export default function TabPanel({
           chartData={chartData}
           apiBaseUrl={apiBaseUrl}
         />
-      ) : activeDesign === 'design_2' && tab === 'strategic_insights' && isTabAllowed ? (
+      ) : isBento && tab === 'strategic_insights' && isTabAllowed ? (
         <>
           <LifePatternDashboardV2
             chartData={chartData}
@@ -927,7 +929,7 @@ export default function TabPanel({
             onOpenPricing={onOpenPricing}
           />
         </>
-      ) : activeDesign === 'design_2' &&
+      ) : isBento &&
         (tab === 'wounds_trauma' ||
           tab === 'gifts_talents' ||
           tab === 'soul_growth' ||

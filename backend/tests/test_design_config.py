@@ -40,7 +40,7 @@ class DesignConfigTests(unittest.TestCase):
         self.assertFalse(data["is_preview"])
         self.assertFalse(data["is_admin"])
 
-    def test_get_design_falls_back_to_design_1_for_unbuilt_design_3(self):
+    def test_get_design_supports_built_design_3_and_falls_back_on_unknown(self):
         setting = MagicMock()
         setting.value = "design_3"
         fake_db = MagicMock()
@@ -50,8 +50,13 @@ class DesignConfigTests(unittest.TestCase):
         res = self.client.get("/api/config/design")
         self.assertEqual(res.status_code, 200)
         data = res.json()
-        self.assertEqual(data["active_design"], "design_1")
+        self.assertEqual(data["active_design"], "design_3")
         self.assertEqual(data["configured_design"], "design_3")
+
+        setting.value = "design_999"
+        res_invalid = self.client.get("/api/config/design")
+        self.assertEqual(res_invalid.status_code, 200)
+        self.assertEqual(res_invalid.json()["active_design"], "design_1")
 
     def test_normal_user_cannot_override_via_preview_query(self):
         setting = MagicMock()

@@ -31,12 +31,12 @@ router = APIRouter()
 ACTIVE_DESIGN_KEY = "active_design"
 DEFAULT_DESIGN = "design_1"
 VALID_DESIGNS = ("design_1", "design_2", "design_3")
-BUILT_DESIGNS = {"design_1", "design_2"}
+BUILT_DESIGNS = {"design_1", "design_2", "design_3"}
 
 DESIGN_CATALOG = [
     {"id": "design_1", "label": "Design 1 — Classic Vedic (Live)", "built": True},
     {"id": "design_2", "label": "Design 2 — Bright Bento Studio", "built": True},
-    {"id": "design_3", "label": "Design 3 — Reserved Slot", "built": False},
+    {"id": "design_3", "label": "Design 3 — Blue, White & Yellow", "built": True},
 ]
 
 

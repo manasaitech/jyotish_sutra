@@ -129,7 +129,7 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
 
             {/* Animated Kundli Chart Visual */}
             <div className="flex justify-center items-center relative max-w-[280px] xs:max-w-xs sm:max-w-sm md:max-w-none mx-auto w-full mt-4 md:mt-0">
-              <HeroKundliChart variant={activeDesign === 'design_2' ? 'design_2' : 'design_1'} />
+              <HeroKundliChart variant={activeDesign === 'design_3' ? 'design_3' : activeDesign === 'design_2' ? 'design_2' : 'design_1'} />
             </div>
           </div>
         </section>
