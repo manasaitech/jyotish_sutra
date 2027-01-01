@@ -332,7 +332,7 @@ export default function KnowYour2027Experience({
         return
       }
 
-      const initialDirect = `https://jyotishasutra.com/know-your-2027?pass=${encodeURIComponent(gToken)}${
+      const initialDirect = `${window.location.origin}/know-your-2027?pass=${encodeURIComponent(gToken)}${
         reportFromUrl ? `&report=${encodeURIComponent(reportFromUrl)}` : ''
       }`
       setDirectReportLink(initialDirect)
@@ -683,7 +683,7 @@ export default function KnowYour2027Experience({
         }
         setDirectReportLink(
           data.direct_link ||
-            `https://jyotishasutra.com/know-your-2027?pass=${encodeURIComponent(gToken)}&report=${encodeURIComponent(pKey)}`
+            `${window.location.origin}/know-your-2027?pass=${encodeURIComponent(gToken)}&report=${encodeURIComponent(pKey)}`
         )
         if (data.emailed_to) {
           setEmailedTo(String(data.emailed_to))
@@ -755,7 +755,7 @@ export default function KnowYour2027Experience({
         }
         setDirectReportLink(
           recData.direct_link ||
-            `https://jyotishasutra.com/know-your-2027?pass=${encodeURIComponent(recData.guest_token)}`
+            `${window.location.origin}/know-your-2027?pass=${encodeURIComponent(recData.guest_token)}`
         )
         if (recData.emailed_to) {
           setGuestEmail((prev) => prev || String(recData.emailed_to))
@@ -1025,7 +1025,7 @@ export default function KnowYour2027Experience({
               }
               setDirectReportLink(
                 verifyData.direct_link ||
-                  `https://jyotishasutra.com/know-your-2027?pass=${encodeURIComponent(verifyData.guest_token)}`
+                  `${window.location.origin}/know-your-2027?pass=${encodeURIComponent(verifyData.guest_token)}`
               )
               if (verifyData.emailed_to) {
                 setGuestEmail((prev) => prev || String(verifyData.emailed_to))
@@ -1710,7 +1710,7 @@ export default function KnowYour2027Experience({
                   // Ignore cleanly
                 }
                 setDirectReportLink(
-                  `https://jyotishasutra.com/know-your-2027?pass=${encodeURIComponent(gToken)}&report=${encodeURIComponent(item.profile_key)}`
+                  `${window.location.origin}/know-your-2027?pass=${encodeURIComponent(gToken)}&report=${encodeURIComponent(item.profile_key)}`
                 )
               }
             }

@@ -191,8 +191,8 @@ class Year2027ReconcileTests(unittest.TestCase):
         import api.billing as billing_api
         import api.year_2027 as year_2027_api
 
-        self.assertEqual(int(billing_api.YEAR_2027_PRICE_INR), 89)
-        self.assertEqual(int(year_2027_api.YEAR_2027_PRICE_INR), 89)
+        self.assertEqual(int(billing_api.YEAR_2027_PRICE_INR), 1)
+        self.assertEqual(int(year_2027_api.YEAR_2027_PRICE_INR), 1)
 
     def test_admin_gets_unlimited_year2027_reports_vs_regular_user(self):
         import api.auth as auth_api
@@ -235,6 +235,56 @@ class Year2027ReconcileTests(unittest.TestCase):
             self.assertFalse(reg_state["can_generate_new"])
             self.assertFalse(reg_state["is_unlimited"])
             self.assertEqual(reg_state["reason"], "cached_report")
+
+    def test_multi_domain_razorpay_routing_and_public_origin_preservation(self):
+        import api.billing as billing_api
+        from backend.utils.year_2027_cache import resolve_public_frontend_url
+
+        main_req = SimpleNamespace(headers={"origin": "https://jyotishasutra.com"})
+        www_req = SimpleNamespace(headers={"referer": "https://www.jyotishasutra.com/know-your-2027"})
+        sub_req = SimpleNamespace(headers={"origin": "https://jyotishasutra.krishnayanai.com"})
+        local_req = SimpleNamespace(headers={"origin": "http://localhost:5173"})
+
+        with patch.dict(
+            os.environ,
+            {
+                "RAZORPAY_KEY_ID": "rzp_live_subdomain",
+                "RAZORPAY_KEY_SECRET": "sec_subdomain",
+                "RAZORPAY_KEY_ID_MAIN": "rzp_test_main_domain",
+                "RAZORPAY_KEY_SECRET_MAIN": "sec_main_domain",
+            },
+            clear=True,
+        ):
+            c_main, k_main = billing_api.get_razorpay_client_for_request(main_req)
+            self.assertEqual(k_main, "rzp_test_main_domain")
+            self.assertEqual(c_main.auth, ("rzp_test_main_domain", "sec_main_domain"))
+
+            c_www, k_www = billing_api.get_razorpay_client_for_request(www_req)
+            self.assertEqual(k_www, "rzp_test_main_domain")
+
+            c_sub, k_sub = billing_api.get_razorpay_client_for_request(sub_req)
+            self.assertEqual(k_sub, "rzp_live_subdomain")
+            self.assertEqual(c_sub.auth, ("rzp_live_subdomain", "sec_subdomain"))
+
+            c_local, k_local = billing_api.get_razorpay_client_for_request(local_req)
+            self.assertEqual(k_local, "rzp_live_subdomain")
+
+            # Verify key_id_hint preserves creating Razorpay account even with no Origin header
+            c_hint, k_hint = billing_api.get_razorpay_client_for_request(
+                None, key_id_hint="rzp_test_main_domain"
+            )
+            self.assertEqual(k_hint, "rzp_test_main_domain")
+            self.assertEqual(c_hint.auth, ("rzp_test_main_domain", "sec_main_domain"))
+
+        self.assertEqual(
+            resolve_public_frontend_url("https://jyotishasutra.krishnayanai.com"),
+            "https://jyotishasutra.krishnayanai.com",
+        )
+        self.assertEqual(
+            resolve_public_frontend_url("https://jyotishasutra.com"),
+            "https://jyotishasutra.com",
+        )
+        self.assertNotIn("localhost", resolve_public_frontend_url("http://localhost:5173"))
 
 
 if __name__ == "__main__":

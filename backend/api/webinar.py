@@ -2,10 +2,10 @@ import os
 import uuid
 import datetime
 from typing import Optional
-from fastapi import APIRouter, HTTPException, BackgroundTasks
+from fastapi import APIRouter, HTTPException, BackgroundTasks, Request
 from pydantic import BaseModel
 from utils.google_sheets import append_row_to_sheet
-from api.billing import get_razorpay_client
+from api.billing import get_razorpay_client_for_request
 
 router = APIRouter()
 
@@ -80,11 +80,11 @@ def _async_process_webinar_registration(
 
 
 @router.post("/webinar/create-order")
-def create_webinar_order(req: CreateWebinarOrderRequest):
+def create_webinar_order(req: CreateWebinarOrderRequest, request: Request):
     """
     Creates an official Razorpay order for webinar registration pass (₹100).
     """
-    client, key_id = get_razorpay_client()
+    client, key_id = get_razorpay_client_for_request(request)
     
     amount_inr = req.amount if req.amount > 0 else 100.00
     amount_paise = int(round(amount_inr * 100))
@@ -113,11 +113,11 @@ def create_webinar_order(req: CreateWebinarOrderRequest):
 
 
 @router.post("/webinar/verify-payment")
-def verify_webinar_payment(req: VerifyWebinarPaymentRequest, background_tasks: BackgroundTasks):
+def verify_webinar_payment(req: VerifyWebinarPaymentRequest, background_tasks: BackgroundTasks, request: Request):
     """
     Verifies Razorpay payment signature in real-time (<10ms) and queues Google Sheet logging & email delivery.
     """
-    client, _ = get_razorpay_client()
+    client, _ = get_razorpay_client_for_request(request)
 
     # 1. Verify Razorpay Payment Signature synchronously
     try:

@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import requests
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -50,7 +50,7 @@ from db.models.identity import User
 
 router = APIRouter()
 
-YEAR_2027_PRICE_INR = 89
+YEAR_2027_PRICE_INR = 1
 
 
 def _resolve_user_entitlement_state(
@@ -540,6 +540,7 @@ def search_places_2027(q: str = Query(..., min_length=2, max_length=100)):
 def compute_year_2027_report(
     req: Year2027ReportRequest,
     background_tasks: BackgroundTasks,
+    request: Request,
     _access: Dict[str, Any] = Depends(require_year_2027_access),
     db: Session = Depends(get_db),
     x_year2027_guest_token: Optional[str] = Header(None),
@@ -632,7 +633,9 @@ def compute_year_2027_report(
                 remaining = consume_guest_pass_credit(guest_pass_id)
                 guest_rec = get_guest_record_for_email(guest_pass_id) or {}
                 guest_token = (x_year2027_guest_token or "").strip() or issue_guest_token(guest_pass_id)
-                direct_link = f"{resolve_public_frontend_url()}/know-your-2027?pass={guest_token}&report={profile_key}"
+                caller_origin = (request.headers.get("origin") or request.headers.get("referer") or "").strip()
+                base_url = resolve_public_frontend_url(caller_origin or guest_rec.get("last_origin"))
+                direct_link = f"{base_url}/know-your-2027?pass={guest_token}&report={profile_key}"
                 to_email = (req.email or "").strip() or (guest_rec.get("customer_email") or "").strip()
                 report["direct_link"] = direct_link
                 if to_email and "@" in to_email:

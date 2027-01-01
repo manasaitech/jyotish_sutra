@@ -529,6 +529,17 @@ def record_guest_pending_order(
     if order_id and order_id not in pending:
         pending.append(order_id)
     rec["pending_order_ids"] = pending[-20:]
+    if cust.get("gateway_key_id") or cust.get("origin"):
+        meta_extras = dict(rec.get("order_meta") or {})
+        meta_extras[order_id] = {
+            "key_id": cust.get("gateway_key_id"),
+            "origin": cust.get("origin"),
+        }
+        rec["order_meta"] = meta_extras
+        if cust.get("gateway_key_id"):
+            rec["last_key_id"] = cust.get("gateway_key_id")
+        if cust.get("origin"):
+            rec["last_origin"] = cust.get("origin")
     _save_guest_record(rec)
     return pass_id
 
@@ -565,6 +576,10 @@ def credit_guest_pass_for_payment(
         rec["last_order_id"] = order_id
     if payment_id:
         rec["last_payment_id"] = payment_id
+    if cust.get("gateway_key_id"):
+        rec["last_key_id"] = cust.get("gateway_key_id")
+    if cust.get("origin"):
+        rec["last_origin"] = cust.get("origin")
     if cust.get("name"):
         rec["customer_name"] = cust.get("name")
     if cust.get("email"):
@@ -581,11 +596,21 @@ def credit_guest_pass_for_payment(
         "guest_token": token,
         "customer_email": rec.get("customer_email"),
         "customer_name": rec.get("customer_name"),
+        "origin": rec.get("last_origin"),
     }
 
 
-def resolve_public_frontend_url() -> str:
-    """Always return a public production HTTPS URL for emailed report links (never localhost)."""
+def resolve_public_frontend_url(origin_hint: Optional[str] = None) -> str:
+    """Return a valid public HTTPS origin (preserving jyotishasutra.com vs krishnayanai subdomain, never localhost)."""
+    if origin_hint and isinstance(origin_hint, str):
+        cand = origin_hint.strip().rstrip("/")
+        if (
+            cand.startswith("https://")
+            and "localhost" not in cand
+            and "127.0.0.1" not in cand
+            and ("jyotishasutra" in cand.lower() or "krishnayanai" in cand.lower())
+        ):
+            return cand
     env_url = (os.environ.get("FRONTEND_URL") or "").strip().rstrip("/")
     if env_url.startswith("https://") and "localhost" not in env_url and "127.0.0.1" not in env_url:
         return env_url

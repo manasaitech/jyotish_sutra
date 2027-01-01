@@ -1,9 +1,10 @@
 import os
 import time
 import uuid
+from urllib.parse import urlparse
 import razorpay
 from datetime import datetime, timedelta
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Header
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Header, Request
 from pydantic import BaseModel
 from typing import Optional
 from sqlalchemy.orm import Session
@@ -60,7 +61,7 @@ def seed_subscription_plans_if_needed(db: Session):
     db.commit()
 
 def get_razorpay_client():
-    """Initialize and return the Razorpay client using env keys.
+    """Initialize and return the default (subdomain / primary) Razorpay client using env keys.
 
     Explicitly prioritizes RAZORPAY_KEY_ID/RAZORPAY_KEY_SECRET over legacy
     key_id/key_secret aliases so os.environ dict order cannot pick stale keys.
@@ -76,9 +77,87 @@ def get_razorpay_client():
         )
     return razorpay.Client(auth=(key_id, key_secret)), key_id
 
+
+_BASE_GET_RAZORPAY_CLIENT = get_razorpay_client
+
+
+def _extract_request_origin(request: Optional[Request], origin_hint: Optional[str] = None) -> str:
+    """Resolve scheme://host[:port] from origin_hint or Request Origin/Referer headers."""
+    for raw in (
+        origin_hint,
+        request.headers.get("origin") if request else None,
+        request.headers.get("referer") if request else None,
+    ):
+        if not raw or not isinstance(raw, str):
+            continue
+        parsed = urlparse(raw.strip())
+        if parsed.scheme and parsed.netloc:
+            return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
+    return ""
+
+
+def _extract_request_host(request: Optional[Request], origin_hint: Optional[str] = None) -> str:
+    """Extract normalized lowercase hostname (without port or leading www.)."""
+    origin = _extract_request_origin(request, origin_hint=origin_hint)
+    if not origin:
+        return ""
+    host = (urlparse(origin).hostname or "").lower()
+    if host.startswith("www."):
+        host = host[4:]
+    return host
+
+
+def _get_main_domain_razorpay_credentials() -> tuple[str, str]:
+    """Read Razorpay credentials dedicated to the primary jyotishasutra.com domain."""
+    env_ci = {k.strip().lower(): v.strip() for k, v in os.environ.items() if v and v.strip()}
+    key_id = (
+        env_ci.get("razorpay_key_id_main")
+        or env_ci.get("razorpay_key_id_jyotishasutra")
+        or env_ci.get("razorpay_main_key_id")
+        or ""
+    )
+    key_secret = (
+        env_ci.get("razorpay_key_secret_main")
+        or env_ci.get("razorpay_key_secret_jyotishasutra")
+        or env_ci.get("razorpay_main_key_secret")
+        or ""
+    )
+    return key_id, key_secret
+
+
+def get_razorpay_client_for_request(
+    request: Optional[Request] = None,
+    *,
+    origin_hint: Optional[str] = None,
+    key_id_hint: Optional[str] = None,
+):
+    """Select the right Razorpay account for jyotishasutra.com vs subdomain (krishnayanai / default).
+
+    - Respects mocked/monkeypatched `api.billing.get_razorpay_client` in automated tests.
+    - Matches `key_id_hint` first (ensuring verify/reconcile use the exact account that created an order).
+    - Otherwise routes `jyotishasutra.com` / `www.jyotishasutra.com` to RAZORPAY_KEY_ID_MAIN,
+      and subdomain (`jyotishasutra.krishnayanai.com`) / localhost to default RAZORPAY_KEY_ID.
+    """
+    if get_razorpay_client is not _BASE_GET_RAZORPAY_CLIENT:
+        return get_razorpay_client()
+
+    main_id, main_secret = _get_main_domain_razorpay_credentials()
+    hint_clean = (key_id_hint or "").strip()
+
+    if hint_clean and main_id and main_secret and hint_clean == main_id:
+        return razorpay.Client(auth=(main_id, main_secret)), main_id
+
+    if not hint_clean:
+        host = _extract_request_host(request, origin_hint=origin_hint)
+        if host == "jyotishasutra.com" and main_id and main_secret:
+            return razorpay.Client(auth=(main_id, main_secret)), main_id
+
+    return get_razorpay_client()
+
 @router.post("/billing/create-order")
 def create_order(
     req: CreateOrderRequest,
+    request: Request,
     current_user: dict = Depends(require_current_user),
     db: Session = Depends(get_db)
 ):
@@ -101,7 +180,8 @@ def create_order(
         raise HTTPException(status_code=400, detail=f"Invalid or inactive subscription tier: {req.tier}")
 
     # 3. Create order in Razorpay
-    client, key_id = get_razorpay_client()
+    client, key_id = get_razorpay_client_for_request(request)
+    caller_origin = _extract_request_origin(request)
     price_in_paise = int(float(plan.price_monthly) * 100)
     
     try:
@@ -125,7 +205,8 @@ def create_order(
         currency=plan.currency,
         gateway="razorpay",
         gateway_order_id=order_id,
-        status="pending"
+        status="pending",
+        metadata_={"gateway_key_id": key_id, "origin": caller_origin} if key_id else None,
     )
     db.add(payment)
     db.commit()
@@ -146,6 +227,7 @@ def create_order(
 @router.post("/billing/verify-payment")
 def verify_payment(
     req: VerifyPaymentRequest,
+    request: Request,
     current_user: dict = Depends(require_current_user),
     db: Session = Depends(get_db)
 ):
@@ -155,8 +237,15 @@ def verify_payment(
     if not user:
         raise HTTPException(status_code=404, detail="User not synchronized in database.")
 
-    # 1. Verify Razorpay Payment Signature
-    client, _ = get_razorpay_client()
+    payment = db.query(Payment).filter(Payment.gateway_order_id == req.razorpay_order_id).first()
+    pay_meta = payment.metadata_ if (payment and isinstance(payment.metadata_, dict)) else {}
+
+    # 1. Verify Razorpay Payment Signature using the exact key/domain that created the order
+    client, _ = get_razorpay_client_for_request(
+        request,
+        origin_hint=pay_meta.get("origin"),
+        key_id_hint=pay_meta.get("gateway_key_id"),
+    )
     try:
         client.utility.verify_payment_signature({
             "razorpay_order_id": req.razorpay_order_id,
@@ -166,14 +255,12 @@ def verify_payment(
     except Exception as sig_err:
         print(f"[Razorpay Verification Failed] {sig_err}")
         # Mark payment as failed if we can locate it
-        payment = db.query(Payment).filter(Payment.gateway_order_id == req.razorpay_order_id).first()
         if payment:
             payment.status = "failed"
             db.commit()
         raise HTTPException(status_code=400, detail="Invalid payment signature. Verification failed.")
 
     # 2. Update Payment record to completed
-    payment = db.query(Payment).filter(Payment.gateway_order_id == req.razorpay_order_id).first()
     if not payment:
         raise HTTPException(status_code=404, detail="Original payment order record not found.")
 
@@ -260,9 +347,9 @@ class VerifyConsultationRequest(BaseModel):
     question: Optional[str] = ""
 
 @router.post("/billing/create-consultation-order")
-def create_consultation_order(req: CreateConsultationOrderRequest):
+def create_consultation_order(req: CreateConsultationOrderRequest, request: Request):
     """Create Razorpay order for Expert Consultation (₹251 or ₹2001). Publicly accessible for fast booking."""
-    client, key_id = get_razorpay_client()
+    client, key_id = get_razorpay_client_for_request(request)
     
     amount_inr = 251.0 if req.plan == 'single' else 3001.0
     amount_paise = int(amount_inr * 100)
@@ -289,11 +376,11 @@ def create_consultation_order(req: CreateConsultationOrderRequest):
 
 
 @router.post("/billing/verify-consultation")
-def verify_consultation_payment(req: VerifyConsultationRequest):
+def verify_consultation_payment(req: VerifyConsultationRequest, request: Request):
     """Verify Razorpay payment signature and send email notifications to Customer & Guruji/Support."""
     from utils.email import send_consultation_emails
 
-    client, _ = get_razorpay_client()
+    client, _ = get_razorpay_client_for_request(request)
 
     # 1. Verify Razorpay Signature
     try:
@@ -356,6 +443,7 @@ class VerifyQuestionsPaymentRequest(BaseModel):
 @router.post("/billing/create-questions-order")
 def create_questions_order(
     req: CreateQuestionsOrderRequest,
+    request: Request,
     current_user: dict = Depends(require_current_user),
     db: Session = Depends(get_db)
 ):
@@ -372,7 +460,8 @@ def create_questions_order(
     price_in_paise = int(total_price * 100)
 
     try:
-        client, key_id = get_razorpay_client()
+        client, key_id = get_razorpay_client_for_request(request)
+        caller_origin = _extract_request_origin(request)
         order_receipt = f"q_receipt_{str(user.id)[:8]}_{int(time.time())}"
         order_data = {
             "amount": price_in_paise,
@@ -390,7 +479,8 @@ def create_questions_order(
             currency="INR",
             gateway="razorpay",
             gateway_order_id=order_id,
-            status="pending"
+            status="pending",
+            metadata_={"gateway_key_id": key_id, "origin": caller_origin} if key_id else None,
         )
         db.add(payment)
         db.commit()
@@ -420,6 +510,7 @@ def create_questions_order(
 @router.post("/billing/verify-questions-payment")
 def verify_questions_payment(
     req: VerifyQuestionsPaymentRequest,
+    request: Request,
     current_user: dict = Depends(require_current_user),
     db: Session = Depends(get_db)
 ):
@@ -432,12 +523,19 @@ def verify_questions_payment(
     if req.questions_count < 1 or req.questions_count > 500:
         raise HTTPException(status_code=400, detail="Question count must be between 1 and 500.")
 
+    payment = db.query(Payment).filter(Payment.gateway_order_id == req.razorpay_order_id).first()
+    pay_meta = payment.metadata_ if (payment and isinstance(payment.metadata_, dict)) else {}
+
     # 1. Signature check (Razorpay vs Mock)
     is_mock = not req.razorpay_signature or req.razorpay_signature == "mock"
     
     if not is_mock:
         try:
-            client, _ = get_razorpay_client()
+            client, _ = get_razorpay_client_for_request(
+                request,
+                origin_hint=pay_meta.get("origin"),
+                key_id_hint=pay_meta.get("gateway_key_id"),
+            )
             client.utility.verify_payment_signature({
                 "razorpay_order_id": req.razorpay_order_id,
                 "razorpay_payment_id": req.razorpay_payment_id,
@@ -448,7 +546,6 @@ def verify_questions_payment(
             raise HTTPException(status_code=400, detail="Invalid signature. Verification failed.")
 
     # 2. Update Payment log if exists in database
-    payment = db.query(Payment).filter(Payment.gateway_order_id == req.razorpay_order_id).first()
     if payment:
         payment.status = "completed"
         payment.gateway_payment_id = req.razorpay_payment_id or "mock_payment"
@@ -591,12 +688,13 @@ def verify_mobile_purchase(
 # KNOW YOUR YEAR 2027 ONE-TIME PASS (₹89 FOR UNPAID USERS)
 # ---------------------------------------------------------------------------
 
-# Live Year-2027 one-time report price (INR)
-YEAR_2027_PRICE_INR = 89.0
+# Temporary ₹1 test price
+YEAR_2027_PRICE_INR = 1.0
 
 
 @router.post("/billing/create-year2027-order")
 def create_year_2027_order(
+    request: Request,
     current_user: dict = Depends(require_current_user),
     db: Session = Depends(get_db),
 ):
@@ -632,7 +730,8 @@ def create_year_2027_order(
             "price_inr": int(YEAR_2027_PRICE_INR),
         }
 
-    client, key_id = get_razorpay_client()
+    client, key_id = get_razorpay_client_for_request(request)
+    caller_origin = _extract_request_origin(request)
     price_in_paise = int(YEAR_2027_PRICE_INR * 100)
     try:
         order_receipt = f"y27_{str(user.id)[:8]}_{int(time.time())}"
@@ -657,7 +756,12 @@ def create_year_2027_order(
         gateway="razorpay",
         gateway_order_id=order_id,
         status="pending",
-        metadata_={"feature": "year_2027", "year": 2027},
+        metadata_={
+            "feature": "year_2027",
+            "year": 2027,
+            "gateway_key_id": key_id,
+            "origin": caller_origin,
+        },
     )
     db.add(payment)
     db.commit()
@@ -729,6 +833,7 @@ def _credit_user_year_2027_payment(
 @router.post("/billing/verify-year2027-payment")
 def verify_year_2027_payment(
     req: VerifyPaymentRequest,
+    request: Request,
     current_user: dict = Depends(require_current_user),
     db: Session = Depends(get_db),
 ):
@@ -739,7 +844,21 @@ def verify_year_2027_payment(
     if not user:
         raise HTTPException(status_code=404, detail="User not synchronized in database.")
 
-    client, _ = get_razorpay_client()
+    payment = (
+        db.query(Payment)
+        .filter(
+            Payment.gateway_order_id == req.razorpay_order_id,
+            Payment.user_id == user.id,
+        )
+        .first()
+    )
+    pay_meta = payment.metadata_ if (payment and isinstance(payment.metadata_, dict)) else {}
+
+    client, _ = get_razorpay_client_for_request(
+        request,
+        origin_hint=pay_meta.get("origin"),
+        key_id_hint=pay_meta.get("gateway_key_id"),
+    )
     try:
         client.utility.verify_payment_signature(
             {
@@ -750,20 +869,12 @@ def verify_year_2027_payment(
         )
     except Exception as sig_err:
         print(f"[Year 2027 Signature Failed] {sig_err}")
-        payment = db.query(Payment).filter(Payment.gateway_order_id == req.razorpay_order_id).first()
-        if payment:
-            payment.status = "failed"
+        failed_pay = payment or db.query(Payment).filter(Payment.gateway_order_id == req.razorpay_order_id).first()
+        if failed_pay:
+            failed_pay.status = "failed"
             db.commit()
         raise HTTPException(status_code=400, detail="Invalid payment signature. Verification failed.")
 
-    payment = (
-        db.query(Payment)
-        .filter(
-            Payment.gateway_order_id == req.razorpay_order_id,
-            Payment.user_id == user.id,
-        )
-        .first()
-    )
     if not payment:
         raise HTTPException(status_code=404, detail="Original Year 2027 order record not found.")
 
@@ -789,6 +900,7 @@ class VerifyGuestYear2027PaymentRequest(VerifyPaymentRequest):
 
 @router.post("/billing/create-year2027-guest-order")
 def create_guest_year_2027_order(
+    request: Request,
     req: Optional[CreateGuestYear2027OrderRequest] = None,
     x_year2027_guest_token: Optional[str] = Header(None),
 ):
@@ -816,13 +928,16 @@ def create_guest_year_2027_order(
         }
 
     body = req or CreateGuestYear2027OrderRequest()
-    client, key_id = get_razorpay_client()
+    client, key_id = get_razorpay_client_for_request(request)
+    caller_origin = _extract_request_origin(request)
     price_in_paise = int(YEAR_2027_PRICE_INR * 100)
     guest_ref = uuid.uuid4().hex[:8]
     customer_info = {
         "name": (body.full_name or "").strip() or None,
         "email": (body.email or "").strip() or None,
         "phone": (body.phone or "").strip() or None,
+        "gateway_key_id": key_id,
+        "origin": caller_origin or None,
     }
 
     try:
@@ -868,6 +983,7 @@ def create_guest_year_2027_order(
 @router.post("/billing/verify-year2027-guest-payment")
 def verify_guest_year_2027_payment(
     req: VerifyGuestYear2027PaymentRequest,
+    request: Request,
     x_year2027_guest_token: Optional[str] = Header(None),
 ):
     """
@@ -877,11 +993,22 @@ def verify_guest_year_2027_payment(
     """
     from backend.utils.year_2027_cache import (
         credit_guest_pass_for_payment,
+        get_guest_record_for_email,
         resolve_public_frontend_url,
         verify_guest_token,
     )
 
-    client, _ = get_razorpay_client()
+    resolved_pid = verify_guest_token(x_year2027_guest_token) or (req.pass_id or "").strip() or None
+    guest_rec = get_guest_record_for_email(resolved_pid) if resolved_pid else None
+    order_meta = (guest_rec or {}).get("order_meta", {}).get(req.razorpay_order_id, {}) if isinstance(guest_rec, dict) else {}
+    hint_key_id = (order_meta.get("key_id") if isinstance(order_meta, dict) else None) or (guest_rec or {}).get("last_key_id")
+    hint_origin = req.frontend_origin or (order_meta.get("origin") if isinstance(order_meta, dict) else None) or (guest_rec or {}).get("last_origin")
+
+    client, active_key_id = get_razorpay_client_for_request(
+        request,
+        origin_hint=hint_origin,
+        key_id_hint=hint_key_id,
+    )
     try:
         client.utility.verify_payment_signature(
             {
@@ -919,6 +1046,7 @@ def verify_guest_year_2027_payment(
             pass
 
     resolved_pid = verify_guest_token(x_year2027_guest_token) or (req.pass_id or "").strip() or None
+    caller_origin = req.frontend_origin or _extract_request_origin(request) or hint_origin
     credited = credit_guest_pass_for_payment(
         pass_id=resolved_pid,
         order_id=req.razorpay_order_id,
@@ -927,12 +1055,14 @@ def verify_guest_year_2027_payment(
             "name": (req.full_name or "").strip() or None,
             "email": resolved_email,
             "phone": resolved_phone,
+            "gateway_key_id": active_key_id,
+            "origin": caller_origin or None,
         },
     )
 
     guest_token = credited["guest_token"]
     final_email = resolved_email or credited.get("customer_email")
-    direct_link = f"{resolve_public_frontend_url()}/know-your-2027?pass={guest_token}"
+    direct_link = f"{resolve_public_frontend_url(caller_origin or credited.get('origin'))}/know-your-2027?pass={guest_token}"
 
     return {
         "success": True,
@@ -959,6 +1089,7 @@ class ReconcileGuestYear2027OrderRequest(BaseModel):
 @router.post("/billing/reconcile-year2027-guest-order")
 def reconcile_guest_year_2027_order(
     req: ReconcileGuestYear2027OrderRequest,
+    request: Request,
     x_year2027_guest_token: Optional[str] = Header(None),
 ):
     """
@@ -968,6 +1099,7 @@ def reconcile_guest_year_2027_order(
     """
     from backend.utils.year_2027_cache import (
         credit_guest_pass_for_payment,
+        get_guest_record_for_email,
         resolve_public_frontend_url,
         verify_guest_token,
     )
@@ -976,7 +1108,17 @@ def reconcile_guest_year_2027_order(
     if not order_id:
         raise HTTPException(status_code=400, detail="order_id is required.")
 
-    client, _ = get_razorpay_client()
+    resolved_pid_hint = verify_guest_token(x_year2027_guest_token) or (req.pass_id or "").strip() or None
+    guest_rec_hint = get_guest_record_for_email(resolved_pid_hint) if resolved_pid_hint else None
+    order_meta = (guest_rec_hint or {}).get("order_meta", {}).get(order_id, {}) if isinstance(guest_rec_hint, dict) else {}
+    hint_key_id = (order_meta.get("key_id") if isinstance(order_meta, dict) else None) or (guest_rec_hint or {}).get("last_key_id")
+    hint_origin = (order_meta.get("origin") if isinstance(order_meta, dict) else None) or (guest_rec_hint or {}).get("last_origin")
+
+    client, active_key_id = get_razorpay_client_for_request(
+        request,
+        origin_hint=hint_origin,
+        key_id_hint=hint_key_id,
+    )
     try:
         order_obj = client.order.fetch(order_id) or {}
         payments_res = client.order.payments(order_id) or {}
@@ -1004,6 +1146,7 @@ def reconcile_guest_year_2027_order(
         resolved_email = (req.email or "").strip() or (paid_item.get("email") or "").strip() or None
         resolved_phone = (req.phone or "").strip() or (paid_item.get("contact") or "").strip() or None
         resolved_pid = verify_guest_token(x_year2027_guest_token) or (req.pass_id or "").strip() or None
+        caller_origin = _extract_request_origin(request) or hint_origin
         credited = credit_guest_pass_for_payment(
             pass_id=resolved_pid,
             order_id=order_id,
@@ -1012,6 +1155,8 @@ def reconcile_guest_year_2027_order(
                 "name": (req.full_name or "").strip() or None,
                 "email": resolved_email,
                 "phone": resolved_phone,
+                "gateway_key_id": active_key_id,
+                "origin": caller_origin or None,
             },
         )
         guest_token = credited["guest_token"]
@@ -1022,7 +1167,7 @@ def reconcile_guest_year_2027_order(
             "credits_remaining": credited["credits_remaining"],
             "guest_token": guest_token,
             "pass_id": credited["pass_id"],
-            "direct_link": f"{resolve_public_frontend_url()}/know-your-2027?pass={guest_token}",
+            "direct_link": f"{resolve_public_frontend_url(caller_origin or credited.get('origin'))}/know-your-2027?pass={guest_token}",
             "emailed_to": resolved_email or credited.get("customer_email"),
             "payment_id": paid_item["id"],
         }
@@ -1050,6 +1195,7 @@ class ReconcileYear2027OrderRequest(BaseModel):
 @router.post("/billing/reconcile-year2027-order")
 def reconcile_year_2027_order(
     req: ReconcileYear2027OrderRequest,
+    request: Request,
     current_user: dict = Depends(require_current_user),
     db: Session = Depends(get_db),
 ):
@@ -1089,7 +1235,12 @@ def reconcile_year_2027_order(
             "payment_id": payment.gateway_payment_id,
         }
 
-    client, _ = get_razorpay_client()
+    pay_meta = payment.metadata_ if isinstance(payment.metadata_, dict) else {}
+    client, _ = get_razorpay_client_for_request(
+        request,
+        origin_hint=pay_meta.get("origin"),
+        key_id_hint=pay_meta.get("gateway_key_id"),
+    )
     try:
         order_obj = client.order.fetch(order_id) or {}
         payments_res = client.order.payments(order_id) or {}
