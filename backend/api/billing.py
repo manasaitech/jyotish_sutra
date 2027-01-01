@@ -980,6 +980,17 @@ def create_guest_year_2027_order(
     }
 
 
+def _sanitize_gateway_email(raw_email: Optional[str]) -> Optional[str]:
+    """Return clean customer email only when real (ignores Razorpay placeholder void@razorpay.com)."""
+    clean = (raw_email or "").strip()
+    if not clean or "@" not in clean:
+        return None
+    lowered = clean.lower()
+    if lowered == "void@razorpay.com" or lowered.endswith("@razorpay.com"):
+        return None
+    return clean
+
+
 @router.post("/billing/verify-year2027-guest-payment")
 def verify_guest_year_2027_payment(
     req: VerifyGuestYear2027PaymentRequest,
@@ -1032,14 +1043,14 @@ def verify_guest_year_2027_payment(
     if paid_paise < int(YEAR_2027_PRICE_INR * 100) or order_notes.get("feature") != "year_2027_guest":
         raise HTTPException(status_code=400, detail="Order is invalid for Guest Year 2027 pass.")
 
-    # Capture email & phone from request first, else Razorpay payment record (entered in Razorpay Checkout)
-    resolved_email = (req.email or "").strip() or None
+    # Capture email & phone from Razorpay payment record (entered in Razorpay Checkout) or explicit request
+    resolved_email = _sanitize_gateway_email(req.email)
     resolved_phone = (req.phone or "").strip() or None
     if not resolved_email or not resolved_phone:
         try:
             payment_obj = client.payment.fetch(req.razorpay_payment_id) or {}
-            if not resolved_email and payment_obj.get("email"):
-                resolved_email = str(payment_obj["email"]).strip() or None
+            if not resolved_email:
+                resolved_email = _sanitize_gateway_email(str(payment_obj.get("email") or ""))
             if not resolved_phone and payment_obj.get("contact"):
                 resolved_phone = str(payment_obj["contact"]).strip() or None
         except Exception:
@@ -1143,7 +1154,7 @@ def reconcile_guest_year_2027_order(
                 paid_item = auth_item
 
     if paid_item and paid_item.get("id"):
-        resolved_email = (req.email or "").strip() or (paid_item.get("email") or "").strip() or None
+        resolved_email = _sanitize_gateway_email(req.email) or _sanitize_gateway_email(str(paid_item.get("email") or ""))
         resolved_phone = (req.phone or "").strip() or (paid_item.get("contact") or "").strip() or None
         resolved_pid = verify_guest_token(x_year2027_guest_token) or (req.pass_id or "").strip() or None
         caller_origin = _extract_request_origin(request) or hint_origin

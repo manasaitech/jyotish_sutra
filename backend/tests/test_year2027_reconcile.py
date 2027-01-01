@@ -286,6 +286,36 @@ class Year2027ReconcileTests(unittest.TestCase):
         )
         self.assertNotIn("localhost", resolve_public_frontend_url("http://localhost:5173"))
 
+    def test_gateway_email_sanitization_and_https_mailer_fallback(self):
+        import api.billing as billing_api
+        import backend.utils.email as email_mod
+
+        self.assertIsNone(billing_api._sanitize_gateway_email(""))
+        self.assertIsNone(billing_api._sanitize_gateway_email("void@razorpay.com"))
+        self.assertIsNone(billing_api._sanitize_gateway_email("noreply@razorpay.com"))
+        self.assertEqual(
+            billing_api._sanitize_gateway_email("  User@Example.com "),
+            "User@Example.com",
+        )
+
+        ok_res = MagicMock(ok=True, status_code=201, text='{"messageId":"123"}')
+        with patch.dict(
+            os.environ,
+            {"BREVO_API_KEY": "xkeysib-test-only", "SMTP_USER": "jyotishasutra@gmail.com"},
+            clear=True,
+        ), patch("requests.post", return_value=ok_res) as mock_post:
+            sent, err = email_mod.send_year2027_direct_link_email(
+                "user@example.com",
+                "Anmol",
+                "https://jyotishasutra.krishnayanai.com/know-your-2027?pass=tok",
+                1.0,
+                "order_1",
+                "pay_1",
+            )
+            self.assertTrue(sent)
+            self.assertIsNone(err)
+            self.assertIn("api.brevo.com", mock_post.call_args[0][0])
+
 
 if __name__ == "__main__":
     unittest.main()

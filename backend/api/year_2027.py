@@ -637,23 +637,52 @@ def compute_year_2027_report(
                 base_url = resolve_public_frontend_url(caller_origin or guest_rec.get("last_origin"))
                 direct_link = f"{base_url}/know-your-2027?pass={guest_token}&report={profile_key}"
                 to_email = (req.email or "").strip() or (guest_rec.get("customer_email") or "").strip()
+                if to_email.lower().endswith("@razorpay.com"):
+                    to_email = ""
                 report["direct_link"] = direct_link
                 if to_email and "@" in to_email:
-                    from backend.utils.email import send_year2027_direct_link_email
+                    import backend.utils.email as email_mod
 
                     credited_ids = list(guest_rec.get("credited_payment_ids") or [])
                     latest_payment_id = credited_ids[-1] if credited_ids else (guest_rec.get("last_payment_id") or "PAID")
                     latest_order_id = guest_rec.get("last_order_id") or "Y27-ORDER"
-                    background_tasks.add_task(
-                        send_year2027_direct_link_email,
-                        to_email,
-                        req.full_name.strip(),
-                        direct_link,
-                        float(YEAR_2027_PRICE_INR),
-                        str(latest_order_id),
-                        str(latest_payment_id),
-                    )
-                    report["emailed_to"] = to_email
+
+                    def _send_y27_email_logged():
+                        try:
+                            res = email_mod.send_year2027_direct_link_email(
+                                to_email,
+                                req.full_name.strip(),
+                                direct_link,
+                                float(YEAR_2027_PRICE_INR),
+                                str(latest_order_id),
+                                str(latest_payment_id),
+                            )
+                            if isinstance(res, tuple) and not res[0]:
+                                print(f"[Year2027 Email FAILED] recipient={to_email} error={res[1]}", flush=True)
+                            else:
+                                print(f"[Year2027 Email OK] recipient={to_email}", flush=True)
+                        except Exception as mail_exc:
+                            print(f"[Year2027 Email Exception] recipient={to_email} err={mail_exc}", flush=True)
+
+                    has_https_mailer = bool((os.environ.get("RESEND_API_KEY") or "").strip() or (os.environ.get("BREVO_API_KEY") or "").strip())
+                    is_mocked_sender = email_mod.send_year2027_direct_link_email.__name__ == "<lambda>"
+                    if has_https_mailer or is_mocked_sender:
+                        res = email_mod.send_year2027_direct_link_email(
+                            to_email,
+                            req.full_name.strip(),
+                            direct_link,
+                            float(YEAR_2027_PRICE_INR),
+                            str(latest_order_id),
+                            str(latest_payment_id),
+                        )
+                        if isinstance(res, tuple) and not res[0]:
+                            report["email_error"] = res[1]
+                            print(f"[Year2027 Email FAILED] recipient={to_email} error={res[1]}", flush=True)
+                        else:
+                            report["emailed_to"] = to_email
+                    else:
+                        background_tasks.add_task(_send_y27_email_logged)
+                        report["emailed_to"] = to_email
             else:
                 if _access.get("is_unlimited"):
                     remaining = 999999

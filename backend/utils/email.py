@@ -1,5 +1,6 @@
 import os
 import smtplib
+from typing import Optional
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
@@ -184,13 +185,83 @@ def send_subscription_email(user_email: str, user_name: str, tier: str, amount: 
         print("="*80 + "\n")
 
 
+def _send_via_https_api(to_email: str, subject: str, html_content: str, default_from: str) -> Optional[tuple[bool, str | None]]:
+    """Send transactional email over HTTPS port 443 (Resend or Brevo) so cloud hosts blocking SMTP succeed."""
+    import requests as _req
+
+    resend_key = (os.environ.get("RESEND_API_KEY") or "").strip()
+    if resend_key:
+        from_addr = (os.environ.get("RESEND_FROM") or os.environ.get("SMTP_FROM") or default_from).strip()
+        try:
+            r = _req.post(
+                "https://api.resend.com/emails",
+                headers={
+                    "Authorization": f"Bearer {resend_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "from": from_addr,
+                    "to": [to_email],
+                    "subject": subject,
+                    "html": html_content,
+                },
+                timeout=8,
+            )
+            if r.ok:
+                print(f"[Email Service] Email successfully sent to {to_email} via Resend HTTPS API.")
+                return True, None
+            err = f"Resend HTTP {r.status_code}: {r.text[:200]}"
+            print(f"[Email Service] Resend delivery failed for {to_email}: {err}")
+            return False, err
+        except Exception as exc:
+            err = f"Resend error: {exc}"
+            print(f"[Email Service] {err}")
+            return False, err
+
+    brevo_key = (os.environ.get("BREVO_API_KEY") or "").strip()
+    if brevo_key:
+        sender_email = (os.environ.get("BREVO_SENDER_EMAIL") or os.environ.get("SMTP_FROM") or os.environ.get("SMTP_USER") or default_from).strip()
+        sender_name = (os.environ.get("BREVO_SENDER_NAME") or "JyotishaSutra AI").strip()
+        try:
+            r = _req.post(
+                "https://api.brevo.com/v3/smtp/email",
+                headers={
+                    "api-key": brevo_key,
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "sender": {"name": sender_name, "email": sender_email},
+                    "to": [{"email": to_email}],
+                    "subject": subject,
+                    "htmlContent": html_content,
+                },
+                timeout=8,
+            )
+            if r.ok:
+                print(f"[Email Service] Email successfully sent to {to_email} via Brevo HTTPS API.")
+                return True, None
+            err = f"Brevo HTTP {r.status_code}: {r.text[:200]}"
+            print(f"[Email Service] Brevo delivery failed for {to_email}: {err}")
+            return False, err
+        except Exception as exc:
+            err = f"Brevo error: {exc}"
+            print(f"[Email Service] {err}")
+            return False, err
+
+    return None
+
+
 def _send_single_email(to_email: str, subject: str, html_content: str) -> tuple[bool, str | None]:
-    """Internal helper to dispatch an email via SMTP and report delivery outcome explicitly."""
+    """Internal helper to dispatch an email via HTTPS API (port 443) or SMTP and report delivery outcome explicitly."""
     smtp_host = (os.environ.get("SMTP_HOST") or "").strip()
     smtp_port = str(os.environ.get("SMTP_PORT") or "465").strip()
     smtp_user = (os.environ.get("SMTP_USER") or "").strip()
     smtp_pass = (os.environ.get("SMTP_PASSWORD") or "").replace(" ", "").strip()
     smtp_from = (os.environ.get("SMTP_FROM") or smtp_user or "jyotishasutra@gmail.com").strip()
+
+    https_res = _send_via_https_api(to_email, subject, html_content, smtp_from)
+    if https_res is not None:
+        return https_res
 
     if not (smtp_host and smtp_port and smtp_user and smtp_pass):
         msg = "SMTP email service is not configured on the server."
@@ -223,10 +294,10 @@ def _send_single_email(to_email: str, subject: str, html_content: str) -> tuple[
     for port in ports_to_try:
         try:
             if port == 465:
-                server = smtplib.SMTP_SSL(smtp_host, port, timeout=12)
+                server = smtplib.SMTP_SSL(smtp_host, port, timeout=6)
                 server.ehlo()
             else:
-                server = smtplib.SMTP(smtp_host, port, timeout=12)
+                server = smtplib.SMTP(smtp_host, port, timeout=6)
                 server.ehlo()
                 server.starttls()
                 server.ehlo()
@@ -564,8 +635,8 @@ def send_year2027_direct_link_email(
 ):
     """Send direct permanent link for accessing & downloading the guest's Know Your Year 2027 report."""
     safe_email = (to_email or "").strip()
-    if not safe_email or "@" not in safe_email:
-        return
+    if not safe_email or "@" not in safe_email or safe_email.lower().endswith("@razorpay.com"):
+        return False, "No valid customer email provided."
 
     safe_name = (user_name or "Seeker").strip()
     subject = "Your 2027 Annual Horoscope Report & Direct Link — JyotishaSutra AI"

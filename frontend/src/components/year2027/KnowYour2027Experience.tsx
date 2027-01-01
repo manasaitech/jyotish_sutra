@@ -200,7 +200,6 @@ export default function KnowYour2027Experience({
   const [autoOpenStoryOnMount, setAutoOpenStoryOnMount] = useState<boolean>(false)
   const [isAdditionalPaywallOpen, setIsAdditionalPaywallOpen] = useState<boolean>(false)
   const [guestCheckoutPending, setGuestCheckoutPending] = useState<Year2027FormSubmitPayload | null>(null)
-  const [guestEmail, setGuestEmail] = useState<string>('')
   const [emailedTo, setEmailedTo] = useState<string | null>(null)
   const [directReportLink, setDirectReportLink] = useState<string | null>(null)
   const [copiedLink, setCopiedLink] = useState<boolean>(false)
@@ -738,7 +737,6 @@ export default function KnowYour2027Experience({
           order_id: orderId,
           pass_id: passId,
           full_name: payloadForReport?.full_name || formDraft?.full_name || '',
-          email: (payloadForReport?.email || guestEmail || formDraft?.email || '').trim(),
         }),
       })
       const recData = await recRes.json().catch(() => ({}))
@@ -758,7 +756,7 @@ export default function KnowYour2027Experience({
             `${window.location.origin}/know-your-2027?pass=${encodeURIComponent(recData.guest_token)}`
         )
         if (recData.emailed_to) {
-          setGuestEmail((prev) => prev || String(recData.emailed_to))
+          setEmailedTo(String(recData.emailed_to))
         }
         setLastPendingOrder(null)
         setPaywallError(null)
@@ -865,21 +863,12 @@ export default function KnowYour2027Experience({
       if (existingGuestToken) {
         guestHeaders['X-Year2027-Guest-Token'] = existingGuestToken
       }
-      const checkoutEmail = (
-        guestPayloadOnSuccess?.email ||
-        guestEmail ||
-        formDraft?.email ||
-        user?.email ||
-        ''
-      ).trim()
-
       const orderRes = isGuestFlow
         ? await fetch(`${apiBaseUrl}/api/billing/create-year2027-guest-order`, {
             method: 'POST',
             headers: guestHeaders,
             body: JSON.stringify({
               full_name: guestPayloadOnSuccess?.full_name || formDraft?.full_name || '',
-              email: checkoutEmail,
             }),
           })
         : await authenticatedFetch(`${apiBaseUrl}/api/billing/create-year2027-order`, {
@@ -944,7 +933,7 @@ export default function KnowYour2027Experience({
         order_id: orderData.order_id,
         prefill: {
           name: orderData.user?.name || guestPayloadOnSuccess?.full_name || user?.displayName || 'Seeker',
-          email: orderData.user?.email || checkoutEmail || user?.email || '',
+          email: orderData.user?.email || user?.email || '',
           contact: orderData.user?.phone || '',
         },
         theme: {
@@ -994,7 +983,6 @@ export default function KnowYour2027Experience({
                     razorpay_signature: response.razorpay_signature,
                     pass_id: orderData.pass_id,
                     full_name: guestPayloadOnSuccess?.full_name || formDraft?.full_name || '',
-                    email: checkoutEmail,
                     frontend_origin: window.location.origin,
                   }),
                 })
@@ -1028,7 +1016,7 @@ export default function KnowYour2027Experience({
                   `${window.location.origin}/know-your-2027?pass=${encodeURIComponent(verifyData.guest_token)}`
               )
               if (verifyData.emailed_to) {
-                setGuestEmail((prev) => prev || String(verifyData.emailed_to))
+                setEmailedTo(String(verifyData.emailed_to))
               }
             } else {
               grantYear2027Access()
@@ -1074,9 +1062,6 @@ export default function KnowYour2027Experience({
   const handleSubmit = async (payload: Year2027FormSubmitPayload) => {
     setFormDraft(payload)
     setUseCustomForm(false)
-    if (payload.email) {
-      setGuestEmail(payload.email)
-    }
     if (onCaptureBirthDetails) {
       await onCaptureBirthDetails(payload)
     }
@@ -1184,25 +1169,6 @@ export default function KnowYour2027Experience({
               <span>{guestCheckoutPending.tob}</span>
               <span>·</span>
               <span>{guestCheckoutPending.place_name}</span>
-            </div>
-            <div className="pt-2 border-t border-slate-100 space-y-1">
-              <label htmlFor="y27-checkout-email" className="block text-[11px] font-bold text-slate-600">
-                {lang === 'hinglish'
-                  ? 'Email (Direct Report Link Yahin Bheji Jaayegi)'
-                  : 'Email for Direct Permanent Report Link'}
-              </label>
-              <input
-                id="y27-checkout-email"
-                type="email"
-                value={guestCheckoutPending.email ?? guestEmail}
-                onChange={(e) => {
-                  const val = e.target.value
-                  setGuestEmail(val)
-                  setGuestCheckoutPending((prev) => (prev ? { ...prev, email: val } : prev))
-                }}
-                placeholder="you@example.com"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-blue-600"
-              />
             </div>
           </div>
 
@@ -2019,10 +1985,9 @@ export default function KnowYour2027Experience({
         isLoading={isLoading}
         errorMsg={errorMsg}
         savedProfiles={savedProfiles}
-        initialValues={formDraft || (guestEmail ? { email: guestEmail } : null)}
+        initialValues={formDraft}
         step={wizardStep}
         onStepChange={setWizardStep}
-        requireEmail={!user && !canGenerateNew}
         submitLabel={
           !hasAccess && !canGenerateNew
             ? user
