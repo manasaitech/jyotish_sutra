@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useDesign } from '../../context/DesignContext'
-import { isBentoDesign } from '../../designs/registry'
+import { isAdminEmail, isBentoDesign } from '../../designs/registry'
 import { LOGO_BASE64, LOGO_BLUE_BASE64 } from '../../assets/logoBase64'
 import { authenticatedFetch } from '../../utils/apiClient'
 import {
@@ -186,13 +186,15 @@ export default function KnowYour2027Experience({
   onCaptureBirthDetails,
 }: KnowYour2027ExperienceProps) {
   const { user, loading: authLoading, grantYear2027Access } = useAuth()
-  const { activeDesign } = useDesign()
+  const { activeDesign, isAdmin } = useDesign()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const isBento = isBentoDesign(activeDesign)
+  const isAdminUser = Boolean(isAdmin || isAdminEmail(user?.email))
 
   const [hasAccess, setHasAccess] = useState<boolean>(false)
   const [canGenerateNew, setCanGenerateNew] = useState<boolean>(false)
+  const [isUnlimitedAccess, setIsUnlimitedAccess] = useState<boolean>(false)
   const [creditsRemaining, setCreditsRemaining] = useState<number>(0)
   const [cachedReports, setCachedReports] = useState<CachedYear2027ReportItem[]>([])
   const [autoOpenStoryOnMount, setAutoOpenStoryOnMount] = useState<boolean>(false)
@@ -387,13 +389,18 @@ export default function KnowYour2027Experience({
     }
 
     const optimisticPaid =
+      isAdminUser ||
       user.subscriptionTier === 'standard' ||
       user.subscriptionTier === 'pro' ||
       Boolean(user.year2027Unlocked) ||
       isPaidTier()
     if (optimisticPaid) {
       setHasAccess(true)
-      if (localCached.length === 0) {
+      if (isAdminUser) {
+        setIsUnlimitedAccess(true)
+        setCanGenerateNew(true)
+        setCreditsRemaining(999999)
+      } else if (localCached.length === 0) {
         setCanGenerateNew(true)
       }
     }
@@ -416,9 +423,11 @@ export default function KnowYour2027Experience({
             setReport((prev) => prev || srvReports[0].report)
             setAutoOpenStoryOnMount(false)
           }
-          setHasAccess(Boolean(data.access.has_access || srvReports.length > 0))
-          setCanGenerateNew(Boolean(data.access.can_generate_new))
-          setCreditsRemaining(Number(data.access.credits_remaining || 0))
+          const unlimited = Boolean(data.access.is_unlimited || data.access.is_admin || isAdminUser)
+          setIsUnlimitedAccess(unlimited)
+          setHasAccess(Boolean(data.access.has_access || srvReports.length > 0 || unlimited))
+          setCanGenerateNew(Boolean(data.access.can_generate_new || unlimited))
+          setCreditsRemaining(unlimited ? 999999 : Number(data.access.credits_remaining || 0))
           if (data.access.has_access && data.access.reason === 'year_2027_pass') {
             grantYear2027Access()
           }
@@ -441,7 +450,7 @@ export default function KnowYour2027Experience({
       window.clearTimeout(timeoutId)
       controller.abort()
     }
-  }, [apiBaseUrl, authLoading, user?.uid, user?.subscriptionTier, user?.year2027Unlocked, searchParams])
+  }, [apiBaseUrl, authLoading, user?.uid, user?.subscriptionTier, user?.year2027Unlocked, isAdminUser, searchParams])
 
   // Hydrate from backend profile store once per signed-in uid (with timeout so it can never hang)
   useEffect(() => {
@@ -651,7 +660,12 @@ export default function KnowYour2027Experience({
       setCachedReports(nextList)
       writeLocalY27Reports(user?.uid || 'guest', nextList)
 
-      if (typeof data.credits_remaining === 'number') {
+      const unlimited = Boolean(data.is_unlimited || isUnlimitedAccess || isAdminUser)
+      if (unlimited) {
+        setIsUnlimitedAccess(true)
+        setCreditsRemaining(999999)
+        setCanGenerateNew(true)
+      } else if (typeof data.credits_remaining === 'number') {
         setCreditsRemaining(data.credits_remaining)
         setCanGenerateNew(data.credits_remaining > 0)
       } else if (!data.from_cache) {
@@ -1701,8 +1715,9 @@ export default function KnowYour2027Experience({
               }
             }
           }}
-          canGenerateNew={canGenerateNew}
+          canGenerateNew={canGenerateNew || isUnlimitedAccess || isAdminUser}
           creditsRemaining={creditsRemaining}
+          isUnlimited={isUnlimitedAccess || isAdminUser}
           onAddAnotherReport={handleAddFamilyOrFriendReport}
           autoOpenStoryModal={autoOpenStoryOnMount}
         />

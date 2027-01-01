@@ -183,41 +183,108 @@ def get_user_subscription_expiry(db: Session, user_id) -> Optional[str]:
     return None
 
 
+def is_admin_user(
+    db: Optional[Session],
+    user: Optional[User],
+    email_hint: Optional[str] = None,
+) -> bool:
+    """Return True if the user holds the DB 'admin' role or matches the configured admin email."""
+    admin_env = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+    allowed_emails = {
+        e for e in (admin_env, "anmoldixit091@gmail.com", "anmol dixit091@gmail.com") if e
+    }
+    candidate_emails = {
+        e.strip().lower()
+        for e in (getattr(user, "email", None), email_hint)
+        if isinstance(e, str) and e.strip()
+    }
+    if candidate_emails & allowed_emails:
+        return True
+
+    if db is not None and user is not None:
+        try:
+            admin_role = db.query(Role).filter(Role.name == "admin").first()
+            if admin_role:
+                has_role = (
+                    db.query(UserRole)
+                    .filter(UserRole.user_id == user.id, UserRole.role_id == admin_role.id)
+                    .first()
+                )
+                if has_role:
+                    return True
+        except Exception:
+            pass
+    return False
+
+
 def get_year_2027_credit_state(
-    db: Session, user: Optional[User], owner_uid: Optional[str] = None
+    db: Session,
+    user: Optional[User],
+    owner_uid: Optional[str] = None,
+    email_hint: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Resolve both report-viewing entitlement and single-report credit balance for Know Your Year 2027.
-    Strict 1 payment = 1 report invariant:
+    Strict 1 payment = 1 report invariant for regular users; unlimited reports for Admins:
+      - Admin users ('admin' role or ADMIN_EMAIL) get unlimited Year-2027 report generation.
       - Paid plan ('standard', 'pro', 'enterprise') includes 1 primary report when cached_report_count == 0.
       - Each ₹89 purchase mints +1 credit; generating a new person's report consumes 1 credit and caches it.
       - Viewing/downloading PDF of already-cached reports stays permanently unlocked with zero extra charge.
     """
-    if user is None:
+    if user is None and not owner_uid:
         return {
             "has_access": False,
             "can_generate_new": False,
+            "is_unlimited": False,
+            "is_admin": False,
             "credits_remaining": 0,
             "cached_report_count": 0,
             "reason": "unauthenticated",
             "tier": "free",
         }
 
-    uid = owner_uid or getattr(user, "firebase_uid", None) or str(user.id)
-    try:
-        tier = get_user_subscription_tier(db, user.id)
-    except Exception:
-        tier = "free"
+    uid = owner_uid or (getattr(user, "firebase_uid", None) if user else None) or (str(user.id) if user else "")
+    tier = "free"
+    if user is not None:
+        try:
+            tier = get_user_subscription_tier(db, user.id)
+        except Exception:
+            tier = "free"
 
     is_paid_plan = tier in ("standard", "pro", "enterprise")
 
     try:
         from backend.utils.year_2027_cache import list_cached_reports_for_user
 
-        cached_reports = list_cached_reports_for_user(uid)
+        cached_reports = list_cached_reports_for_user(uid) if uid else []
         cached_count = len(cached_reports)
     except Exception:
         cached_count = 0
+
+    if is_admin_user(db, user, email_hint=email_hint):
+        return {
+            "has_access": True,
+            "can_generate_new": True,
+            "is_unlimited": True,
+            "is_admin": True,
+            "credits_remaining": 999999,
+            "cached_report_count": cached_count,
+            "included_free_available": True,
+            "reason": "admin_unlimited",
+            "tier": tier if is_paid_plan else "admin",
+        }
+
+    if user is None:
+        return {
+            "has_access": False,
+            "can_generate_new": False,
+            "is_unlimited": False,
+            "is_admin": False,
+            "credits_remaining": 0,
+            "cached_report_count": 0,
+            "reason": "unauthenticated",
+            "tier": "free",
+        }
 
     credits_remaining = 0
     prefs = None
@@ -275,6 +342,8 @@ def get_year_2027_credit_state(
     return {
         "has_access": has_access,
         "can_generate_new": can_generate_new,
+        "is_unlimited": False,
+        "is_admin": False,
         "credits_remaining": credits_remaining,
         "cached_report_count": cached_count,
         "included_free_available": included_free_available,
@@ -283,13 +352,20 @@ def get_year_2027_credit_state(
     }
 
 
-def consume_year_2027_credit(db: Session, user: Optional[User], owner_uid: Optional[str] = None) -> int:
-    """Decrement remaining single-report credit count by 1 after a new report is successfully generated."""
+def consume_year_2027_credit(
+    db: Session,
+    user: Optional[User],
+    owner_uid: Optional[str] = None,
+    email_hint: Optional[str] = None,
+) -> int:
+    """Decrement remaining single-report credit count by 1 after a new report is generated (admin unlimited never decrements)."""
+    if is_admin_user(db, user, email_hint=email_hint):
+        return 999999
     if user is None:
         return 0
     from sqlalchemy.orm.attributes import flag_modified
 
-    state = get_year_2027_credit_state(db, user, owner_uid=owner_uid)
+    state = get_year_2027_credit_state(db, user, owner_uid=owner_uid, email_hint=email_hint)
     current = int(state.get("credits_remaining") or 0)
     if current <= 0:
         return 0

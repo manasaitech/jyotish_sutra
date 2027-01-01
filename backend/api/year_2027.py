@@ -24,7 +24,12 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from api.auth import consume_year_2027_credit, get_year_2027_credit_state, has_year_2027_entitlement
+from api.auth import (
+    consume_year_2027_credit,
+    get_year_2027_credit_state,
+    has_year_2027_entitlement,
+    is_admin_user,
+)
 from api.chart import find_timezone_offset
 from backend.astrology.year_2027_engine import generate_2027_annual_report
 from backend.utils.year_2027_cache import (
@@ -45,7 +50,7 @@ from db.models.identity import User
 
 router = APIRouter()
 
-YEAR_2027_PRICE_INR = 1
+YEAR_2027_PRICE_INR = 89
 
 
 def _resolve_user_entitlement_state(
@@ -56,21 +61,54 @@ def _resolve_user_entitlement_state(
         return {
             "has_access": False,
             "can_generate_new": False,
+            "is_unlimited": False,
+            "is_admin": False,
             "credits_remaining": 0,
             "cached_report_count": 0,
             "reason": "unauthenticated",
             "tier": "free",
         }
+    email_hint = current_user.get("email")
     try:
         user = db.query(User).filter(User.firebase_uid == current_user["uid"]).first()
-        if not user and current_user.get("email"):
-            user = db.query(User).filter(User.email == current_user["email"]).first()
+        if not user and email_hint:
+            user = db.query(User).filter(User.email == email_hint).first()
+        if is_admin_user(db, user, email_hint=email_hint):
+            try:
+                cached_count = len(list_cached_reports_for_user(current_user["uid"]))
+            except Exception:
+                cached_count = 0
+            return {
+                "has_access": True,
+                "can_generate_new": True,
+                "is_unlimited": True,
+                "is_admin": True,
+                "credits_remaining": 999999,
+                "cached_report_count": cached_count,
+                "included_free_available": True,
+                "reason": "admin_unlimited",
+                "tier": "admin",
+            }
         return get_year_2027_credit_state(db, user, owner_uid=current_user["uid"])
     except Exception:
+        if is_admin_user(None, None, email_hint=email_hint):
+            return {
+                "has_access": True,
+                "can_generate_new": True,
+                "is_unlimited": True,
+                "is_admin": True,
+                "credits_remaining": 999999,
+                "cached_report_count": 0,
+                "included_free_available": True,
+                "reason": "admin_unlimited",
+                "tier": "admin",
+            }
         # Fail-closed on database error so unpaid requests can never bypass the paywall
         return {
             "has_access": False,
             "can_generate_new": False,
+            "is_unlimited": False,
+            "is_admin": False,
             "credits_remaining": 0,
             "cached_report_count": 0,
             "reason": "locked",
@@ -170,7 +208,7 @@ def get_year_2027_access_status(
 ):
     """Return whether caller has access to view/generate 2027 reports and remaining single-report credits."""
     state = _resolve_caller_entitlement_state(current_user, db, guest_token=x_year2027_guest_token)
-    return {
+    res = {
         "has_access": state["has_access"],
         "can_generate_new": state.get("can_generate_new", False),
         "credits_remaining": int(state.get("credits_remaining") or 0),
@@ -179,6 +217,10 @@ def get_year_2027_access_status(
         "tier": state["tier"],
         "price_inr": YEAR_2027_PRICE_INR,
     }
+    if state.get("is_unlimited"):
+        res["is_unlimited"] = True
+        res["is_admin"] = bool(state.get("is_admin", False))
+    return res
 
 
 @router.get("/year-2027/cached-reports")
@@ -205,17 +247,21 @@ def get_cached_year_2027_reports(
         }
 
     reports = list_cached_reports_for_user(uid)
+    access_payload = {
+        "has_access": state["has_access"],
+        "can_generate_new": state.get("can_generate_new", False),
+        "credits_remaining": int(state.get("credits_remaining") or 0),
+        "cached_report_count": len(reports),
+        "reason": state["reason"],
+        "tier": state["tier"],
+        "price_inr": YEAR_2027_PRICE_INR,
+    }
+    if state.get("is_unlimited"):
+        access_payload["is_unlimited"] = True
+        access_payload["is_admin"] = bool(state.get("is_admin", False))
     return {
         "reports": reports,
-        "access": {
-            "has_access": state["has_access"],
-            "can_generate_new": state.get("can_generate_new", False),
-            "credits_remaining": int(state.get("credits_remaining") or 0),
-            "cached_report_count": len(reports),
-            "reason": state["reason"],
-            "tier": state["tier"],
-            "price_inr": YEAR_2027_PRICE_INR,
-        },
+        "access": access_payload,
     }
 
 
@@ -606,15 +652,19 @@ def compute_year_2027_report(
                     )
                     report["emailed_to"] = to_email
             else:
-                user_obj = None
-                try:
-                    user_obj = db.query(User).filter(User.firebase_uid == owner_uid).first()
-                except Exception:
+                if _access.get("is_unlimited"):
+                    remaining = 999999
+                else:
                     user_obj = None
-                remaining = consume_year_2027_credit(db, user_obj, owner_uid=owner_uid)
+                    try:
+                        user_obj = db.query(User).filter(User.firebase_uid == owner_uid).first()
+                    except Exception:
+                        user_obj = None
+                    remaining = consume_year_2027_credit(db, user_obj, owner_uid=owner_uid)
             report["from_cache"] = False
             report["profile_key"] = profile_key
             report["credits_remaining"] = remaining
+            report["is_unlimited"] = bool(_access.get("is_unlimited", False))
         return report
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Failed to compute 2027 report: {exc}")

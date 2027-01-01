@@ -35,6 +35,7 @@ interface Year2027ReportViewProps {
   onSelectCachedReport?: (item: CachedYear2027ReportItem) => void
   canGenerateNew?: boolean
   creditsRemaining?: number
+  isUnlimited?: boolean
   onAddAnotherReport?: () => void
   autoOpenStoryModal?: boolean
 }
@@ -142,6 +143,7 @@ export default function Year2027ReportView({
   onSelectCachedReport,
   canGenerateNew = false,
   creditsRemaining = 0,
+  isUnlimited = false,
   onAddAnotherReport,
   autoOpenStoryModal = true,
 }: Year2027ReportViewProps) {
@@ -1734,7 +1736,9 @@ export default function Year2027ReportView({
                   <span className="material-symbols-outlined text-sm">group_add</span>
                   <span>
                     {canGenerateNew
-                      ? lang === 'hinglish' ? '+ Family / Friend (1 Credit)' : '+ Family / Friend'
+                      ? isUnlimited
+                        ? lang === 'hinglish' ? '+ Family / Friend (Unlimited)' : '+ Family / Friend (Unlimited)'
+                        : lang === 'hinglish' ? '+ Family / Friend (1 Credit)' : '+ Family / Friend'
                       : lang === 'hinglish' ? '+ Family / Friend (₹89)' : '+ Family / Friend (₹89)'}
                   </span>
                 </button>
@@ -2087,9 +2091,13 @@ export default function Year2027ReportView({
               {isSampleMode
                 ? lang === 'hinglish' ? 'Apna Chart Unlock Karein (₹89)' : 'Unlock My Chart (₹89)'
                 : canGenerateNew
-                  ? lang === 'hinglish'
-                    ? `+ Family / Friend Report (${creditsRemaining || 1} Credit)`
-                    : `+ Add Family / Friend Report (${creditsRemaining || 1} Ready)`
+                  ? isUnlimited
+                    ? lang === 'hinglish'
+                      ? '+ Family / Friend Report (∞ Unlimited)'
+                      : '+ Add Family / Friend Report (∞ Unlimited)'
+                    : lang === 'hinglish'
+                      ? `+ Family / Friend Report (${creditsRemaining || 1} Credit)`
+                      : `+ Add Family / Friend Report (${creditsRemaining || 1} Ready)`
                   : lang === 'hinglish'
                     ? '+ Family / Friend Report (₹89)'
                     : '+ Report for Family / Friend (₹89)'}
@@ -2291,7 +2299,9 @@ export default function Year2027ReportView({
                   <span className="material-symbols-outlined text-sm">group_add</span>
                   <span>
                     {canGenerateNew
-                      ? lang === 'hinglish' ? '+ Family / Friend (1 Credit)' : '+ Family / Friend'
+                      ? isUnlimited
+                        ? lang === 'hinglish' ? '+ Family / Friend (Unlimited)' : '+ Family / Friend (Unlimited)'
+                        : lang === 'hinglish' ? '+ Family / Friend (1 Credit)' : '+ Family / Friend'
                       : lang === 'hinglish' ? '+ Family / Friend (₹89)' : '+ Family / Friend (₹89)'}
                   </span>
                 </button>

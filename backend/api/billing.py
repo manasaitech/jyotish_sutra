@@ -591,8 +591,8 @@ def verify_mobile_purchase(
 # KNOW YOUR YEAR 2027 ONE-TIME PASS (₹89 FOR UNPAID USERS)
 # ---------------------------------------------------------------------------
 
-# Temporary ₹1 test price
-YEAR_2027_PRICE_INR = 1.0
+# Live Year-2027 one-time report price (INR)
+YEAR_2027_PRICE_INR = 89.0
 
 
 @router.post("/billing/create-year2027-order")
@@ -601,12 +601,24 @@ def create_year_2027_order(
     db: Session = Depends(get_db),
 ):
     """Create a Razorpay order (₹89 INR) for 1 Year-2027 report credit (initial or additional family/friend)."""
-    from api.auth import get_year_2027_credit_state
+    from api.auth import get_year_2027_credit_state, is_admin_user
 
     firebase_uid = current_user.get("uid")
     user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not synchronized in database.")
+
+    if is_admin_user(db, user, email_hint=current_user.get("email")):
+        return {
+            "success": True,
+            "already_unlocked": True,
+            "has_access": True,
+            "can_generate_new": True,
+            "is_unlimited": True,
+            "credits_remaining": 999999,
+            "reason": "admin_unlimited",
+            "price_inr": int(YEAR_2027_PRICE_INR),
+        }
 
     credit_state = get_year_2027_credit_state(db, user, owner_uid=firebase_uid)
     if credit_state.get("can_generate_new"):

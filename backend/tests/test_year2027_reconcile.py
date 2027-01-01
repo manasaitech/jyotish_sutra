@@ -69,7 +69,7 @@ class Year2027ReconcileTests(unittest.TestCase):
         )
         self.payment = Payment(
             user_id="user-1",
-            amount=1.0,
+            amount=89.0,
             currency="INR",
             gateway="razorpay",
             gateway_order_id="order_test_123",
@@ -186,6 +186,55 @@ class Year2027ReconcileTests(unittest.TestCase):
             client, kid = billing_api.get_razorpay_client()
             self.assertEqual(kid, "rzp_live_preferred")
             self.assertEqual(client.auth, ("rzp_live_preferred", "sec_preferred"))
+
+    def test_year2027_price_reset_to_89(self):
+        import api.billing as billing_api
+        import api.year_2027 as year_2027_api
+
+        self.assertEqual(int(billing_api.YEAR_2027_PRICE_INR), 89)
+        self.assertEqual(int(year_2027_api.YEAR_2027_PRICE_INR), 89)
+
+    def test_admin_gets_unlimited_year2027_reports_vs_regular_user(self):
+        import api.auth as auth_api
+
+        admin_user = SimpleNamespace(
+            id="admin-1",
+            firebase_uid="uid-admin-1",
+            email="anmoldixit091@gmail.com",
+            display_name="Admin Anmol",
+        )
+        regular_user = SimpleNamespace(
+            id="user-reg-1",
+            firebase_uid="uid-reg-1",
+            email="regular@example.com",
+            display_name="Regular User",
+        )
+        reg_prefs = UserPreference(user_id="user-reg-1", custom_settings={"year_2027_credits": 0})
+        fake_admin_db = _FakeBillingSession(admin_user, None, UserPreference(user_id="admin-1", custom_settings={"year_2027_credits": 0}))
+        fake_reg_db = _FakeBillingSession(regular_user, None, reg_prefs)
+
+        with patch("backend.utils.year_2027_cache.list_cached_reports_for_user", return_value=[{"profile_key": "p1"}, {"profile_key": "p2"}]), \
+             patch("api.auth.get_user_subscription_tier", return_value="pro"):
+            admin_state = auth_api.get_year_2027_credit_state(
+                fake_admin_db, admin_user, owner_uid="uid-admin-1", email_hint="anmoldixit091@gmail.com"
+            )
+            self.assertTrue(admin_state["has_access"])
+            self.assertTrue(admin_state["can_generate_new"])
+            self.assertTrue(admin_state["is_unlimited"])
+            self.assertTrue(admin_state["is_admin"])
+            self.assertEqual(admin_state["reason"], "admin_unlimited")
+            remaining = auth_api.consume_year_2027_credit(
+                fake_admin_db, admin_user, owner_uid="uid-admin-1", email_hint="anmoldixit091@gmail.com"
+            )
+            self.assertGreaterEqual(remaining, 999999)
+
+            reg_state = auth_api.get_year_2027_credit_state(
+                fake_reg_db, regular_user, owner_uid="uid-reg-1", email_hint="regular@example.com"
+            )
+            self.assertTrue(reg_state["has_access"])
+            self.assertFalse(reg_state["can_generate_new"])
+            self.assertFalse(reg_state["is_unlimited"])
+            self.assertEqual(reg_state["reason"], "cached_report")
 
 
 if __name__ == "__main__":
