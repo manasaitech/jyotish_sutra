@@ -208,7 +208,8 @@ export default function KnowYour2027Experience({
   const [paymentStatusMsg, setPaymentStatusMsg] = useState<string | null>(null)
   const [lastPendingOrder, setLastPendingOrder] = useState<{
     orderId: string
-    passId: string
+    passId?: string
+    isFamilyAddon?: boolean
     payload?: Year2027FormSubmitPayload
   } | null>(null)
   const [paywallError, setPaywallError] = useState<string | null>(null)
@@ -708,7 +709,8 @@ export default function KnowYour2027Experience({
   const reconcileGuestOrder = async (
     orderId: string,
     passId: string,
-    payloadForReport?: Year2027FormSubmitPayload
+    payloadForReport?: Year2027FormSubmitPayload,
+    showPendingNotice = false
   ): Promise<boolean> => {
     const gToken = readGuestToken()
     const headers: Record<string, string> = { 'Content-Type': 'application/json' }
@@ -762,6 +764,71 @@ export default function KnowYour2027Experience({
 
       if (recData?.status === 'failed' && recData?.error_description) {
         setPaywallError(formatGatewayError(recData.error_description))
+      } else if (showPendingNotice && recRes.ok && recData?.paid === false) {
+        setPaywallError(
+          lang === 'hinglish'
+            ? 'Payment abhi complete nahi hui hai. Agar paise kat gaye hain to kuch second baad dobara Verify par click karein.'
+            : 'Payment is not completed yet. If your account was debited, click Verify Status again in a moment.'
+        )
+      }
+    } catch {
+      // Ignore network hiccups during reconciliation cleanly
+    }
+    return false
+  }
+
+  const reconcileLoggedInOrder = async (
+    orderId: string,
+    payloadForReport?: Year2027FormSubmitPayload,
+    isFamilyAddon = false,
+    showPendingNotice = false
+  ): Promise<boolean> => {
+    try {
+      const recRes = await authenticatedFetch(`${apiBaseUrl}/api/billing/reconcile-year2027-order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order_id: orderId }),
+      })
+      const recData = await recRes.json().catch(() => ({}))
+      if (recRes.ok && recData.paid) {
+        setLastPendingOrder(null)
+        setPaywallError(null)
+        setPaymentStatusMsg(
+          lang === 'hinglish'
+            ? 'Payment Confirm Ho Gayi! Aapka 2027 report taiyaar ho raha hai...'
+            : 'Payment confirmed! Preparing your personalized 2027 report...'
+        )
+        grantYear2027Access()
+        setHasAccess(true)
+        setCanGenerateNew(true)
+        if (typeof recData.credits_remaining === 'number') {
+          setCreditsRemaining(Number(recData.credits_remaining))
+        }
+        const payloadToRun: Year2027FormSubmitPayload | null =
+          payloadForReport || (!isFamilyAddon ? formDraft : null)
+        if (payloadToRun) {
+          await executeReportRequest(payloadToRun)
+          return true
+        }
+        if (isFamilyAddon) {
+          setIsAdditionalPaywallOpen(false)
+          setUseCustomForm(true)
+          setReport(null)
+          setFormDraft(null)
+          setWizardStep(1)
+        }
+        setPaymentStatusMsg(null)
+        return true
+      }
+
+      if (recData?.status === 'failed' && recData?.error_description) {
+        setPaywallError(formatGatewayError(recData.error_description))
+      } else if (showPendingNotice && recRes.ok && recData?.paid === false) {
+        setPaywallError(
+          lang === 'hinglish'
+            ? 'Payment abhi complete nahi hui hai. Agar paise kat gaye hain to kuch second baad dobara Verify par click karein.'
+            : 'Payment is not completed yet. If your account was debited, click Verify Status again in a moment.'
+        )
       }
     } catch {
       // Ignore network hiccups during reconciliation cleanly
@@ -835,11 +902,12 @@ export default function KnowYour2027Experience({
         return
       }
 
-      if (isGuestFlow && orderData.order_id && orderData.pass_id) {
+      if (orderData.order_id) {
         setLastPendingOrder({
           orderId: String(orderData.order_id),
-          passId: String(orderData.pass_id),
-          payload: guestPayloadOnSuccess,
+          passId: isGuestFlow && orderData.pass_id ? String(orderData.pass_id) : undefined,
+          isFamilyAddon: Boolean(openFamilyFormOnSuccess),
+          payload: guestPayloadOnSuccess || (!openFamilyFormOnSuccess ? formDraft || undefined : undefined),
         })
       }
 
@@ -870,15 +938,25 @@ export default function KnowYour2027Experience({
         },
         modal: {
           ondismiss: async () => {
-            if (isGuestFlow && !handlerTriggered && orderData.order_id && orderData.pass_id) {
+            if (!handlerTriggered && orderData.order_id) {
               setPaymentStatusMsg(
                 lang === 'hinglish' ? 'Payment status check ho raha hai...' : 'Verifying payment status...'
               )
-              await reconcileGuestOrder(
-                String(orderData.order_id),
-                String(orderData.pass_id),
-                guestPayloadOnSuccess
-              )
+              if (isGuestFlow && orderData.pass_id) {
+                await reconcileGuestOrder(
+                  String(orderData.order_id),
+                  String(orderData.pass_id),
+                  guestPayloadOnSuccess,
+                  false
+                )
+              } else if (!isGuestFlow) {
+                await reconcileLoggedInOrder(
+                  String(orderData.order_id),
+                  !openFamilyFormOnSuccess ? formDraft || undefined : undefined,
+                  openFamilyFormOnSuccess,
+                  false
+                )
+              }
               setPaymentStatusMsg(null)
             }
             setUnlockingPayment(false)
@@ -1147,14 +1225,15 @@ export default function KnowYour2027Experience({
               </span>
             </button>
 
-            {lastPendingOrder && (
+            {lastPendingOrder?.passId && (
               <button
                 type="button"
                 onClick={() =>
                   reconcileGuestOrder(
                     lastPendingOrder.orderId,
-                    lastPendingOrder.passId,
-                    lastPendingOrder.payload || guestCheckoutPending
+                    lastPendingOrder.passId!,
+                    lastPendingOrder.payload || guestCheckoutPending,
+                    true
                   )
                 }
                 className="w-full py-2.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition-all cursor-pointer shadow-xs text-center"
@@ -1336,6 +1415,13 @@ export default function KnowYour2027Experience({
               </ul>
             </div>
 
+            {paymentStatusMsg && (
+              <div className="px-3.5 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
+                <span className="material-symbols-outlined text-base animate-spin">progress_activity</span>
+                <span>{paymentStatusMsg}</span>
+              </div>
+            )}
+
             {paywallError && (
               <div className="px-3.5 py-2.5 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold">
                 {paywallError}
@@ -1365,6 +1451,25 @@ export default function KnowYour2027Experience({
                         : `Unlock Full 2027 Report — ₹${YEAR_2027_PRICE_INR}`}
                 </span>
               </button>
+
+              {user && lastPendingOrder && !lastPendingOrder.passId && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    reconcileLoggedInOrder(
+                      lastPendingOrder.orderId,
+                      lastPendingOrder.payload,
+                      Boolean(lastPendingOrder.isFamilyAddon),
+                      true
+                    )
+                  }
+                  className="w-full py-2.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition-all cursor-pointer shadow-xs text-center"
+                >
+                  {lang === 'hinglish'
+                    ? 'Payment Ho Gayi? Status Check Karein & Report Kholen'
+                    : 'Already Paid? Verify Status & Open Report'}
+                </button>
+              )}
 
               <button
                 type="button"
@@ -1648,6 +1753,13 @@ export default function KnowYour2027Experience({
                   : `Each ₹${YEAR_2027_PRICE_INR} pass generates 1 complete personalized 2027 report & 8-page PDF for a new person. Your previously saved report remains permanently accessible here.`}
               </p>
 
+              {paymentStatusMsg && (
+                <div className="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
+                  <span className="material-symbols-outlined text-base animate-spin">progress_activity</span>
+                  <span>{paymentStatusMsg}</span>
+                </div>
+              )}
+
               {paywallError && (
                 <div className="px-3.5 py-2 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold">
                   {paywallError}
@@ -1673,6 +1785,24 @@ export default function KnowYour2027Experience({
                         : `Pay ₹${YEAR_2027_PRICE_INR} & Enter Details →`}
                   </span>
                 </button>
+                {user && lastPendingOrder && !lastPendingOrder.passId && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      reconcileLoggedInOrder(
+                        lastPendingOrder.orderId,
+                        lastPendingOrder.payload,
+                        true,
+                        true
+                      )
+                    }
+                    className="w-full py-2.5 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer shadow-xs text-center"
+                  >
+                    {lang === 'hinglish'
+                      ? 'Payment Ho Gayi? Status Check Karein →'
+                      : 'Already Paid? Verify Status →'}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setIsAdditionalPaywallOpen(false)}

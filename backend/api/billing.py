@@ -674,6 +674,53 @@ def create_year_2027_order(
     }
 
 
+def _credit_user_year_2027_payment(
+    db: Session,
+    user: User,
+    payment: Payment,
+    razorpay_payment_id: str,
+) -> dict:
+    """Mark a Year-2027 payment completed and idempotently credit 1 report pass."""
+    from sqlalchemy.orm.attributes import flag_modified
+    from db.models.identity import UserPreference
+
+    payment.status = "completed"
+    payment.gateway_payment_id = razorpay_payment_id
+    payment.payment_method = "razorpay"
+    meta = dict(payment.metadata_ or {})
+    meta.update({"feature": "year_2027", "year": 2027})
+    payment.metadata_ = meta
+    flag_modified(payment, "metadata_")
+
+    prefs = db.query(UserPreference).filter(UserPreference.user_id == user.id).first()
+    if not prefs:
+        prefs = UserPreference(user_id=user.id, custom_settings={})
+        db.add(prefs)
+    settings = dict(prefs.custom_settings or {})
+    credited_ids = list(settings.get("year_2027_credited_payment_ids") or [])
+    if razorpay_payment_id not in credited_ids:
+        credited_ids.append(razorpay_payment_id)
+        settings["year_2027_credited_payment_ids"] = credited_ids
+        settings["year_2027_credits"] = int(settings.get("year_2027_credits") or 0) + 1
+    settings["year_2027_unlocked"] = True
+    settings["year_2027_unlocked_at"] = datetime.utcnow().isoformat()
+    settings["year_2027_payment_id"] = razorpay_payment_id
+    prefs.custom_settings = settings
+    flag_modified(prefs, "custom_settings")
+
+    db.commit()
+
+    return {
+        "success": True,
+        "has_access": True,
+        "can_generate_new": True,
+        "credits_remaining": int(settings.get("year_2027_credits") or 1),
+        "reason": "year_2027_pass",
+        "price_inr": int(YEAR_2027_PRICE_INR),
+        "message": "1 Year-2027 report credit unlocked successfully!",
+    }
+
+
 @router.post("/billing/verify-year2027-payment")
 def verify_year_2027_payment(
     req: VerifyPaymentRequest,
@@ -681,8 +728,6 @@ def verify_year_2027_payment(
     db: Session = Depends(get_db),
 ):
     """Verify Razorpay HMAC signature for the ₹89 Year 2027 pass and unlock user entitlement."""
-    from sqlalchemy.orm.attributes import flag_modified
-    from db.models.identity import UserPreference
 
     firebase_uid = current_user.get("uid")
     user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
@@ -720,41 +765,7 @@ def verify_year_2027_payment(
     if float(payment.amount) < YEAR_2027_PRICE_INR:
         raise HTTPException(status_code=400, detail="Order amount is insufficient for Year 2027 unlock.")
 
-    payment.status = "completed"
-    payment.gateway_payment_id = req.razorpay_payment_id
-    payment.payment_method = "razorpay"
-    meta = dict(payment.metadata_ or {})
-    meta.update({"feature": "year_2027", "year": 2027})
-    payment.metadata_ = meta
-    flag_modified(payment, "metadata_")
-
-    prefs = db.query(UserPreference).filter(UserPreference.user_id == user.id).first()
-    if not prefs:
-        prefs = UserPreference(user_id=user.id, custom_settings={})
-        db.add(prefs)
-    settings = dict(prefs.custom_settings or {})
-    credited_ids = list(settings.get("year_2027_credited_payment_ids") or [])
-    if req.razorpay_payment_id not in credited_ids:
-        credited_ids.append(req.razorpay_payment_id)
-        settings["year_2027_credited_payment_ids"] = credited_ids
-        settings["year_2027_credits"] = int(settings.get("year_2027_credits") or 0) + 1
-    settings["year_2027_unlocked"] = True
-    settings["year_2027_unlocked_at"] = datetime.utcnow().isoformat()
-    settings["year_2027_payment_id"] = req.razorpay_payment_id
-    prefs.custom_settings = settings
-    flag_modified(prefs, "custom_settings")
-
-    db.commit()
-
-    return {
-        "success": True,
-        "has_access": True,
-        "can_generate_new": True,
-        "credits_remaining": int(settings.get("year_2027_credits") or 1),
-        "reason": "year_2027_pass",
-        "price_inr": int(YEAR_2027_PRICE_INR),
-        "message": "1 Year-2027 report credit unlocked successfully!",
-    }
+    return _credit_user_year_2027_payment(db, user, payment, req.razorpay_payment_id)
 
 
 class CreateGuestYear2027OrderRequest(BaseModel):
@@ -1022,6 +1033,123 @@ def reconcile_guest_year_2027_order(
         }
 
     return {
+        "paid": False,
+        "status": str(order_obj.get("status") or "created"),
+    }
+
+
+class ReconcileYear2027OrderRequest(BaseModel):
+    order_id: str
+
+
+@router.post("/billing/reconcile-year2027-order")
+def reconcile_year_2027_order(
+    req: ReconcileYear2027OrderRequest,
+    current_user: dict = Depends(require_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Fallback reconciliation for logged-in Year 2027 checkouts (mobile UPI / closed modal):
+    queries Razorpay for payments on order_id, credits pass if captured/authorized, or
+    surfaces the exact gateway error_description when blocked/failed.
+    """
+    from sqlalchemy.orm.attributes import flag_modified
+
+    order_id = (req.order_id or "").strip()
+    if not order_id:
+        raise HTTPException(status_code=400, detail="order_id is required.")
+
+    firebase_uid = current_user.get("uid")
+    user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not synchronized in database.")
+
+    payment = (
+        db.query(Payment)
+        .filter(
+            Payment.gateway_order_id == order_id,
+            Payment.user_id == user.id,
+        )
+        .first()
+    )
+    if not payment:
+        raise HTTPException(status_code=404, detail="Original Year 2027 order record not found.")
+
+    if payment.status == "completed" and payment.gateway_payment_id:
+        credited = _credit_user_year_2027_payment(db, user, payment, payment.gateway_payment_id)
+        return {
+            **credited,
+            "paid": True,
+            "status": "completed",
+            "payment_id": payment.gateway_payment_id,
+        }
+
+    client, _ = get_razorpay_client()
+    try:
+        order_obj = client.order.fetch(order_id) or {}
+        payments_res = client.order.payments(order_id) or {}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Could not query Razorpay order status: {exc}")
+
+    items = payments_res.get("items") or []
+    paid_item = next((p for p in items if p.get("status") == "captured"), None)
+
+    if not paid_item:
+        auth_item = next((p for p in items if p.get("status") == "authorized"), None)
+        if auth_item and auth_item.get("id"):
+            try:
+                cap_amt = int(auth_item.get("amount") or order_obj.get("amount") or int(YEAR_2027_PRICE_INR * 100))
+                paid_item = client.payment.capture(auth_item["id"], cap_amt)
+            except Exception as cap_err:
+                print(f"[Year 2027 Reconcile Capture Note] {cap_err}")
+                try:
+                    fetched = client.payment.fetch(auth_item["id"])
+                    if isinstance(fetched, dict) and fetched.get("status") == "captured":
+                        paid_item = fetched
+                except Exception:
+                    paid_item = None
+
+    if paid_item and paid_item.get("id"):
+        pid = str(paid_item["id"])
+        credited = _credit_user_year_2027_payment(db, user, payment, pid)
+        return {
+            **credited,
+            "paid": True,
+            "status": "captured",
+            "payment_id": pid,
+        }
+
+    failed_items = [p for p in items if p.get("status") == "failed"]
+    if failed_items:
+        failed_item = max(failed_items, key=lambda p: int(p.get("created_at") or 0))
+        payment.status = "failed"
+        if failed_item.get("id"):
+            payment.gateway_payment_id = str(failed_item["id"])
+        meta = dict(payment.metadata_ or {})
+        meta.update(
+            {
+                "feature": "year_2027",
+                "year": 2027,
+                "error_code": failed_item.get("error_code"),
+                "error_reason": failed_item.get("error_reason"),
+                "error_description": failed_item.get("error_description"),
+            }
+        )
+        payment.metadata_ = meta
+        flag_modified(payment, "metadata_")
+        db.commit()
+        return {
+            "success": False,
+            "paid": False,
+            "status": "failed",
+            "error_code": failed_item.get("error_code"),
+            "error_reason": failed_item.get("error_reason"),
+            "error_description": failed_item.get("error_description") or "Payment failed at gateway.",
+            "payment_id": failed_item.get("id"),
+        }
+
+    return {
+        "success": False,
         "paid": False,
         "status": str(order_obj.get("status") or "created"),
     }
