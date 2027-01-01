@@ -170,6 +170,23 @@ class Year2027ReconcileTests(unittest.TestCase):
         self.assertEqual(self.payment.status, "failed")
         self.assertFalse(self.prefs.custom_settings.get("year_2027_unlocked", False))
 
+    def test_get_razorpay_client_prefers_razorpay_key_id_over_legacy_key_id(self):
+        import api.billing as billing_api
+
+        with patch.dict(
+            os.environ,
+            {
+                "RAZORPAY_KEY_ID": "rzp_live_preferred",
+                "RAZORPAY_KEY_SECRET": "sec_preferred",
+                "key_id": "rzp_live_stale",
+                "key_secret": "sec_stale",
+            },
+            clear=True,
+        ):
+            client, kid = billing_api.get_razorpay_client()
+            self.assertEqual(kid, "rzp_live_preferred")
+            self.assertEqual(client.auth, ("rzp_live_preferred", "sec_preferred"))
+
 
 if __name__ == "__main__":
     unittest.main()

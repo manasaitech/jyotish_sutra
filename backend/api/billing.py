@@ -60,26 +60,19 @@ def seed_subscription_plans_if_needed(db: Session):
     db.commit()
 
 def get_razorpay_client():
-    """Initialize and return the Razorpay client using env keys."""
-    key_id = None
-    key_secret = None
-    
-    for k, v in os.environ.items():
-        k_clean = k.strip().lower()
-        if k_clean in ("key_id", "razorpay_key_id"):
-            key_id = v.strip()
-        elif k_clean in ("key_secret", "razorpay_key_secret"):
-            key_secret = v.strip()
+    """Initialize and return the Razorpay client using env keys.
 
-    if not key_id:
-        key_id = (os.environ.get("key_id") or os.environ.get("KEY_ID") or "").strip()
-    if not key_secret:
-        key_secret = (os.environ.get("key_secret") or os.environ.get("KEY_SECRET") or "").strip()
+    Explicitly prioritizes RAZORPAY_KEY_ID/RAZORPAY_KEY_SECRET over legacy
+    key_id/key_secret aliases so os.environ dict order cannot pick stale keys.
+    """
+    env_ci = {k.strip().lower(): v.strip() for k, v in os.environ.items() if v and v.strip()}
+    key_id = env_ci.get("razorpay_key_id") or env_ci.get("key_id") or ""
+    key_secret = env_ci.get("razorpay_key_secret") or env_ci.get("key_secret") or ""
 
     if not key_id or not key_secret:
         raise HTTPException(
             status_code=500,
-            detail="Razorpay credentials (key_id, key_secret) are not configured in the backend environment."
+            detail="Razorpay credentials (RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET) are not configured in the backend environment."
         )
     return razorpay.Client(auth=(key_id, key_secret)), key_id
 
