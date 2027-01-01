@@ -601,7 +601,7 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                       </div>
 
                       <p className="text-xs text-on-surface-variant leading-relaxed">
-                        Enter your registered email address below. We&apos;ll verify your account and send a 6-digit OTP to reset your password.
+                        Enter your email address and we&apos;ll send a 6-digit OTP to reset your password.
                       </p>
 
                       <div className="space-y-1.5">
@@ -609,7 +609,7 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                           htmlFor="forgot-email"
                           className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant"
                         >
-                          Registered Email Address
+                          Email Address
                         </label>
                         <input
                           id="forgot-email"
@@ -633,7 +633,7 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                         ) : (
                           <span className="material-symbols-outlined text-lg">mark_email_unread</span>
                         )}
-                        <span>{loading ? 'Checking Account & Sending OTP...' : 'Verify Email & Send OTP'}</span>
+                        <span>{loading ? 'Sending OTP...' : 'Send OTP'}</span>
                       </button>
                     </form>
                   ) : authMode === 'signin' ? (
@@ -977,10 +977,10 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                       {loading
                         ? 'Verifying...'
                         : otpPurpose === 'signup'
-                        ? 'Verify OTP & Complete Sign Up'
+                        ? 'Verify & Sign Up'
                         : otpPurpose === 'reset_password'
-                        ? 'Verify OTP & Reset Password'
-                        : 'Verify OTP & Sign In'}
+                        ? 'Reset Password'
+                        : 'Verify & Sign In'}
                     </span>
                   </button>
                 </form>
