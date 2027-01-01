@@ -28,15 +28,10 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
   const { loginWithGoogle, loginWithCustomToken, enterGuestMode, user } = useAuth()
   const { activeDesign } = useDesign()
 
-  const isReturningUser =
-    localStorage.getItem('astro_has_signed_up') === 'true' ||
-    localStorage.getItem('astro_accepted_terms') === 'true' ||
-    localStorage.getItem('astro_is_logged_in') === 'true'
-
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [infoMessage, setInfoMessage] = useState<string | null>(null)
-  const [agreeToPolicies, setAgreeToPolicies] = useState(isReturningUser)
+  const [agreeToPolicies, setAgreeToPolicies] = useState(false)
 
   // Email Sign In / Sign Up with OTP state
   const [authMode, setAuthMode] = useState<AuthMode>('signin')
@@ -62,9 +57,9 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
     localStorage.setItem('astro_accepted_terms', 'true')
   }
 
-  const ensurePolicyAccepted = (): boolean => {
-    if (!agreeToPolicies && !isReturningUser) {
-      setError('Please agree to the Terms & Conditions and Privacy Policy to proceed.')
+  const ensureSignupPolicyAccepted = (): boolean => {
+    if (!agreeToPolicies) {
+      setError('Please agree to the Terms & Conditions and Privacy Policy to sign up.')
       return false
     }
     return true
@@ -91,8 +86,6 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
   }
 
   const handleGoogleLogin = async () => {
-    if (!ensurePolicyAccepted()) return
-
     try {
       setLoading(true)
       setError(null)
@@ -113,7 +106,7 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
   }
 
   const requestEmailOtp = async (targetPurpose: OtpPurpose = 'signup') => {
-    if (!ensurePolicyAccepted()) return
+    if (targetPurpose === 'signup' && !ensureSignupPolicyAccepted()) return
     const cleanedEmail = validateEmailInput(email)
     if (!cleanedEmail) return
     if (targetPurpose === 'signup' && password.length < 6) {
@@ -151,7 +144,6 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
 
   const handlePasswordSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!ensurePolicyAccepted()) return
     const cleanedEmail = validateEmailInput(email)
     if (!cleanedEmail) return
     if (password.length < 6) {
@@ -202,7 +194,7 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
 
   const handleVerifyOtpSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!ensurePolicyAccepted()) return
+    if (otpPurpose === 'signup' && !ensureSignupPolicyAccepted()) return
     const cleanedEmail = validateEmailInput(email)
     if (!cleanedEmail) return
 
@@ -353,7 +345,56 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
             </div>
           ) : (
             <div className="space-y-4 pt-1">
-              {/* PROMINENT GUEST LOGIN BANNER AT TOP */}
+              {/* GOOGLE LOGIN CARD AT TOP */}
+              <button
+                type="button"
+                onClick={handleGoogleLogin}
+                disabled={loading}
+                data-testid="google-login-card"
+                className="w-full py-3.5 sm:py-4 px-4 min-h-[56px] bg-surface border border-outline-variant/80 hover:border-primary/60 text-on-surface rounded-2xl transition-all shadow-sm hover:shadow-md flex items-center justify-between gap-3 cursor-pointer disabled:opacity-50 active:scale-[0.99] group"
+              >
+                {loading ? (
+                  <span className="mx-auto w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <>
+                    <span className="flex items-center gap-3 min-w-0 text-left">
+                      <span className="w-9 h-9 rounded-xl bg-white border border-outline-variant/40 flex items-center justify-center shrink-0 shadow-xs">
+                        <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
+                          <path
+                            fill="#4285F4"
+                            d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                          />
+                          <path
+                            fill="#34A853"
+                            d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                          />
+                          <path
+                            fill="#FBBC05"
+                            d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                          />
+                          <path
+                            fill="#EA4335"
+                            d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                          />
+                        </svg>
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-bold text-on-surface leading-tight">
+                          Sign in with Google
+                        </span>
+                        <span className="block text-[11px] text-on-surface-variant truncate">
+                          Instant 1-click access with your Google account
+                        </span>
+                      </span>
+                    </span>
+                    <span className="material-symbols-outlined text-lg text-on-surface-variant group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0">
+                      arrow_forward
+                    </span>
+                  </>
+                )}
+              </button>
+
+              {/* PROMINENT GUEST LOGIN BANNER */}
               <button
                 type="button"
                 onClick={handleGuestLogin}
@@ -379,44 +420,14 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                 </span>
               </button>
 
-              {/* TERMS & PRIVACY CHECKBOX (FOR SIGN UP / FIRST TIME USERS) */}
-              {!isReturningUser && (
-                <label className="flex items-start gap-2.5 cursor-pointer text-xs text-on-surface-variant leading-relaxed select-none p-1.5 rounded-xl hover:bg-surface-variant/20 transition-colors">
-                  <input
-                    type="checkbox"
-                    checked={agreeToPolicies}
-                    onChange={(e) => {
-                      setAgreeToPolicies(e.target.checked)
-                      if (e.target.checked && error?.includes('agree to the Terms')) {
-                        setError(null)
-                      }
-                    }}
-                    className="mt-0.5 w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary accent-primary shrink-0 cursor-pointer"
-                  />
-                  <span>
-                    I agree to the{' '}
-                    <a
-                      href="/terms"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="text-primary font-bold hover:underline"
-                    >
-                      Terms & Conditions
-                    </a>{' '}
-                    and{' '}
-                    <a
-                      href="/privacy"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="text-primary font-bold hover:underline"
-                    >
-                      Privacy Policy
-                    </a>
-                  </span>
-                </label>
-              )}
+              {/* DIVIDER */}
+              <div className="relative flex items-center py-0.5">
+                <div className="flex-grow border-t border-outline-variant/60" />
+                <span className="px-3 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant/70">
+                  or continue with email
+                </span>
+                <div className="flex-grow border-t border-outline-variant/60" />
+              </div>
 
               {/* SIGN IN / SIGN UP WITH EMAIL OTP VERIFICATION */}
               {!otpStepActive ? (
@@ -613,6 +624,42 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                         </div>
                       </div>
 
+                      <label className="flex items-start gap-2.5 cursor-pointer text-xs text-on-surface-variant leading-relaxed select-none p-1.5 rounded-xl hover:bg-surface-variant/20 transition-colors">
+                        <input
+                          type="checkbox"
+                          checked={agreeToPolicies}
+                          onChange={(e) => {
+                            setAgreeToPolicies(e.target.checked)
+                            if (e.target.checked && error?.includes('agree to the Terms')) {
+                              setError(null)
+                            }
+                          }}
+                          className="mt-0.5 w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary accent-primary shrink-0 cursor-pointer"
+                        />
+                        <span>
+                          I agree to the{' '}
+                          <a
+                            href="/terms"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-primary font-bold hover:underline"
+                          >
+                            Terms &amp; Conditions
+                          </a>{' '}
+                          and{' '}
+                          <a
+                            href="/privacy"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-primary font-bold hover:underline"
+                          >
+                            Privacy Policy
+                          </a>
+                        </span>
+                      </label>
+
                       <button
                         type="submit"
                         disabled={loading}
@@ -726,51 +773,8 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                 </form>
               )}
 
-              {/* DIVIDER */}
-              <div className="relative flex items-center py-0.5">
-                <div className="flex-grow border-t border-outline-variant/60" />
-                <span className="px-3 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant/70">
-                  or
-                </span>
-                <div className="flex-grow border-t border-outline-variant/60" />
-              </div>
-
-              {/* GOOGLE LOGIN BUTTON */}
-              <button
-                type="button"
-                onClick={handleGoogleLogin}
-                disabled={loading}
-                className="w-full py-3.5 sm:py-4 px-5 min-h-[52px] bg-surface border border-outline-variant/80 hover:border-primary/60 text-on-surface font-semibold text-base sm:text-sm rounded-2xl transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-3 cursor-pointer disabled:opacity-50 active:scale-[0.99]"
-              >
-                {loading ? (
-                  <span className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  <>
-                    <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
-                      <path
-                        fill="#4285F4"
-                        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                      />
-                      <path
-                        fill="#EA4335"
-                        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                      />
-                    </svg>
-                    <span className="font-semibold text-on-surface">Sign in with Google</span>
-                  </>
-                )}
-              </button>
-
               <div className="text-center text-[11px] text-on-surface-variant/70 pt-1">
-                🔒 Sign in with Email, Google, or log in as a Guest above
+                🔒 Sign in with Google, Email, or log in as a Guest above
               </div>
             </div>
           )}
