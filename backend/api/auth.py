@@ -19,6 +19,7 @@ try:
     from utils.email_auth_store import (
         create_email_otp_challenge,
         delete_email_otp_challenge,
+        get_otp_challenge_purpose,
         hash_password,
         normalize_email,
         verify_email_otp_challenge,
@@ -29,6 +30,7 @@ except ImportError:
     from backend.utils.email_auth_store import (
         create_email_otp_challenge,
         delete_email_otp_challenge,
+        get_otp_challenge_purpose,
         hash_password,
         normalize_email,
         verify_email_otp_challenge,
@@ -37,7 +39,33 @@ except ImportError:
 
 router = APIRouter()
 
-_EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9.!#$%&*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$")
+_SQLI_CHAR_PATTERN = re.compile(r"['\";\\/\x00]|--")
+
+
+def validate_password_strength(password: str, label: str = "Password") -> None:
+    """Enforce 8-16 character password complexity: uppercase, lowercase, digit, symbol, no spaces."""
+    if not isinstance(password, str):
+        raise HTTPException(status_code=400, detail=f"{label} is required.")
+    if len(password) < 8 or len(password) > 16:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{label} must be 8 to 16 characters long and include uppercase, lowercase, a number, and a symbol.",
+        )
+    if any(ch.isspace() for ch in password):
+        raise HTTPException(
+            status_code=400,
+            detail=f"{label} cannot contain spaces.",
+        )
+    has_upper = bool(re.search(r"[A-Z]", password))
+    has_lower = bool(re.search(r"[a-z]", password))
+    has_digit = bool(re.search(r"[0-9]", password))
+    has_symbol = bool(re.search(r"[^A-Za-z0-9\s]", password))
+    if not (has_upper and has_lower and has_digit and has_symbol):
+        raise HTTPException(
+            status_code=400,
+            detail=f"{label} must include at least 1 uppercase letter, 1 lowercase letter, 1 number, and 1 special symbol.",
+        )
 
 class TokenVerifyRequest(BaseModel):
     token: str
@@ -480,8 +508,12 @@ class EmailPasswordLoginRequest(BaseModel):
 
 
 def _validate_email_or_400(raw_email: str) -> str:
-    email = normalize_email(raw_email)
-    if not email or not _EMAIL_PATTERN.match(email):
+    raw_input = raw_email or ""
+    if _SQLI_CHAR_PATTERN.search(raw_input):
+        raise HTTPException(status_code=400, detail="Please enter a valid email address.")
+    raw = raw_input.strip()
+    email = normalize_email(raw)
+    if not email or len(email) > 255 or not _EMAIL_PATTERN.match(email):
         raise HTTPException(status_code=400, detail="Please enter a valid email address.")
     return email
 
@@ -604,6 +636,24 @@ def _mint_custom_token(firebase_uid: str) -> str:
     return raw.decode("utf-8") if isinstance(raw, bytes) else str(raw)
 
 
+def _is_registered_user_email(db: Session, email: str) -> bool:
+    """Check via parameterized ORM/Firebase lookups whether an account already exists for email."""
+    if db.query(User).filter(func.lower(User.email) == email).first():
+        return True
+    if _get_email_auth_provider(db, email):
+        return True
+    try:
+        fb_user = fb_auth.get_user_by_email(email)
+        if fb_user:
+            return True
+    except Exception as exc:
+        err_name = type(exc).__name__.upper()
+        err_str = str(exc).lower()
+        if "NOT_FOUND" not in err_name and "not found" not in err_str and "UserNotFoundError" not in type(exc).__name__:
+            print(f"[Registered Email Check] Firebase lookup warning for {email}: {exc}")
+    return False
+
+
 def _find_existing_account_for_signup(db: Session, email: str) -> Optional[str]:
     """Return an explicit user-facing message if an account already exists for email across DB or Firebase."""
     existing_provider = _get_email_auth_provider(db, email)
@@ -674,6 +724,12 @@ def send_email_otp_endpoint(
         existing_msg = _find_existing_account_for_signup(db, email)
         if existing_msg:
             raise HTTPException(status_code=409, detail=existing_msg)
+    elif purpose == "reset_password":
+        if not _is_registered_user_email(db, email):
+            raise HTTPException(
+                status_code=404,
+                detail="No account found with this email address. Please Sign Up first.",
+            )
 
     challenge = create_email_otp_challenge(email, purpose=purpose)
     if not challenge.get("ok"):
@@ -695,18 +751,32 @@ def send_email_otp_endpoint(
 
 @router.post("/auth/email-otp/verify")
 def verify_email_otp_endpoint(req: EmailOtpVerifyRequest, db: Session = Depends(get_db)):
-    """Verify 6-digit email OTP, optionally save password, and mint a Firebase custom token."""
+    """Verify 6-digit email OTP, validate & save strong password if resetting/signing up, and mint custom token."""
     email = _validate_email_or_400(req.email)
     otp_code = (req.otp_code or "").strip()
     if len(otp_code) != 6 or not otp_code.isdigit():
         raise HTTPException(status_code=400, detail="Please enter the 6-digit verification OTP.")
 
-    if req.password is not None and req.password != "" and len(req.password) < 6:
-        raise HTTPException(status_code=400, detail="Password must be at least 6 characters long.")
+    if req.password is not None and req.password != "":
+        validate_password_strength(req.password, label="Password")
+    else:
+        pending_purpose = get_otp_challenge_purpose(email)
+        if pending_purpose in ("signup", "reset_password"):
+            raise HTTPException(
+                status_code=400,
+                detail="Please enter a password (8-16 characters with uppercase, lowercase, number, and symbol).",
+            )
 
     res = verify_email_otp_challenge(email, otp_code)
     if not res.get("ok"):
         raise HTTPException(status_code=400, detail=res.get("reason") or "Invalid verification code.")
+
+    effective_purpose = str(res.get("purpose") or "login")
+    if effective_purpose in ("signup", "reset_password") and not (req.password and req.password.strip()):
+        raise HTTPException(
+            status_code=400,
+            detail="Please enter a password (8-16 characters with uppercase, lowercase, number, and symbol).",
+        )
 
     firebase_uid, user = _ensure_firebase_and_db_user(
         db,
@@ -787,7 +857,8 @@ def email_password_login_endpoint(
             "email": email,
         }
 
-    # Manually entered email with no email-password credential yet -> send OTP for verification
+    # Manually entered email with no email-password credential yet -> enforce new password strength before sending OTP
+    validate_password_strength(password, label="Password")
     challenge = create_email_otp_challenge(email, purpose="set_password")
     if challenge.get("ok"):
         _dispatch_otp_or_503(email, challenge["otp_code"], "set_password")

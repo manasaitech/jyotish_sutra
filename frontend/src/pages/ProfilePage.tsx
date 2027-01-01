@@ -42,6 +42,24 @@ export default function ProfilePage({
   const [isEditingName, setIsEditingName] = useState(false)
   const [editNameValue, setEditNameValue] = useState('')
   const [isSavingName, setIsSavingName] = useState(false)
+  const [isSigningOut, setIsSigningOut] = useState(false)
+
+  const handleSignOut = async () => {
+    if (isSigningOut) return
+    setIsSigningOut(true)
+    try {
+      await logout()
+    } finally {
+      onNavigateBack()
+      navigate('/', { replace: true })
+    }
+  }
+
+  const handleExitGuest = () => {
+    exitGuestMode()
+    onNavigateBack()
+    navigate('/', { replace: true })
+  }
 
   const handleSaveName = async () => {
     if (!editNameValue.trim()) return
@@ -212,7 +230,7 @@ export default function ProfilePage({
                       <span className="truncate">POB: <strong className="text-on-surface font-bold">{activeProfile.birthData.placeName || 'Unknown'}</strong></span>
                     </div>
                   </div>
-                  
+
                   <button
                     onClick={() => onEditProfileDetails(activeProfile.id)}
                     className="mt-1 flex items-center gap-1 text-[11px] font-bold text-primary hover:text-amber-600 transition-colors cursor-pointer w-fit"
@@ -248,24 +266,21 @@ export default function ProfilePage({
             >
               {/* Sliding indicator */}
               <div
-                className={`absolute top-1 h-8 w-[66px] bg-primary rounded-xl shadow-md transition-all duration-300 ease-in-out ${
-                  theme === 'dark' ? 'left-[70px]' : 'left-1'
-                }`}
+                className={`absolute top-1 h-8 w-[66px] bg-primary rounded-xl shadow-md transition-all duration-300 ease-in-out ${theme === 'dark' ? 'left-[70px]' : 'left-1'
+                  }`}
               />
               {/* Light label */}
               <span
-                className={`relative z-10 flex-1 flex items-center justify-center gap-1 text-xs font-bold transition-colors duration-300 ${
-                  theme === 'light' ? 'text-on-primary' : 'text-on-surface-variant'
-                }`}
+                className={`relative z-10 flex-1 flex items-center justify-center gap-1 text-xs font-bold transition-colors duration-300 ${theme === 'light' ? 'text-on-primary' : 'text-on-surface-variant'
+                  }`}
               >
                 <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>light_mode</span>
                 Light
               </span>
               {/* Dark label */}
               <span
-                className={`relative z-10 flex-1 flex items-center justify-center gap-1 text-xs font-bold transition-colors duration-300 ${
-                  theme === 'dark' ? 'text-on-primary' : 'text-on-surface-variant'
-                }`}
+                className={`relative z-10 flex-1 flex items-center justify-center gap-1 text-xs font-bold transition-colors duration-300 ${theme === 'dark' ? 'text-on-primary' : 'text-on-surface-variant'
+                  }`}
               >
                 <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>dark_mode</span>
                 Dark
@@ -362,11 +377,10 @@ export default function ProfilePage({
               return (
                 <div
                   key={profile.id}
-                  className={`flex items-center justify-between p-3 rounded-2xl border transition-all ${
-                    isActive
-                      ? 'bg-primary-fixed/40 border-primary/30'
-                      : 'border-outline-variant/40 hover:bg-surface-variant/30'
-                  }`}
+                  className={`flex items-center justify-between p-3 rounded-2xl border transition-all ${isActive
+                    ? 'bg-primary-fixed/40 border-primary/30'
+                    : 'border-outline-variant/40 hover:bg-surface-variant/30'
+                    }`}
                 >
                   <button
                     onClick={() => {
@@ -375,11 +389,10 @@ export default function ProfilePage({
                     className="flex-1 flex items-center gap-3 text-left cursor-pointer"
                   >
                     <div
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold shrink-0 ${
-                        isActive
-                          ? 'bg-primary text-white shadow-md'
-                          : 'bg-surface-variant text-on-surface-variant'
-                      }`}
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold shrink-0 ${isActive
+                        ? 'bg-primary text-white shadow-md'
+                        : 'bg-surface-variant text-on-surface-variant'
+                        }`}
                     >
                       {profile.name.charAt(0).toUpperCase()}
                     </div>
@@ -453,18 +466,20 @@ export default function ProfilePage({
         <section className="animate-fade-in-up delay-500">
           {user ? (
             <button
-              onClick={logout}
-              className="w-full flex items-center justify-center gap-2.5 py-3.5 px-4 bg-surface border border-red-200 hover:border-red-400 hover:bg-red-50 text-red-600 rounded-2xl text-sm font-bold transition-all cursor-pointer shadow-xs"
+              type="button"
+              onClick={handleSignOut}
+              disabled={isSigningOut}
+              className="w-full flex items-center justify-center gap-2.5 py-3.5 px-4 bg-surface border border-red-200 hover:border-red-400 hover:bg-red-50 text-red-600 rounded-2xl text-sm font-bold transition-all cursor-pointer shadow-xs disabled:opacity-60"
             >
               <span className="material-symbols-outlined text-lg">logout</span>
-              Sign Out{user?.displayName ? ` (${user.displayName})` : ''}
+              {isSigningOut
+                ? 'Signing Out...'
+                : `Sign Out${user?.displayName ? ` (${user.displayName})` : ''}`}
             </button>
           ) : (
             <button
-              onClick={() => {
-                exitGuestMode()
-                navigate('/')
-              }}
+              type="button"
+              onClick={handleExitGuest}
               className="w-full flex items-center justify-center gap-2.5 py-3.5 px-4 bg-surface border border-red-200 hover:border-red-400 hover:bg-red-50 text-red-600 rounded-2xl text-sm font-bold transition-all cursor-pointer shadow-xs"
             >
               <span className="material-symbols-outlined text-lg">logout</span>

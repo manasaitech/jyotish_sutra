@@ -193,7 +193,7 @@ class EmailAuthTests(unittest.TestCase):
     def test_signup_with_otp_and_rejects_duplicate_signup(self):
         mock_fb = self._mock_fb_auth()
         email = "new.seeker@example.com"
-        password = "NewPassword123"
+        password = "NewPassword@123"
 
         with patch.object(auth_api, "fb_auth", mock_fb):
             res_send = self.client.post(
@@ -257,7 +257,7 @@ class EmailAuthTests(unittest.TestCase):
     def test_manual_email_password_triggers_otp_then_allows_password_login(self):
         mock_fb = self._mock_fb_auth()
         email = "astro.user@example.com"
-        password = "StrongPassword123"
+        password = "StrongPass@123"
 
         # 1. First-time manual email+password login automatically triggers OTP verification
         with patch.object(auth_api, "fb_auth", mock_fb):
@@ -304,6 +304,101 @@ class EmailAuthTests(unittest.TestCase):
         self.assertTrue(good_data["success"])
         self.assertFalse(good_data["requires_otp"])
         self.assertEqual(good_data["custom_token"], "custom-token-for-fb_1")
+
+    def test_forgot_password_checks_registration_and_enforces_password_strength_and_sqli(self):
+        mock_fb = self._mock_fb_auth()
+        registered_email = "reset.user@example.com"
+        unknown_email = "not.registered@example.com"
+
+        # 1. SQLi payloads rejected cleanly with 400
+        for sqli in ("' OR 1=1 --", "admin'; DROP TABLE platform.users;--@example.com", "a\x00b@example.com"):
+            bad_res = self.client.post(
+                "/api/auth/email-otp/send",
+                json={"email": sqli, "purpose": "reset_password"},
+            )
+            self.assertEqual(bad_res.status_code, 400)
+
+        # 2. Forgot password for unregistered email returns 404 without sending OTP
+        with patch.object(auth_api, "fb_auth", mock_fb):
+            unreg_res = self.client.post(
+                "/api/auth/email-otp/send",
+                json={"email": unknown_email, "purpose": "reset_password"},
+            )
+        self.assertEqual(unreg_res.status_code, 404)
+        self.assertIn("no account", unreg_res.json()["detail"].lower())
+        self.assertEqual(len(self.sent_emails), 0)
+
+        # 3. Weak passwords rejected on signup & reset (missing symbol, short, >16, spaces)
+        weak_samples = [
+            "Ab1!xyz",             # < 8 chars
+            "StrongPass123",       # missing symbol
+            "strongpass@123",      # missing uppercase
+            "STRONGPASS@123",      # missing lowercase
+            "StrongPass@abc",      # missing digit
+            "StrongPass@1234567",  # > 16 chars (17)
+            "Strong Pass@12",      # contains space
+        ]
+        with patch.object(auth_api, "fb_auth", mock_fb):
+            res_reg = self.client.post(
+                "/api/auth/email-otp/send",
+                json={"email": registered_email, "purpose": "signup"},
+            )
+        self.assertEqual(res_reg.status_code, 200)
+        signup_otp = self.sent_emails[-1]["otp_code"]
+
+        for weak_pw in weak_samples:
+            res_weak = self.client.post(
+                "/api/auth/email-otp/verify",
+                json={"email": registered_email, "otp_code": signup_otp, "password": weak_pw},
+            )
+            self.assertEqual(res_weak.status_code, 400, f"Expected 400 for weak password {weak_pw!r}")
+
+        # Complete signup with strong password (8-16 chars, upper+lower+digit+symbol)
+        with patch.object(auth_api, "fb_auth", mock_fb):
+            res_signup_ok = self.client.post(
+                "/api/auth/email-otp/verify",
+                json={"email": registered_email, "otp_code": signup_otp, "password": "InitPass@2027"},
+            )
+        self.assertEqual(res_signup_ok.status_code, 200)
+
+        # 4. Registered user receives reset OTP and can reset password to a new strong password
+        with patch.object(auth_api, "fb_auth", mock_fb):
+            res_reset_send = self.client.post(
+                "/api/auth/email-otp/send",
+                json={"email": registered_email, "purpose": "reset_password"},
+            )
+        self.assertEqual(res_reset_send.status_code, 200)
+        self.assertEqual(res_reset_send.json()["purpose"], "reset_password")
+        reset_otp = self.sent_emails[-1]["otp_code"]
+
+        # Blank password on reset_password fails cleanly
+        res_blank = self.client.post(
+            "/api/auth/email-otp/verify",
+            json={"email": registered_email, "otp_code": reset_otp, "password": ""},
+        )
+        self.assertEqual(res_blank.status_code, 400)
+
+        with patch.object(auth_api, "fb_auth", mock_fb):
+            res_reset_ok = self.client.post(
+                "/api/auth/email-otp/verify",
+                json={"email": registered_email, "otp_code": reset_otp, "password": "NewReset#99"},
+            )
+        self.assertEqual(res_reset_ok.status_code, 200)
+
+        # 5. Old password fails, new reset password logs in
+        with patch.object(auth_api, "fb_auth", mock_fb):
+            res_old_pw = self.client.post(
+                "/api/auth/email-password/login",
+                json={"email": registered_email, "password": "InitPass@2027"},
+            )
+            self.assertEqual(res_old_pw.status_code, 401)
+
+            res_new_pw = self.client.post(
+                "/api/auth/email-password/login",
+                json={"email": registered_email, "password": "NewReset#99"},
+            )
+            self.assertEqual(res_new_pw.status_code, 200)
+            self.assertFalse(res_new_pw.json()["requires_otp"])
 
 
 if __name__ == "__main__":

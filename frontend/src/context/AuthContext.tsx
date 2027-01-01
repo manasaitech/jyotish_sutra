@@ -335,15 +335,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }
 
   const logout = async (): Promise<void> => {
-    await signOut(auth)
-    setAuthUser(null)
-    setToken(null)
-    setIsGuest(false)
-    setCurrentTier('free')
-    setYear2027PassUnlocked(false)
-    localStorage.removeItem('astro_is_logged_in')
-    localStorage.removeItem(GUEST_STORAGE_KEY)
-    clearMatchingCaches()
+    try {
+      await signOut(auth)
+    } finally {
+      setAuthUser(null)
+      setToken(null)
+      setIsGuest(false)
+      setNeedsPolicyReacceptance(false)
+      setCurrentTier('free')
+      setYear2027PassUnlocked(false)
+      try {
+        localStorage.removeItem('astro_is_logged_in')
+        localStorage.removeItem(GUEST_STORAGE_KEY)
+        clearMatchingCaches()
+      } catch {
+        // Ignore storage errors cleanly
+      }
+    }
   }
 
   const getIdToken = async (): Promise<string | null> => {

@@ -10,8 +10,68 @@ interface LoginPageProps {
   onClose?: () => void
 }
 
-type AuthMode = 'signin' | 'signup'
+type AuthMode = 'signin' | 'signup' | 'forgot'
 type OtpPurpose = 'signup' | 'login' | 'set_password' | 'reset_password'
+
+const STRICT_EMAIL_REGEX = /^[A-Za-z0-9.!#$%&*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/
+const SQLI_EMAIL_PATTERN = /['";\\/\x00]|--/
+
+function evaluatePasswordRules(pw: string) {
+  return {
+    lengthOk: pw.length >= 8 && pw.length <= 16,
+    hasUpper: /[A-Z]/.test(pw),
+    hasLower: /[a-z]/.test(pw),
+    hasNumber: /[0-9]/.test(pw),
+    hasSymbol: /[^A-Za-z0-9\s]/.test(pw),
+    noSpaces: !/\s/.test(pw),
+  }
+}
+
+function validateStrongPassword(pw: string, label = 'Password'): string | null {
+  const c = evaluatePasswordRules(pw)
+  if (!c.lengthOk) {
+    return `${label} must be 8 to 16 characters long.`
+  }
+  if (!c.noSpaces) {
+    return `${label} cannot contain spaces.`
+  }
+  if (!c.hasUpper || !c.hasLower || !c.hasNumber || !c.hasSymbol) {
+    return `${label} must include uppercase, lowercase, a number, and a special symbol.`
+  }
+  return null
+}
+
+function PasswordStrengthChecklist({ password }: { password: string }) {
+  const checks = evaluatePasswordRules(password)
+  const items = [
+    { ok: checks.lengthOk, label: '8–16 chars' },
+    { ok: checks.hasUpper, label: 'Uppercase (A-Z)' },
+    { ok: checks.hasLower, label: 'Lowercase (a-z)' },
+    { ok: checks.hasNumber, label: 'Number (0-9)' },
+    { ok: checks.hasSymbol, label: 'Symbol (!@#$...)' },
+  ]
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 pt-1" aria-label="Password strength requirements">
+      {items.map((item) => (
+        <div
+          key={item.label}
+          className={`flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md border transition-colors ${
+            password.length === 0
+              ? 'text-on-surface-variant/75 border-outline-variant/40 bg-surface-variant/20'
+              : item.ok
+              ? 'text-emerald-700 border-emerald-300 bg-emerald-50'
+              : 'text-amber-700 border-amber-200 bg-amber-50/70'
+          }`}
+        >
+          <span className="material-symbols-outlined text-[12px]">
+            {password.length === 0 ? 'radio_button_unchecked' : item.ok ? 'check_circle' : 'cancel'}
+          </span>
+          <span>{item.label}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 function getBackendUrl(): string {
   return (
@@ -42,6 +102,7 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
   const [otpPurpose, setOtpPurpose] = useState<OtpPurpose>('signup')
   const [otpCode, setOtpCode] = useState('')
   const [newPassword, setNewPassword] = useState('')
+  const [confirmNewPassword, setConfirmNewPassword] = useState('')
   const [resendCooldown, setResendCooldown] = useState(0)
 
   useEffect(() => {
@@ -66,8 +127,13 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
   }
 
   const validateEmailInput = (raw: string): string | null => {
-    const cleaned = raw.trim().toLowerCase()
-    if (!cleaned || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+    const cleanedRaw = (raw || '').replace(/\x00/g, '').trim()
+    if (!cleanedRaw || SQLI_EMAIL_PATTERN.test(cleanedRaw)) {
+      setError('Please enter a valid email address.')
+      return null
+    }
+    const cleaned = cleanedRaw.toLowerCase()
+    if (cleaned.length > 255 || !STRICT_EMAIL_REGEX.test(cleaned)) {
       setError('Please enter a valid email address.')
       return null
     }
@@ -109,9 +175,12 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
     if (targetPurpose === 'signup' && !ensureSignupPolicyAccepted()) return
     const cleanedEmail = validateEmailInput(email)
     if (!cleanedEmail) return
-    if (targetPurpose === 'signup' && password.length < 6) {
-      setError('Please create a password of at least 6 characters.')
-      return
+    if (targetPurpose === 'signup') {
+      const pwErr = validateStrongPassword(password, 'Password')
+      if (pwErr) {
+        setError(pwErr)
+        return
+      }
     }
 
     try {
@@ -207,13 +276,26 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
     const passwordToSave =
       otpPurpose === 'signup' || otpPurpose === 'set_password'
         ? password
-        : otpPurpose === 'reset_password' && newPassword
+        : otpPurpose === 'reset_password'
         ? newPassword
         : undefined
 
-    if (passwordToSave !== undefined && passwordToSave.length < 6) {
-      setError('Password must be at least 6 characters long.')
-      return
+    if (otpPurpose === 'reset_password') {
+      const pwErr = validateStrongPassword(newPassword, 'New Password')
+      if (pwErr) {
+        setError(pwErr)
+        return
+      }
+      if (newPassword !== confirmNewPassword) {
+        setError('New Password and Confirm Password do not match.')
+        return
+      }
+    } else if (passwordToSave !== undefined) {
+      const pwErr = validateStrongPassword(passwordToSave, 'Password')
+      if (pwErr) {
+        setError(pwErr)
+        return
+      }
     }
 
     try {
@@ -302,6 +384,22 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                       className="inline-flex items-center gap-1 font-bold text-primary hover:underline cursor-pointer"
                     >
                       <span>Switch to Sign In</span>
+                      <span className="material-symbols-outlined text-xs">arrow_forward</span>
+                    </button>
+                  )}
+                {(error.toLowerCase().includes('no account') ||
+                  error.toLowerCase().includes('sign up first')) &&
+                  authMode === 'forgot' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode('signup')
+                        setOtpStepActive(false)
+                        setError(null)
+                      }}
+                      className="inline-flex items-center gap-1 font-bold text-primary hover:underline cursor-pointer"
+                    >
+                      <span>Create an Account (Sign Up)</span>
                       <span className="material-symbols-outlined text-xs">arrow_forward</span>
                     </button>
                   )}
@@ -429,52 +527,116 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                 <div className="flex-grow border-t border-outline-variant/60" />
               </div>
 
-              {/* SIGN IN / SIGN UP WITH EMAIL OTP VERIFICATION */}
+              {/* SIGN IN / SIGN UP / FORGOT PASSWORD */}
               {!otpStepActive ? (
                 <div className="space-y-3.5">
                   {/* MODE SWITCHER */}
-                  <div
-                    role="tablist"
-                    aria-label="Sign in or sign up"
-                    className="grid grid-cols-2 p-1 rounded-2xl bg-surface-variant/50 border border-outline-variant/60"
-                  >
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={authMode === 'signin'}
-                      onClick={() => {
-                        setAuthMode('signin')
-                        setError(null)
-                        setInfoMessage(null)
-                      }}
-                      className={`py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        authMode === 'signin'
-                          ? 'bg-surface text-on-surface shadow-sm'
-                          : 'text-on-surface-variant hover:text-on-surface'
-                      }`}
+                  {authMode !== 'forgot' && (
+                    <div
+                      role="tablist"
+                      aria-label="Sign in or sign up"
+                      className="grid grid-cols-2 p-1 rounded-2xl bg-surface-variant/50 border border-outline-variant/60"
                     >
-                      Sign In
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={authMode === 'signup'}
-                      onClick={() => {
-                        setAuthMode('signup')
-                        setError(null)
-                        setInfoMessage(null)
-                      }}
-                      className={`py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        authMode === 'signup'
-                          ? 'bg-surface text-on-surface shadow-sm'
-                          : 'text-on-surface-variant hover:text-on-surface'
-                      }`}
-                    >
-                      Sign Up
-                    </button>
-                  </div>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={authMode === 'signin'}
+                        onClick={() => {
+                          setAuthMode('signin')
+                          setError(null)
+                          setInfoMessage(null)
+                        }}
+                        className={`py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          authMode === 'signin'
+                            ? 'bg-surface text-on-surface shadow-sm'
+                            : 'text-on-surface-variant hover:text-on-surface'
+                        }`}
+                      >
+                        Sign In
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={authMode === 'signup'}
+                        onClick={() => {
+                          setAuthMode('signup')
+                          setError(null)
+                          setInfoMessage(null)
+                        }}
+                        className={`py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          authMode === 'signup'
+                            ? 'bg-surface text-on-surface shadow-sm'
+                            : 'text-on-surface-variant hover:text-on-surface'
+                        }`}
+                      >
+                        Sign Up
+                      </button>
+                    </div>
+                  )}
 
-                  {authMode === 'signin' ? (
+                  {authMode === 'forgot' ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        requestEmailOtp('reset_password')
+                      }}
+                      className="space-y-3.5 p-3.5 rounded-2xl bg-surface-variant/30 border border-outline-variant/60"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-bold text-on-surface flex items-center gap-1.5">
+                          <span className="material-symbols-outlined text-base text-primary">lock_reset</span>
+                          Reset Your Password
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthMode('signin')
+                            setError(null)
+                            setInfoMessage(null)
+                          }}
+                          className="text-xs font-bold text-primary hover:underline cursor-pointer"
+                        >
+                          ← Back to Sign In
+                        </button>
+                      </div>
+
+                      <p className="text-xs text-on-surface-variant leading-relaxed">
+                        Enter your registered email address below. We&apos;ll verify your account and send a 6-digit OTP to reset your password.
+                      </p>
+
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="forgot-email"
+                          className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant"
+                        >
+                          Registered Email Address
+                        </label>
+                        <input
+                          id="forgot-email"
+                          type="email"
+                          autoComplete="email"
+                          required
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="name@example.com"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="w-full py-3.5 px-5 min-h-[48px] bg-primary hover:bg-primary/90 text-white font-bold text-sm rounded-2xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-[0.99]"
+                      >
+                        {loading ? (
+                          <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                        ) : (
+                          <span className="material-symbols-outlined text-lg">mark_email_unread</span>
+                        )}
+                        <span>{loading ? 'Checking Account & Sending OTP...' : 'Verify Email & Send OTP'}</span>
+                      </button>
+                    </form>
+                  ) : authMode === 'signin' ? (
                     <form onSubmit={handlePasswordSubmit} className="space-y-3">
                       <div className="space-y-1.5">
                         <label
@@ -506,7 +668,15 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                           <button
                             type="button"
                             disabled={loading}
-                            onClick={() => requestEmailOtp('reset_password')}
+                            onClick={() => {
+                              setAuthMode('forgot')
+                              setOtpStepActive(false)
+                              setOtpCode('')
+                              setNewPassword('')
+                              setConfirmNewPassword('')
+                              setError(null)
+                              setInfoMessage(null)
+                            }}
                             className="text-[11px] font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
                           >
                             Forgot Password?
@@ -605,10 +775,11 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                             type={showPassword ? 'text' : 'password'}
                             autoComplete="new-password"
                             required
-                            minLength={6}
+                            minLength={8}
+                            maxLength={16}
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
-                            placeholder="Minimum 6 characters"
+                            placeholder="8–16 chars: A-Z, a-z, 0-9 & symbol"
                             className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-surface border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
                           />
                           <button
@@ -622,6 +793,7 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                             </span>
                           </button>
                         </div>
+                        <PasswordStrengthChecklist password={password} />
                       </div>
 
                       <label className="flex items-start gap-2.5 cursor-pointer text-xs text-on-surface-variant leading-relaxed select-none p-1.5 rounded-xl hover:bg-surface-variant/20 transition-colors">
@@ -721,22 +893,61 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                   </div>
 
                   {otpPurpose === 'reset_password' && (
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor="login-new-password"
-                        className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant"
-                      >
-                        New Password (Optional)
-                      </label>
-                      <input
-                        id="login-new-password"
-                        type={showPassword ? 'text' : 'password'}
-                        minLength={6}
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="Set a new password (min 6 chars)"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
-                      />
+                    <div className="space-y-3">
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="login-new-password"
+                          className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant"
+                        >
+                          New Password
+                        </label>
+                        <div className="relative">
+                          <input
+                            id="login-new-password"
+                            type={showPassword ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            required
+                            minLength={8}
+                            maxLength={16}
+                            value={newPassword}
+                            onChange={(e) => setNewPassword(e.target.value)}
+                            placeholder="8–16 chars: A-Z, a-z, 0-9 & symbol"
+                            className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-surface border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+                          />
+                          <button
+                            type="button"
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            onClick={() => setShowPassword((prev) => !prev)}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-on-surface-variant hover:text-on-surface cursor-pointer"
+                          >
+                            <span className="material-symbols-outlined text-lg">
+                              {showPassword ? 'visibility_off' : 'visibility'}
+                            </span>
+                          </button>
+                        </div>
+                        <PasswordStrengthChecklist password={newPassword} />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="login-confirm-password"
+                          className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant"
+                        >
+                          Confirm New Password
+                        </label>
+                        <input
+                          id="login-confirm-password"
+                          type={showPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
+                          required
+                          minLength={8}
+                          maxLength={16}
+                          value={confirmNewPassword}
+                          onChange={(e) => setConfirmNewPassword(e.target.value)}
+                          placeholder="Re-enter your new password"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+                        />
+                      </div>
                     </div>
                   )}
 
@@ -767,6 +978,8 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                         ? 'Verifying...'
                         : otpPurpose === 'signup'
                         ? 'Verify OTP & Complete Sign Up'
+                        : otpPurpose === 'reset_password'
+                        ? 'Verify OTP & Reset Password'
                         : 'Verify OTP & Sign In'}
                     </span>
                   </button>

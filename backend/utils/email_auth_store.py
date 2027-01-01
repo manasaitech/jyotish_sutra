@@ -225,6 +225,16 @@ def _delete_otp_record(email: str) -> None:
             _write_otp_json(store)
 
 
+def get_otp_challenge_purpose(email: str) -> Optional[str]:
+    """Return the active OTP challenge purpose without consuming the challenge."""
+    rec = _get_otp_record(email)
+    if not rec:
+        return None
+    if time.time() > float(rec.get("expires_at_epoch") or 0):
+        return None
+    return str(rec.get("purpose") or "login")
+
+
 def delete_email_otp_challenge(email: str) -> None:
     """Remove an OTP challenge (e.g., when email dispatch fails so cooldown isn't stuck)."""
     _delete_otp_record(email)
