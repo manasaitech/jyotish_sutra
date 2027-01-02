@@ -67,15 +67,15 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
         </svg>
       </div>
 
-      <main className="pt-6 sm:pt-10 relative">
+      <main className="pt-2 sm:pt-4 relative">
         {/* ═══════════════════════════════════════════════ */}
         {/* HERO SECTION                                    */}
         {/* ═══════════════════════════════════════════════ */}
-        <section className="relative min-h-[70vh] sm:min-h-[85vh] flex items-center px-4 sm:px-6 md:px-10 max-w-7xl mx-auto">
-          <div className="grid md:grid-cols-2 gap-12 md:gap-16 items-center relative z-10 w-full">
-            <div className="flex flex-col gap-5 sm:gap-6">
+        <section className="relative min-h-[60vh] sm:min-h-[calc(100vh-140px)] flex items-center py-4 sm:py-6 px-4 sm:px-6 md:px-10 max-w-7xl mx-auto">
+          <div className="grid md:grid-cols-2 gap-8 md:gap-12 items-center relative z-10 w-full">
+            <div className="flex flex-col gap-3 sm:gap-3.5">
               {/* Badge */}
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 border border-outline-variant bg-surface/50 w-fit"
+              <div className="inline-flex items-center gap-2 px-3 py-1 border border-outline-variant bg-surface/50 w-fit"
                 style={{ boxShadow: '2px 2px 0px rgba(137, 115, 101, 0.1)' }}
               >
                 <span className="material-symbols-outlined text-primary text-base">palette</span>
@@ -85,7 +85,7 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
               </div>
 
               {/* Title */}
-              <h1 className="font-display text-3xl xs:text-4xl sm:text-5xl md:text-6xl lg:text-[64px] leading-[1.1] text-on-background italic font-bold">
+              <h1 className="font-display text-3xl sm:text-5xl lg:text-[54px] leading-[1.08] text-on-background italic font-bold">
                 Ancient Wisdom, <br />
                 <span
                   className="not-italic font-extrabold uppercase tracking-tighter"
@@ -105,74 +105,76 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
               </h1>
 
               {/* Subtitle */}
-              <p className="text-sm sm:text-lg md:text-xl text-on-surface-variant max-w-lg leading-relaxed font-light">
+              <p className="text-sm sm:text-base md:text-lg text-on-surface-variant max-w-lg leading-relaxed font-light">
                 Experience the wisdom of Vedic Astrology and Ayurvedic medicine, curated through an artisanal neural lens for holistic healing and remedies.
               </p>
 
-              {/* CTA Buttons */}
-              <div className="flex flex-wrap items-center gap-3 mt-1 sm:mt-2 w-full">
-                <button
-                  onClick={onGetStarted}
-                  className="bg-primary text-white px-4 sm:px-6 py-3 sm:py-3.5 text-xs sm:text-[13px] tracking-[0.06em] uppercase hover:bg-primary-container transition-all inline-flex items-center justify-center gap-2 cursor-pointer font-semibold rounded-xl sm:rounded-none whitespace-nowrap"
-                  style={{ boxShadow: 'var(--shadow-primary-soft, 0 10px 40px -10px rgba(230, 126, 34, 0.15))' }}
-                >
-                  <span>Generate Your Free Kundli</span>
-                  <span className="material-symbols-outlined text-base shrink-0">auto_awesome</span>
-                </button>
-                <button
-                  onClick={() => {
-                    if (user) {
-                      navigate('/dashboard')
-                    } else {
-                      navigate('/login')
-                    }
-                  }}
-                  className="bg-surface/80 border border-outline-variant text-on-background px-4 sm:px-5 py-3 sm:py-3.5 text-xs sm:text-[13px] tracking-[0.06em] uppercase hover:border-primary/60 hover:bg-primary-fixed/25 transition-all inline-flex items-center justify-center gap-2 cursor-pointer font-semibold rounded-xl sm:rounded-none whitespace-nowrap"
-                >
-                  <span className="material-symbols-outlined text-base text-primary shrink-0">
-                    {user ? 'dashboard' : 'login'}
-                  </span>
-                  <span>{user ? 'Go to Dashboard' : 'Sign In / Guest'}</span>
-                </button>
-              </div>
-              <p className="text-xs font-semibold text-on-surface-variant">
-                ✨ Free Kundli generation requires no sign-up — log in anytime to save &amp; unlock AI readings.
-              </p>
-              <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
-                <Link
-                  to="/2027"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border font-bold text-xs sm:text-sm transition-all hover:-translate-y-0.5 shadow-sm hover:shadow-md no-underline whitespace-nowrap"
-                  style={{
-                    backgroundColor: 'var(--d2-tile-gold-bg, #FEF08A)',
-                    borderColor: 'var(--d2-amber-border, #F59E0B)',
-                    color: 'var(--d2-tile-gold-ink, #0F172A)',
-                  }}
-                >
-                  <span
-                    className="material-symbols-outlined text-lg shrink-0"
-                    style={{ color: 'var(--d2-tile-gold-icon, #1D4ED8)' }}
+              {/* CTA Buttons & 2027 Pass Highlight */}
+              <div className="space-y-2.5 pt-0.5 w-full">
+                <div className="flex flex-wrap items-center gap-3 w-full">
+                  <button
+                    onClick={onGetStarted}
+                    className="bg-primary text-white px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-[13px] tracking-[0.06em] uppercase hover:bg-primary-container transition-all inline-flex items-center justify-center gap-2 cursor-pointer font-semibold rounded-xl sm:rounded-none whitespace-nowrap"
+                    style={{ boxShadow: 'var(--shadow-primary-soft, 0 10px 40px -10px rgba(230, 126, 34, 0.15))' }}
                   >
-                    event_upcoming
-                  </span>
-                  <span>Know Your 2027</span>
-                  <span
-                    className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider text-white shrink-0"
-                    style={{ backgroundColor: 'var(--d2-coral, #E11D48)' }}
+                    <span>Generate Your Free Kundli</span>
+                    <span className="material-symbols-outlined text-base shrink-0">auto_awesome</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (user) {
+                        navigate('/dashboard')
+                      } else {
+                        navigate('/login')
+                      }
+                    }}
+                    className="bg-surface/80 border border-outline-variant text-on-background px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-[13px] tracking-[0.06em] uppercase hover:border-primary/60 hover:bg-primary-fixed/25 transition-all inline-flex items-center justify-center gap-2 cursor-pointer font-semibold rounded-xl sm:rounded-none whitespace-nowrap"
                   >
-                    NEW
-                  </span>
-                  <span className="text-[11px] font-semibold opacity-85 sm:hidden">₹89 →</span>
-                  <span className="text-[11px] font-semibold opacity-85 hidden sm:inline">
-                    ₹89 · Free for Paid →
-                  </span>
-                </Link>
-                <Link
-                  to="/2027?sample=1"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2.5 rounded-xl hover:bg-emerald-100 no-underline whitespace-nowrap"
-                >
-                  <span className="material-symbols-outlined text-sm shrink-0">visibility</span>
-                  <span>Free Sample Report</span>
-                </Link>
+                    <span className="material-symbols-outlined text-base text-primary shrink-0">
+                      {user ? 'dashboard' : 'login'}
+                    </span>
+                    <span>{user ? 'Go to Dashboard' : 'Sign In / Guest'}</span>
+                  </button>
+                </div>
+                <p className="text-xs font-semibold text-on-surface-variant">
+                  ✨ Free Kundli generation requires no sign-up — log in anytime to save &amp; unlock AI readings.
+                </p>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Link
+                    to="/2027"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border font-bold text-xs sm:text-sm transition-all hover:-translate-y-0.5 shadow-sm hover:shadow-md no-underline whitespace-nowrap"
+                    style={{
+                      backgroundColor: 'var(--d2-tile-gold-bg, #FEF08A)',
+                      borderColor: 'var(--d2-amber-border, #F59E0B)',
+                      color: 'var(--d2-tile-gold-ink, #0F172A)',
+                    }}
+                  >
+                    <span
+                      className="material-symbols-outlined text-lg shrink-0"
+                      style={{ color: 'var(--d2-tile-gold-icon, #1D4ED8)' }}
+                    >
+                      event_upcoming
+                    </span>
+                    <span>Know Your 2027</span>
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider text-white shrink-0"
+                      style={{ backgroundColor: 'var(--d2-coral, #E11D48)' }}
+                    >
+                      NEW
+                    </span>
+                    <span className="text-[11px] font-semibold opacity-85 sm:hidden">₹89 →</span>
+                    <span className="text-[11px] font-semibold opacity-85 hidden sm:inline">
+                      ₹89 · Free for Paid →
+                    </span>
+                  </Link>
+                  <Link
+                    to="/2027?sample=1"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl hover:bg-emerald-100 no-underline whitespace-nowrap"
+                  >
+                    <span className="material-symbols-outlined text-sm shrink-0">visibility</span>
+                    <span>Free Sample Report</span>
+                  </Link>
+                </div>
               </div>
             </div>
 
