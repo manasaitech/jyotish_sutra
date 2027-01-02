@@ -191,8 +191,8 @@ class Year2027ReconcileTests(unittest.TestCase):
         import api.billing as billing_api
         import api.year_2027 as year_2027_api
 
-        self.assertEqual(int(billing_api.YEAR_2027_PRICE_INR), 1)
-        self.assertEqual(int(year_2027_api.YEAR_2027_PRICE_INR), 1)
+        self.assertEqual(int(billing_api.YEAR_2027_PRICE_INR), 89)
+        self.assertEqual(int(year_2027_api.YEAR_2027_PRICE_INR), 89)
 
     def test_admin_gets_unlimited_year2027_reports_vs_regular_user(self):
         import api.auth as auth_api
@@ -248,33 +248,24 @@ class Year2027ReconcileTests(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "RAZORPAY_KEY_ID": "rzp_live_subdomain",
-                "RAZORPAY_KEY_SECRET": "sec_subdomain",
-                "RAZORPAY_KEY_ID_MAIN": "rzp_test_main_domain",
-                "RAZORPAY_KEY_SECRET_MAIN": "sec_main_domain",
+                "RAZORPAY_KEY_ID": "rzp_live_krishnayanai",
+                "RAZORPAY_KEY_SECRET": "sec_krishnayanai",
+                "RAZORPAY_KEY_ID_MAIN": "rzp_live_jyotishasutra_removed",
+                "RAZORPAY_KEY_SECRET_MAIN": "sec_jyotishasutra_removed",
             },
             clear=True,
         ):
-            c_main, k_main = billing_api.get_razorpay_client_for_request(main_req)
-            self.assertEqual(k_main, "rzp_test_main_domain")
-            self.assertEqual(c_main.auth, ("rzp_test_main_domain", "sec_main_domain"))
+            for req in (main_req, www_req, sub_req, local_req):
+                client_obj, kid = billing_api.get_razorpay_client_for_request(req)
+                self.assertEqual(kid, "rzp_live_krishnayanai")
+                self.assertEqual(client_obj.auth, ("rzp_live_krishnayanai", "sec_krishnayanai"))
 
-            c_www, k_www = billing_api.get_razorpay_client_for_request(www_req)
-            self.assertEqual(k_www, "rzp_test_main_domain")
-
-            c_sub, k_sub = billing_api.get_razorpay_client_for_request(sub_req)
-            self.assertEqual(k_sub, "rzp_live_subdomain")
-            self.assertEqual(c_sub.auth, ("rzp_live_subdomain", "sec_subdomain"))
-
-            c_local, k_local = billing_api.get_razorpay_client_for_request(local_req)
-            self.assertEqual(k_local, "rzp_live_subdomain")
-
-            # Verify key_id_hint preserves creating Razorpay account even with no Origin header
+            # Verify stale key_id_hint does not re-enable removed jyotishasutra instance
             c_hint, k_hint = billing_api.get_razorpay_client_for_request(
-                None, key_id_hint="rzp_test_main_domain"
+                None, key_id_hint="rzp_live_jyotishasutra_removed"
             )
-            self.assertEqual(k_hint, "rzp_test_main_domain")
-            self.assertEqual(c_hint.auth, ("rzp_test_main_domain", "sec_main_domain"))
+            self.assertEqual(k_hint, "rzp_live_krishnayanai")
+            self.assertEqual(c_hint.auth, ("rzp_live_krishnayanai", "sec_krishnayanai"))
 
         self.assertEqual(
             resolve_public_frontend_url("https://jyotishasutra.krishnayanai.com"),

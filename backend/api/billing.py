@@ -78,9 +78,6 @@ def get_razorpay_client():
     return razorpay.Client(auth=(key_id, key_secret)), key_id
 
 
-_BASE_GET_RAZORPAY_CLIENT = get_razorpay_client
-
-
 def _extract_request_origin(request: Optional[Request], origin_hint: Optional[str] = None) -> str:
     """Resolve scheme://host[:port] from origin_hint or Request Origin/Referer headers."""
     for raw in (
@@ -96,62 +93,13 @@ def _extract_request_origin(request: Optional[Request], origin_hint: Optional[st
     return ""
 
 
-def _extract_request_host(request: Optional[Request], origin_hint: Optional[str] = None) -> str:
-    """Extract normalized lowercase hostname (without port or leading www.)."""
-    origin = _extract_request_origin(request, origin_hint=origin_hint)
-    if not origin:
-        return ""
-    host = (urlparse(origin).hostname or "").lower()
-    if host.startswith("www."):
-        host = host[4:]
-    return host
-
-
-def _get_main_domain_razorpay_credentials() -> tuple[str, str]:
-    """Read Razorpay credentials dedicated to the primary jyotishasutra.com domain."""
-    env_ci = {k.strip().lower(): v.strip() for k, v in os.environ.items() if v and v.strip()}
-    key_id = (
-        env_ci.get("razorpay_key_id_main")
-        or env_ci.get("razorpay_key_id_jyotishasutra")
-        or env_ci.get("razorpay_main_key_id")
-        or ""
-    )
-    key_secret = (
-        env_ci.get("razorpay_key_secret_main")
-        or env_ci.get("razorpay_key_secret_jyotishasutra")
-        or env_ci.get("razorpay_main_key_secret")
-        or ""
-    )
-    return key_id, key_secret
-
-
 def get_razorpay_client_for_request(
     request: Optional[Request] = None,
     *,
     origin_hint: Optional[str] = None,
     key_id_hint: Optional[str] = None,
 ):
-    """Select the right Razorpay account for jyotishasutra.com vs subdomain (krishnayanai / default).
-
-    - Respects mocked/monkeypatched `api.billing.get_razorpay_client` in automated tests.
-    - Matches `key_id_hint` first (ensuring verify/reconcile use the exact account that created an order).
-    - Otherwise routes `jyotishasutra.com` / `www.jyotishasutra.com` to RAZORPAY_KEY_ID_MAIN,
-      and subdomain (`jyotishasutra.krishnayanai.com`) / localhost to default RAZORPAY_KEY_ID.
-    """
-    if get_razorpay_client is not _BASE_GET_RAZORPAY_CLIENT:
-        return get_razorpay_client()
-
-    main_id, main_secret = _get_main_domain_razorpay_credentials()
-    hint_clean = (key_id_hint or "").strip()
-
-    if hint_clean and main_id and main_secret and hint_clean == main_id:
-        return razorpay.Client(auth=(main_id, main_secret)), main_id
-
-    if not hint_clean:
-        host = _extract_request_host(request, origin_hint=origin_hint)
-        if host == "jyotishasutra.com" and main_id and main_secret:
-            return razorpay.Client(auth=(main_id, main_secret)), main_id
-
+    """Return the active Krishnayanai Razorpay client for all request origins."""
     return get_razorpay_client()
 
 @router.post("/billing/create-order")
@@ -688,8 +636,8 @@ def verify_mobile_purchase(
 # KNOW YOUR YEAR 2027 ONE-TIME PASS (₹89 FOR UNPAID USERS)
 # ---------------------------------------------------------------------------
 
-# Temporary ₹1 test price
-YEAR_2027_PRICE_INR = 1.0
+# Live Year-2027 one-time report & QR price (INR)
+YEAR_2027_PRICE_INR = 89.0
 
 
 @router.post("/billing/create-year2027-order")
