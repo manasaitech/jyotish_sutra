@@ -55,13 +55,12 @@ function PasswordStrengthChecklist({ password }: { password: string }) {
       {items.map((item) => (
         <div
           key={item.label}
-          className={`flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md border transition-colors ${
-            password.length === 0
+          className={`flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md border transition-colors ${password.length === 0
               ? 'text-on-surface-variant/75 border-outline-variant/40 bg-surface-variant/20'
               : item.ok
-              ? 'text-emerald-700 border-emerald-300 bg-emerald-50'
-              : 'text-amber-700 border-amber-200 bg-amber-50/70'
-          }`}
+                ? 'text-emerald-700 border-emerald-300 bg-emerald-50'
+                : 'text-amber-700 border-amber-200 bg-amber-50/70'
+            }`}
         >
           <span className="material-symbols-outlined text-[12px]">
             {password.length === 0 ? 'radio_button_unchecked' : item.ok ? 'check_circle' : 'cancel'}
@@ -77,7 +76,7 @@ function getBackendUrl(): string {
   return (
     import.meta.env.VITE_BACKEND_URL ||
     (typeof window !== 'undefined' &&
-    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
       ? 'http://localhost:8000'
       : 'https://jyotishasutrabackend.onrender.com')
   )
@@ -277,8 +276,8 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
       otpPurpose === 'signup' || otpPurpose === 'set_password'
         ? password
         : otpPurpose === 'reset_password'
-        ? newPassword
-        : undefined
+          ? newPassword
+          : undefined
 
     if (otpPurpose === 'reset_password') {
       const pwErr = validateStrongPassword(newPassword, 'New Password')
@@ -341,7 +340,7 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
 
         {/* LOGIN CARD */}
         <div className="w-full max-w-md bg-surface/95 sm:backdrop-blur-xl border border-outline-variant/60 rounded-3xl p-4 sm:p-8 shadow-xl relative z-10 space-y-5 sm:space-y-6 mx-auto my-auto">
-          
+
           {/* CLOSE BUTTON (IF MODAL) */}
           {onClose && (
             <button
@@ -546,11 +545,10 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                           setError(null)
                           setInfoMessage(null)
                         }}
-                        className={`py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                          authMode === 'signin'
+                        className={`py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${authMode === 'signin'
                             ? 'bg-surface text-on-surface shadow-sm'
                             : 'text-on-surface-variant hover:text-on-surface'
-                        }`}
+                          }`}
                       >
                         Sign In
                       </button>
@@ -563,11 +561,10 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                           setError(null)
                           setInfoMessage(null)
                         }}
-                        className={`py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                          authMode === 'signup'
+                        className={`py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${authMode === 'signup'
                             ? 'bg-surface text-on-surface shadow-sm'
                             : 'text-on-surface-variant hover:text-on-surface'
-                        }`}
+                          }`}
                       >
                         Sign Up
                       </button>
@@ -977,10 +974,10 @@ export default function LoginPage({ onSuccess, onClose }: LoginPageProps) {
                       {loading
                         ? 'Verifying...'
                         : otpPurpose === 'signup'
-                        ? 'Verify & Sign Up'
-                        : otpPurpose === 'reset_password'
-                        ? 'Reset Password'
-                        : 'Verify & Sign In'}
+                          ? 'Verify & Sign Up'
+                          : otpPurpose === 'reset_password'
+                            ? 'Reset Password'
+                            : 'Verify & Sign In'}
                     </span>
                   </button>
                 </form>
