@@ -110,14 +110,14 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
               </p>
 
               {/* CTA Buttons */}
-              <div className="flex flex-col sm:flex-row gap-3 sm:gap-5 mt-2 sm:mt-4 w-full">
+              <div className="flex flex-wrap items-center gap-3 mt-1 sm:mt-2 w-full">
                 <button
                   onClick={onGetStarted}
-                  className="bg-primary text-white px-5 sm:px-10 py-3.5 sm:py-5 text-xs sm:text-base tracking-[0.12em] uppercase hover:bg-primary-container transition-all flex items-center justify-center gap-2 sm:gap-3 cursor-pointer font-semibold rounded-xl sm:rounded-none w-full sm:w-auto"
+                  className="bg-primary text-white px-4 sm:px-6 py-3 sm:py-3.5 text-xs sm:text-[13px] tracking-[0.06em] uppercase hover:bg-primary-container transition-all inline-flex items-center justify-center gap-2 cursor-pointer font-semibold rounded-xl sm:rounded-none whitespace-nowrap"
                   style={{ boxShadow: 'var(--shadow-primary-soft, 0 10px 40px -10px rgba(230, 126, 34, 0.15))' }}
                 >
-                  Generate Your Free Kundli
-                  <span className="material-symbols-outlined text-base sm:text-xl">auto_awesome</span>
+                  <span>Generate Your Free Kundli</span>
+                  <span className="material-symbols-outlined text-base shrink-0">auto_awesome</span>
                 </button>
                 <button
                   onClick={() => {
@@ -127,30 +127,50 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
                       navigate('/login')
                     }
                   }}
-                  className="bg-surface/80 border border-outline-variant text-on-background px-5 sm:px-8 py-3.5 sm:py-5 text-xs sm:text-base tracking-[0.12em] uppercase hover:border-primary/60 hover:bg-primary-fixed/25 transition-all flex items-center justify-center gap-2 cursor-pointer font-semibold rounded-xl sm:rounded-none w-full sm:w-auto"
+                  className="bg-surface/80 border border-outline-variant text-on-background px-4 sm:px-5 py-3 sm:py-3.5 text-xs sm:text-[13px] tracking-[0.06em] uppercase hover:border-primary/60 hover:bg-primary-fixed/25 transition-all inline-flex items-center justify-center gap-2 cursor-pointer font-semibold rounded-xl sm:rounded-none whitespace-nowrap"
                 >
-                  <span className="material-symbols-outlined text-base sm:text-xl text-primary">
+                  <span className="material-symbols-outlined text-base text-primary shrink-0">
                     {user ? 'dashboard' : 'login'}
                   </span>
-                  {user ? 'Go to Dashboard' : 'Sign In / Guest'}
+                  <span>{user ? 'Go to Dashboard' : 'Sign In / Guest'}</span>
                 </button>
               </div>
               <p className="text-xs font-semibold text-on-surface-variant">
                 ✨ Free Kundli generation requires no sign-up — log in anytime to save &amp; unlock AI readings.
               </p>
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
                 <Link
                   to="/2027"
-                  className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-primary hover:underline no-underline w-fit"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border font-bold text-xs sm:text-sm transition-all hover:-translate-y-0.5 shadow-sm hover:shadow-md no-underline whitespace-nowrap"
+                  style={{
+                    backgroundColor: 'var(--d2-tile-gold-bg, #FEF08A)',
+                    borderColor: 'var(--d2-amber-border, #F59E0B)',
+                    color: 'var(--d2-tile-gold-ink, #0F172A)',
+                  }}
                 >
-                  <span className="material-symbols-outlined text-base">auto_awesome</span>
-                  <span>Know Your Year: Aapka 2027 Kaisa Rahega (₹89 · Free for Paid) →</span>
+                  <span
+                    className="material-symbols-outlined text-lg shrink-0"
+                    style={{ color: 'var(--d2-tile-gold-icon, #1D4ED8)' }}
+                  >
+                    event_upcoming
+                  </span>
+                  <span>Know Your 2027</span>
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider text-white shrink-0"
+                    style={{ backgroundColor: 'var(--d2-coral, #E11D48)' }}
+                  >
+                    NEW
+                  </span>
+                  <span className="text-[11px] font-semibold opacity-85 sm:hidden">₹89 →</span>
+                  <span className="text-[11px] font-semibold opacity-85 hidden sm:inline">
+                    ₹89 · Free for Paid →
+                  </span>
                 </Link>
                 <Link
                   to="/2027?sample=1"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full hover:bg-emerald-100 no-underline"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2.5 rounded-xl hover:bg-emerald-100 no-underline whitespace-nowrap"
                 >
-                  <span className="material-symbols-outlined text-xs">visibility</span>
+                  <span className="material-symbols-outlined text-sm shrink-0">visibility</span>
                   <span>Free Sample Report</span>
                 </Link>
               </div>
