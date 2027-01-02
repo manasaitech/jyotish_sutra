@@ -1,12 +1,16 @@
 """
-Tab-scoped Chat Endpoint.
+Tab-scoped Chat Endpoint (Standard JSON + Real-Time SSE Streaming).
 
 Handles domain-specific chat by selecting the appropriate system prompt
 and context builder based on the active tab.
 """
+import json
 import re
-from typing import Optional
+import threading
+import time
+from typing import Any, Dict, Optional
 from fastapi import APIRouter, HTTPException, Depends
+from fastapi.responses import StreamingResponse
 from models.request import TabChatRequest
 from models.response import ChatResponse
 from services.memory.session import session_store
@@ -29,185 +33,273 @@ router = APIRouter()
 rag_pipeline = BG16Pipeline()
 
 
-@router.post("/tab-chat", response_model=ChatResponse)
-def handle_tab_chat(req: TabChatRequest, current_user: Optional[dict] = Depends(get_current_user)):
+def _sse_event(event: str, payload: Dict[str, Any]) -> str:
+    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+def _persist_chat_turn(
+    *,
+    is_guest: bool,
+    session: Dict[str, Any],
+    session_id: str,
+    user_id: str,
+    full_tab: str,
+    user_message: str,
+    response_text: str,
+    user_prompt: str,
+    latency_ms: int,
+    structured_result: Optional[dict] = None,
+) -> None:
+    """Persist completed chat turn & analytics (skipped for error messages)."""
+    from api.prediction_history import is_error_message
+    from services.memory.chat_store import chat_store
+
+    if is_error_message(response_text):
+        print(f"[TabChat] Skipping chat persistence for failed error response: {response_text[:100]}")
+        return
+
+    msg_meta = {"tab": full_tab}
+    if structured_result is not None:
+        msg_meta["structured"] = structured_result
+
+    if is_guest:
+        guest_history = session.setdefault("guest_chat_history", [])
+        guest_history.append({"role": "user", "content": user_message, "metadata": {"tab": full_tab}})
+        guest_history.append({"role": "assistant", "content": response_text, "metadata": msg_meta})
+        return
+
     try:
-        firebase_uid = current_user.get("uid") if current_user else None
-        is_guest = current_user is None
-        if current_user:
-            db = SessionLocal()
-            try:
-                db_user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
-                if not db_user:
-                    raise HTTPException(status_code=404, detail="User not synchronized")
-                if not req.user_id:
-                    req.user_id = str(db_user.id)
-            finally:
-                db.close()
-        else:
-            req.user_id = req.user_id or f"guest_{req.session_id}"
+        from api.chat import log_ai_request_to_db
+        log_ai_request_to_db(user_id, session_id, user_prompt, response_text, latency_ms)
+    except Exception as e:
+        print(f"[TabChat] Failed to log analytics: {e}")
 
-        chart_data, birth_details = resolve_chart_data(
-            session_id=req.session_id,
-            user_id=req.user_id,
-            req_birth_details=req.birth_details,
-            req_chart_data=req.chart_data,
-        )
+    chat_store.add_message(session_id, user_id, "user", user_message, metadata={"tab": full_tab}, tab_context=full_tab)
+    chat_store.add_message(session_id, user_id, "assistant", response_text, latency_ms=latency_ms, metadata=msg_meta, tab_context=full_tab)
 
-        # For matching tab, birth_details might contain person_a and person_b
-        if req.tab == "matching" and req.birth_details and "person_a" in req.birth_details and "person_b" in req.birth_details:
-            try:
-                from models.request import PersonMatchInput
-                from api.matching import resolve_person_chart
-                from services.astrology.kundli_matching import calculate_kundli_matching
 
-                p_a = PersonMatchInput(**req.birth_details["person_a"]) if isinstance(req.birth_details["person_a"], dict) else req.birth_details["person_a"]
-                p_b = PersonMatchInput(**req.birth_details["person_b"]) if isinstance(req.birth_details["person_b"], dict) else req.birth_details["person_b"]
-                chart_a, name_a = resolve_person_chart(p_a)
-                chart_b, name_b = resolve_person_chart(p_b)
-                if chart_a and chart_b:
-                    matching_result = calculate_kundli_matching(chart_a, chart_b, name_a, name_b)
-                    chart_data = {"mode": "matching", "matching": matching_result}
-                    birth_details = req.birth_details
-            except Exception as match_err:
-                print(f"[TabChat] Kundli matching resolution warning: {match_err}")
+def _prepare_tab_chat_context(req: TabChatRequest, current_user: Optional[dict]) -> Dict[str, Any]:
+    """Resolve user tier, chart data, history cache, quota, and prompts in one consolidated pass."""
+    from services.memory.chat_store import chat_store
 
-        print(f"[TabChat] Incoming request: tab={req.tab}, is_initial={req.is_initial}, guest={is_guest}, message={req.message}")
-        session = session_store.get_session(req.session_id)
-        from services.memory.chat_store import chat_store
-        history = session.setdefault("guest_chat_history", []) if is_guest else chat_store.get_history(req.session_id)
+    firebase_uid = current_user.get("uid") if current_user else None
+    is_guest = current_user is None
+    prediction_count = 0
+    user_tier = "free"
 
-        if not chart_data:
-            return {
+    if current_user:
+        db = SessionLocal()
+        try:
+            db_user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
+            if not db_user:
+                raise HTTPException(status_code=404, detail="User not synchronized")
+            if not req.user_id:
+                req.user_id = str(db_user.id)
+            prefs = db.query(UserPreference).filter(UserPreference.user_id == db_user.id).first()
+            if prefs and prefs.custom_settings:
+                prediction_count = prefs.custom_settings.get("prediction_requests_used", 0)
+            user_tier = get_user_subscription_tier(db, db_user.id)
+        finally:
+            db.close()
+    else:
+        req.user_id = req.user_id or f"guest_{req.session_id}"
+
+    chart_data, birth_details = resolve_chart_data(
+        session_id=req.session_id,
+        user_id=req.user_id,
+        req_birth_details=req.birth_details,
+        req_chart_data=req.chart_data,
+        persist=(req.is_initial is not False),
+    )
+
+    if req.tab == "matching" and req.birth_details and "person_a" in req.birth_details and "person_b" in req.birth_details:
+        try:
+            from models.request import PersonMatchInput
+            from api.matching import resolve_person_chart
+            from services.astrology.kundli_matching import calculate_kundli_matching
+
+            p_a = PersonMatchInput(**req.birth_details["person_a"]) if isinstance(req.birth_details["person_a"], dict) else req.birth_details["person_a"]
+            p_b = PersonMatchInput(**req.birth_details["person_b"]) if isinstance(req.birth_details["person_b"], dict) else req.birth_details["person_b"]
+            chart_a, name_a = resolve_person_chart(p_a)
+            chart_b, name_b = resolve_person_chart(p_b)
+            if chart_a and chart_b:
+                matching_result = calculate_kundli_matching(chart_a, chart_b, name_a, name_b)
+                chart_data = {"mode": "matching", "matching": matching_result}
+                birth_details = req.birth_details
+        except Exception as match_err:
+            print(f"[TabChat] Kundli matching resolution warning: {match_err}")
+
+    print(f"[TabChat] Incoming request: tab={req.tab}, is_initial={req.is_initial}, guest={is_guest}, message={req.message}")
+    session = session_store.get_session(req.session_id)
+    history = session.setdefault("guest_chat_history", []) if is_guest else chat_store.get_history(req.session_id)
+    if is_guest:
+        prediction_count = int(session.get("guest_prediction_count") or 0)
+
+    if not chart_data:
+        return {
+            "early_response": {
                 "response": "🙏 Please provide your birth details first so I can generate your chart.",
                 "session_count": 0,
             }
+        }
 
-        profile = birth_details or session.get("profile")
-        mode = chart_data.get("mode", "exact")
+    # Check exact prompt cache in history before consuming quota or calling any LLM
+    if len(history) > 0:
+        req_msg_stripped = req.message.strip()
+        for idx, msg in enumerate(history):
+            if msg.get("role") == "user" and msg.get("content", "").strip() == req_msg_stripped:
+                if idx + 1 < len(history) and history[idx + 1].get("role") == "assistant":
+                    cached_msg = history[idx + 1]
+                    cached_struct = cached_msg.get("metadata", {}).get("structured")
+                    print(f"[TabChat] Returning cached response for prompt='{req.message}' from history.")
+                    return {
+                        "early_response": {
+                            "response": cached_msg.get("content"),
+                            "structured": cached_struct,
+                            "session_count": len(history),
+                            "prediction_requests_used": prediction_count,
+                        }
+                    }
 
-        computed = session.get("computed_analyses") or chart_data.get("computed")
-        if not computed and mode == "exact":
-            from services.astrology.prakriti import estimate_prakriti
-            from services.astrology.elements import calculate_element_distribution
-            from services.astrology.lucky import calculate_lucky_attributes
-            from services.astrology.planet_ranking import rank_planets
-            from services.astrology.remedies_calc import generate_remedy_data
+    profile = birth_details or session.get("profile")
+    mode = chart_data.get("mode", "exact")
 
-            prakriti = estimate_prakriti(chart_data)
-            elements = calculate_element_distribution(chart_data)
-            lucky = calculate_lucky_attributes(chart_data)
-            rankings = rank_planets(chart_data)
-            remedies = generate_remedy_data(chart_data, rankings)
-            computed = {
-                "prakriti": prakriti,
-                "elements": elements,
-                "lucky": lucky,
-                "planet_rankings": rankings,
-                "remedy_data": remedies,
-            }
-            session["computed_analyses"] = computed
+    computed = session.get("computed_analyses") or chart_data.get("computed")
+    if not computed and mode == "exact":
+        from services.astrology.prakriti import estimate_prakriti
+        from services.astrology.elements import calculate_element_distribution
+        from services.astrology.lucky import calculate_lucky_attributes
+        from services.astrology.planet_ranking import rank_planets
+        from services.astrology.remedies_calc import generate_remedy_data
 
-        # Determine if this is the initial tab overview reading or a follow-up user chat question
-        is_initial = bool(
-            req.is_initial is True
-            or (req.is_initial is None and (req.message.startswith("Provide a detailed") or len(history) == 0))
-        )
+        prakriti = estimate_prakriti(chart_data)
+        elements = calculate_element_distribution(chart_data)
+        lucky = calculate_lucky_attributes(chart_data)
+        rankings = rank_planets(chart_data)
+        remedies = generate_remedy_data(chart_data, rankings)
+        computed = {
+            "prakriti": prakriti,
+            "elements": elements,
+            "lucky": lucky,
+            "planet_rankings": rankings,
+            "remedy_data": remedies,
+        }
+        session["computed_analyses"] = computed
 
-        # 1. Fetch current prediction usage and tier
-        prediction_count = 0
-        user_tier = "free"
+    is_initial = bool(
+        req.is_initial is True
+        or (req.is_initial is None and (req.message.startswith("Provide a detailed") or len(history) == 0))
+    )
+
+    is_exempt = req.tab in ("doshas", "matching")
+    if not is_exempt and FREE_PREDICTION_LIMIT_ENABLED and user_tier == "free":
+        if prediction_count >= 3:
+            limit_msg = (
+                "You've used your 3 free guest predictions. Sign in or create a free account to continue exploring JyotishaSutra AI."
+                if is_guest
+                else "You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra."
+            )
+            raise HTTPException(status_code=403, detail=limit_msg)
+
         if is_guest:
-            prediction_count = int(session.get("guest_prediction_count") or 0)
+            prediction_count += 1
+            session["guest_prediction_count"] = prediction_count
         else:
             db = SessionLocal()
             try:
                 db_user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
                 if db_user:
                     prefs = db.query(UserPreference).filter(UserPreference.user_id == db_user.id).first()
-                    if prefs and prefs.custom_settings:
-                        prediction_count = prefs.custom_settings.get("prediction_requests_used", 0)
-                    user_tier = get_user_subscription_tier(db, db_user.id)
+                    if prefs:
+                        if not prefs.custom_settings:
+                            prefs.custom_settings = {}
+                        prediction_count += 1
+                        prefs.custom_settings["prediction_requests_used"] = prediction_count
+                        flag_modified(prefs, "custom_settings")
+                        db.commit()
+                        print(f"[Prediction Counter] Incremented count to {prediction_count} for user {db_user.email}")
             finally:
                 db.close()
 
-        # 2. Check if the exact user prompt was already asked in this session to prevent duplicate LLM calls
-        if len(history) > 0:
-            for idx, msg in enumerate(history):
-                if msg.get("role") == "user" and msg.get("content", "").strip() == req.message.strip():
-                    # Look at next assistant message
-                    if idx + 1 < len(history) and history[idx + 1].get("role") == "assistant":
-                        cached_msg = history[idx + 1]
-                        cached_struct = cached_msg.get("metadata", {}).get("structured")
-                        print(f"[TabChat] Returning cached response for prompt='{req.message}' from history.")
-                        return {
-                            "response": cached_msg.get("content"),
-                            "structured": cached_struct,
-                            "session_count": len(history),
-                            "prediction_requests_used": prediction_count,
-                        }
+    full_tab = req.tab
+    if req.tab == "career" and req.sub_tab:
+        full_tab = f"career_{req.sub_tab}"
+    elif req.tab == "marriage" and req.relationship_type:
+        full_tab = f"marriage_{req.relationship_type}"
 
-        # 3. Entitlement & Free-Query Enforcement
-        # Doshas and Matching tabs are always free and never consume a query.
-        is_exempt = req.tab in ("doshas", "matching")
+    # Build prompt inputs
+    if mode == "prashna" and req.tab == "overview" and is_initial:
+        from services.prompts.prashna import get_prashna_prompt
+        from services.astrology.prashna_engine import format_prashna_context
+        system_prompt = get_prashna_prompt("prashna")
+        user_prompt = format_prashna_context(chart_data, profile)
+    elif mode == "partial" and req.tab == "overview" and is_initial:
+        from services.prompts.prashna import get_prashna_prompt
+        from services.astrology.partial_horoscope_engine import format_partial_horoscope_context
+        system_prompt = get_prashna_prompt("partial")
+        user_prompt = format_partial_horoscope_context(chart_data, profile)
+    else:
+        system_prompt = get_tab_system_prompt(req.tab, is_initial=is_initial, sub_tab=req.sub_tab)
+        passages = rag_pipeline.search_wisdom(req.message, top_k=2) if req.tab == "spiritual" else None
+        user_prompt = build_tab_context(
+            tab=req.tab,
+            query=req.message,
+            chart_data=chart_data,
+            profile=profile,
+            birth_details=birth_details,
+            session=session,
+            history=history,
+            computed=computed,
+            passages=passages,
+            relationship_type=req.relationship_type,
+            sub_tab=req.sub_tab,
+            matching_result=chart_data.get("matching") if isinstance(chart_data, dict) and chart_data.get("mode") == "matching" else None,
+        )
 
-        if not is_exempt and FREE_PREDICTION_LIMIT_ENABLED and user_tier == "free":
-            if prediction_count >= 3:
-                limit_msg = (
-                    "You've used your 3 free guest predictions. Sign in or create a free account to continue exploring JyotishaSutra AI."
-                    if is_guest
-                    else "You've used your 3 free predictions. Upgrade to continue exploring Jyotisha Sutra."
-                )
-                raise HTTPException(
-                    status_code=403,
-                    detail=limit_msg,
-                )
+    return {
+        "early_response": None,
+        "is_guest": is_guest,
+        "user_tier": user_tier,
+        "prediction_count": prediction_count,
+        "session": session,
+        "history": history,
+        "chart_data": chart_data,
+        "profile": profile,
+        "computed": computed,
+        "mode": mode,
+        "is_initial": is_initial,
+        "full_tab": full_tab,
+        "system_prompt": system_prompt,
+        "user_prompt": user_prompt,
+    }
 
-            if is_guest:
-                prediction_count += 1
-                session["guest_prediction_count"] = prediction_count
-            else:
-                # Increment and commit query consumption
-                db = SessionLocal()
-                try:
-                    db_user = db.query(User).filter(User.firebase_uid == firebase_uid).first()
-                    if db_user:
-                        prefs = db.query(UserPreference).filter(UserPreference.user_id == db_user.id).first()
-                        if prefs:
-                            if not prefs.custom_settings:
-                                prefs.custom_settings = {}
-                            prediction_count += 1
-                            prefs.custom_settings["prediction_requests_used"] = prediction_count
-                            flag_modified(prefs, "custom_settings")
-                            db.commit()
-                            print(f"[Prediction Counter] Incremented count to {prediction_count} for user {db_user.email}")
-                finally:
-                    db.close()
 
-        # Construct granular tab key for precise persistent history restoration
-        full_tab = req.tab
-        if req.tab == "career" and req.sub_tab:
-            full_tab = f"career_{req.sub_tab}"
-        elif req.tab == "marriage" and req.relationship_type:
-            full_tab = f"marriage_{req.relationship_type}"
+@router.post("/tab-chat", response_model=ChatResponse)
+def handle_tab_chat(req: TabChatRequest, current_user: Optional[dict] = Depends(get_current_user)):
+    try:
+        ctx = _prepare_tab_chat_context(req, current_user)
+        if ctx.get("early_response") is not None:
+            return ctx["early_response"]
 
-        # ── Structured JSON Pipeline (enterprise mode) ──
-        # For structured-enabled tabs on initial reads, attempt the structured analysis pipeline.
-        # If it succeeds, we return structured JSON alongside a fallback markdown summary.
-        # If it fails, we fall through to the existing markdown prose pipeline.
+        is_initial = ctx["is_initial"]
+        mode = ctx["mode"]
+        user_tier = ctx["user_tier"]
+        full_tab = ctx["full_tab"]
+        session = ctx["session"]
+        history = ctx["history"]
+        prediction_count = ctx["prediction_count"]
+
         from services.prompts.structured_schema import is_structured_enabled
-
-        structured_result = None
-        latency_ms = None
         if is_initial and is_structured_enabled(req.tab) and mode == "exact" and user_tier != "free":
+            structured_result = None
+            latency_ms = None
             try:
                 from services.prompts.structured_analysis import run_structured_analysis
-                import time
                 start_time = time.time()
                 structured_result = run_structured_analysis(
-                    chart_data=chart_data,
-                    profile=profile,
-                    computed=computed,
+                    chart_data=ctx["chart_data"],
+                    profile=ctx["profile"],
+                    computed=ctx["computed"],
                     section_ids=[req.tab],
                     history=history,
                 )
@@ -217,104 +309,59 @@ def handle_tab_chat(req: TabChatRequest, current_user: Optional[dict] = Depends(
                 structured_result = None
 
             if structured_result is not None:
-                # Build a fallback markdown summary from the structured data for backward compatibility
-                fallback_text = _structured_to_markdown_fallback(structured_result)
-
                 from utils.trust_note import append_trust_note
-                fallback_text = append_trust_note(fallback_text)
-
-                # Save chat turn to session history
-                chat_store.add_message(req.session_id, req.user_id, "user", req.message, metadata={"tab": full_tab}, tab_context=full_tab)
-                chat_store.add_message(req.session_id, req.user_id, "assistant", fallback_text, latency_ms=latency_ms, metadata={"structured": structured_result, "tab": full_tab}, tab_context=full_tab)
-
-                # Log to AI Analytics
-                try:
-                    from api.chat import log_ai_request_to_db
-                    log_ai_request_to_db(req.user_id, req.session_id, req.message, fallback_text, latency_ms)
-                except Exception as e:
-                    print(f"[TabChat] Failed to log structured analytics: {e}")
-
+                fallback_text = append_trust_note(_structured_to_markdown_fallback(structured_result))
+                _persist_chat_turn(
+                    is_guest=ctx["is_guest"],
+                    session=session,
+                    session_id=req.session_id,
+                    user_id=req.user_id,
+                    full_tab=full_tab,
+                    user_message=req.message,
+                    response_text=fallback_text,
+                    user_prompt=req.message,
+                    latency_ms=latency_ms or 0,
+                    structured_result=structured_result,
+                )
                 return {
                     "response": fallback_text,
                     "structured": structured_result,
-                    "session_count": len(chat_store.get_history(req.session_id)),
+                    "session_count": len(history) + 2,
                     "prediction_requests_used": prediction_count,
                 }
 
-        # ── Standard Markdown Prose Pipeline (existing behavior) ──
-        # Use Prashna/Partial initial prompt ONLY for overview tab initial reading
-        if mode == "prashna" and req.tab == "overview" and is_initial:
-            from services.prompts.prashna import get_prashna_prompt
-            from services.astrology.prashna_engine import format_prashna_context
-            system_prompt = get_prashna_prompt("prashna")
-            user_prompt = format_prashna_context(chart_data, profile)
-        elif mode == "partial" and req.tab == "overview" and is_initial:
-            from services.prompts.prashna import get_prashna_prompt
-            from services.astrology.partial_horoscope_engine import format_partial_horoscope_context
-            system_prompt = get_prashna_prompt("partial")
-            user_prompt = format_partial_horoscope_context(chart_data, profile)
-        else:
-            # Get domain-specific system prompt
-            system_prompt = get_tab_system_prompt(req.tab, is_initial=is_initial, sub_tab=req.sub_tab)
-
-            # Build domain-specific user context
-            passages = None
-            if req.tab == "spiritual":
-                passages = rag_pipeline.search_wisdom(req.message, top_k=2)
-
-            user_prompt = build_tab_context(
-                tab=req.tab,
-                query=req.message,
-                chart_data=chart_data,
-                profile=profile,
-                birth_details=birth_details,
-                session=session,
-                history=history,
-                computed=computed,
-                passages=passages,
-                relationship_type=req.relationship_type,
-                sub_tab=req.sub_tab,
-                matching_result=chart_data.get("matching") if isinstance(chart_data, dict) and chart_data.get("mode") == "matching" else None,
-            )
-
-        # Invoke LLM
         client = LLMFactory.get_client()
+        if hasattr(client, "prefer_fast") and not is_initial:
+            client.prefer_fast = True
         api_key = session.get("key")
         if api_key:
             client.api_key = api_key
 
         from utils.trust_note import append_trust_note
-
-        target_tokens = 4000
-        import time
+        prev_history_len = len(history)
+        target_tokens = 1100 if not is_initial else 4000
         start_time = time.time()
-        response_text = client.generate(system_prompt, user_prompt, max_tokens=target_tokens)
+        response_text = client.generate(ctx["system_prompt"], ctx["user_prompt"], max_tokens=target_tokens)
         latency_ms = int((time.time() - start_time) * 1000)
         response_text = append_trust_note(response_text)
 
-        # Log to AI Analytics (authenticated users)
-        if not is_guest:
-            try:
-                from api.chat import log_ai_request_to_db
-                log_ai_request_to_db(req.user_id, req.session_id, user_prompt, response_text, latency_ms)
-            except Exception as e:
-                print(f"[TabChat] Failed to log prose analytics: {e}")
-
-        # Save chat turn to session history with full_tab key (only if not an error response)
         from api.prediction_history import is_error_message
-        if not is_error_message(response_text):
-            if is_guest:
-                guest_history = session.setdefault("guest_chat_history", [])
-                guest_history.append({"role": "user", "content": req.message, "metadata": {"tab": full_tab}})
-                guest_history.append({"role": "assistant", "content": response_text, "metadata": {"tab": full_tab}})
-                session_count = len(guest_history)
-            else:
-                chat_store.add_message(req.session_id, req.user_id, "user", req.message, metadata={"tab": full_tab}, tab_context=full_tab)
-                chat_store.add_message(req.session_id, req.user_id, "assistant", response_text, latency_ms=latency_ms, metadata={"tab": full_tab}, tab_context=full_tab)
-                session_count = len(chat_store.get_history(req.session_id))
-        else:
-            print(f"[TabChat] Skipping chat persistence for failed error response: {response_text[:100]}")
-            session_count = len(session.get("guest_chat_history", [])) if is_guest else len(chat_store.get_history(req.session_id))
+        _persist_chat_turn(
+            is_guest=ctx["is_guest"],
+            session=session,
+            session_id=req.session_id,
+            user_id=req.user_id,
+            full_tab=full_tab,
+            user_message=req.message,
+            response_text=response_text,
+            user_prompt=ctx["user_prompt"],
+            latency_ms=latency_ms,
+        )
+        session_count = (
+            prev_history_len
+            if is_error_message(response_text)
+            else (len(history) if ctx["is_guest"] else prev_history_len + 2)
+        )
 
         return {
             "response": response_text,
@@ -326,6 +373,121 @@ def handle_tab_chat(req: TabChatRequest, current_user: Optional[dict] = Depends(
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/tab-chat/stream")
+def handle_tab_chat_stream(req: TabChatRequest, current_user: Optional[dict] = Depends(get_current_user)):
+    """Stream interactive chat tokens via Server-Sent Events (SSE) for low-latency ChatGPT-style typing."""
+    try:
+        ctx = _prepare_tab_chat_context(req, current_user)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+    def event_stream():
+        try:
+            early = ctx.get("early_response")
+            if early is not None:
+                text = str(early.get("response") or "")
+                if text:
+                    yield _sse_event("token", {"text": text})
+                yield _sse_event("done", early)
+                return
+
+            is_initial = ctx["is_initial"]
+            full_tab = ctx["full_tab"]
+            session = ctx["session"]
+            history = ctx["history"]
+            prev_history_len = len(history)
+            prediction_count = ctx["prediction_count"]
+
+            client = LLMFactory.get_client()
+            if hasattr(client, "prefer_fast"):
+                client.prefer_fast = True
+            api_key = session.get("key")
+            if api_key:
+                client.api_key = api_key
+
+            from utils.trust_note import append_trust_note
+            target_tokens = 1100 if not is_initial else 2800
+            start_time = time.time()
+            parts = []
+
+            if hasattr(client, "stream_generate"):
+                for chunk in client.stream_generate(
+                    ctx["system_prompt"],
+                    ctx["user_prompt"],
+                    max_tokens=target_tokens,
+                    fast_chat=True,
+                ):
+                    if chunk:
+                        parts.append(chunk)
+                        yield _sse_event("token", {"text": chunk})
+            else:
+                generated = client.generate(ctx["system_prompt"], ctx["user_prompt"], max_tokens=target_tokens)
+                if generated:
+                    parts.append(generated)
+                    yield _sse_event("token", {"text": generated})
+
+            accumulated = "".join(parts)
+            final_text = append_trust_note(accumulated)
+            if len(final_text) > len(accumulated):
+                trailing = final_text[len(accumulated):]
+                yield _sse_event("token", {"text": trailing})
+
+            latency_ms = int((time.time() - start_time) * 1000)
+
+            if ctx["is_guest"]:
+                _persist_chat_turn(
+                    is_guest=True,
+                    session=session,
+                    session_id=req.session_id,
+                    user_id=req.user_id,
+                    full_tab=full_tab,
+                    user_message=req.message,
+                    response_text=final_text,
+                    user_prompt=ctx["user_prompt"],
+                    latency_ms=latency_ms,
+                )
+            else:
+                # Write analytics & Postgres rows asynchronously so the stream completes with zero DB wait
+                threading.Thread(
+                    target=_persist_chat_turn,
+                    kwargs={
+                        "is_guest": False,
+                        "session": session,
+                        "session_id": req.session_id,
+                        "user_id": req.user_id,
+                        "full_tab": full_tab,
+                        "user_message": req.message,
+                        "response_text": final_text,
+                        "user_prompt": ctx["user_prompt"],
+                        "latency_ms": latency_ms,
+                    },
+                    daemon=True,
+                ).start()
+
+            yield _sse_event(
+                "done",
+                {
+                    "response": final_text,
+                    "session_count": len(history) if ctx["is_guest"] else prev_history_len + 2,
+                    "prediction_requests_used": prediction_count,
+                },
+            )
+        except Exception as stream_err:
+            yield _sse_event("error", {"detail": str(stream_err)})
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 def _structured_to_markdown_fallback(structured: dict) -> str:

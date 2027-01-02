@@ -69,6 +69,42 @@ class AnthropicClient:
                 raise e
             print(f"[AnthropicClient] Generation error: {e}. Using offline fallback.")
             return self._offline_vedic_interpretation(user_prompt)
+
+    def stream_generate(self, system_prompt: str, user_prompt: str, max_tokens: int = 4000, model: str = None, raise_on_error: bool = False, **kwargs):
+        """Stream Claude tokens incrementally, falling back cleanly if unavailable."""
+        if not self.api_key or not self.client:
+            if raise_on_error:
+                raise ValueError("Claude API key or client is not initialized.")
+            yield self._offline_vedic_interpretation(user_prompt)
+            return
+
+        model_name = model or os.environ.get("CLAUDE_MODEL") or "claude-sonnet-4-6"
+        yielded_any = False
+        try:
+            with self.client.messages.stream(
+                model=model_name,
+                max_tokens=max_tokens,
+                system=[
+                    {
+                        "type": "text",
+                        "text": system_prompt,
+                        "cache_control": {"type": "ephemeral"},
+                    }
+                ],
+                messages=[{"role": "user", "content": user_prompt}],
+            ) as stream:
+                for text in stream.text_stream:
+                    if text:
+                        yielded_any = True
+                        yield text
+            return
+        except Exception as e:
+            if yielded_any:
+                return
+            if raise_on_error:
+                raise e
+            print(f"[AnthropicClient] Stream error: {e}. Using offline fallback.")
+            yield self._offline_vedic_interpretation(user_prompt)
             
     def _offline_vedic_interpretation(self, user_prompt: str) -> str:
         """Offline smart fallback generator in case API key is missing or calls fail."""

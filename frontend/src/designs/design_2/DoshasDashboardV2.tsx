@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { authenticatedFetch } from '../../utils/apiClient'
+import { streamTabChatMessage, upsertStreamingAssistantMessage } from '../../utils/streamTabChat'
 import TabChat, { type Message } from '../../components/dashboard/TabChat'
 import type { DoshaItem } from '../../components/dashboard/DoshaDashboard'
 
@@ -74,14 +75,14 @@ export default function DoshasDashboardV2({
       content: text,
       text,
     }
+    const streamId = `stream_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
     const updatedMessages = [...messages, userMsg]
     setMessages(updatedMessages)
     setLoadingChat(true)
     try {
-      const res = await authenticatedFetch(`${apiBaseUrl}/api/tab-chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await streamTabChatMessage({
+        apiBaseUrl,
+        body: {
           session_id: sessionId,
           user_id: userId,
           message: text,
@@ -89,32 +90,23 @@ export default function DoshasDashboardV2({
           is_initial: false,
           birth_details: birthData,
           chart_data: chartData,
-        }),
+        },
+        onProgress: (revealedText) => {
+          setMessages((prev) => upsertStreamingAssistantMessage(prev, streamId, revealedText, true))
+        },
       })
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}))
-        throw new Error(errData.detail || 'Failed to send message')
-      }
-      const data = await res.json()
       const assistantMsg: Message = {
-        id: Math.random().toString(),
+        id: streamId,
         sender: 'assistant',
         role: 'assistant',
         content: data.response,
         text: data.response,
+        isStreaming: false,
       }
       setMessages([...updatedMessages, assistantMsg])
     } catch (err: any) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: Math.random().toString(),
-          sender: 'assistant',
-          role: 'assistant',
-          content: err.message || '🙏 Encountered an error answering your Dosha question.',
-          text: err.message || '🙏 Encountered an error answering your Dosha question.',
-        },
-      ])
+      const errText = err.message || '🙏 Encountered an error answering your Dosha question.'
+      setMessages((prev) => upsertStreamingAssistantMessage(prev, streamId, errText, false))
     } finally {
       setLoadingChat(false)
     }

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import KnowYour2027Experience from '../year2027/KnowYour2027Experience'
 import { authenticatedFetch } from '../../utils/apiClient'
+import { streamTabChatMessage, upsertStreamingAssistantMessage } from '../../utils/streamTabChat'
 import type { TabType } from './TabNavigation'
 import { ALL_TABS } from './TabNavigation'
 import SummaryCards from './SummaryCards'
@@ -237,16 +238,15 @@ export default function TabPanel({
       content: text,
       text: text,
     }
-
+    const streamId = `stream_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
     const updatedMessages = [...messages, userMsg]
     setMessages(updatedMessages)
     setLoadingChat(true)
 
     try {
-      const res = await authenticatedFetch(`${apiBaseUrl}/api/tab-chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await streamTabChatMessage({
+        apiBaseUrl,
+        body: {
           session_id: sessionId,
           user_id: userId,
           message: text,
@@ -256,29 +256,27 @@ export default function TabPanel({
           sub_tab: careerSubTab,
           birth_details: birthData,
           chart_data: chartData,
-        }),
+        },
+        onProgress: (revealedText) => {
+          setMessages((prev) => upsertStreamingAssistantMessage(prev, streamId, revealedText, true))
+        },
       })
-
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}))
-        throw new Error(errData.detail || 'Failed to send message')
-      }
-      const data = await res.json()
 
       // Update AuthContext if predictionRequestsUsed count was returned
       if (data.prediction_requests_used !== undefined && updatePredictionCount) {
         updatePredictionCount(data.prediction_requests_used)
       }
 
-      const assistantMsg: Message = {
-        id: Math.random().toString(),
+      const finalMsg: Message = {
+        id: streamId,
         sender: 'assistant',
         role: 'assistant',
         content: data.response,
         text: data.response,
+        isStreaming: false,
       }
 
-      const finalMessages = [...updatedMessages, assistantMsg]
+      const finalMessages = [...updatedMessages, finalMsg]
       setMessages(finalMessages)
 
       if (onUpdateCacheByKey) {
@@ -286,14 +284,8 @@ export default function TabPanel({
       }
     } catch (err: any) {
       console.error('Chat error:', err)
-      const errorMsg: Message = {
-        id: Math.random().toString(),
-        sender: 'assistant',
-        role: 'assistant',
-        content: err.message || '🙏 I encountered an error while analyzing your question. Please try again.',
-        text: err.message || '🙏 I encountered an error while analyzing your question. Please try again.',
-      }
-      setMessages((prev) => [...prev, errorMsg])
+      const errText = err.message || '🙏 I encountered an error while analyzing your question. Please try again.'
+      setMessages((prev) => upsertStreamingAssistantMessage(prev, streamId, errText, false))
     } finally {
       setLoadingChat(false)
     }

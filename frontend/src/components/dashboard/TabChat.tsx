@@ -21,6 +21,7 @@ export interface Message {
   role?: 'user' | 'assistant'
   text?: string
   content?: string
+  isStreaming?: boolean
 }
 
 interface TabChatProps {
@@ -219,14 +220,15 @@ export default function TabChat({
 
   const activeTabName = tabName || (tab.charAt(0).toUpperCase() + tab.slice(1))
 
+  const hasStreamingMessage = messages.some((m) => m.isStreaming)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (isBentoDesign(activeDesign)) return
     if (messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' })
+      messagesEndRef.current.scrollIntoView({ behavior: hasStreamingMessage ? 'auto' : 'smooth' })
     }
-  }, [messages, loading, activeDesign])
+  }, [messages, loading, activeDesign, hasStreamingMessage])
 
   if (isBentoDesign(activeDesign)) {
     return (
@@ -331,21 +333,29 @@ export default function TabChat({
             const prevUserMsg = !isUser && idx > 0 ? (messages[idx - 1]?.text || messages[idx - 1]?.content || '') : ''
 
             return !isUser ? (
-              <AssistantMessage key={idx} icon="auto_awesome">
+              <AssistantMessage key={msg.id || idx} icon="auto_awesome">
                 <div className="font-body text-sm leading-relaxed text-on-surface markdown-container">
                   <ReactMarkdown>{textContent}</ReactMarkdown>
+                  {msg.isStreaming && (
+                    <span
+                      aria-hidden="true"
+                      className="inline-block w-2 h-4 ml-1 align-middle rounded-xs bg-primary animate-pulse"
+                    />
+                  )}
                 </div>
-                <PredictionFeedbackCard
-                  tab={tab || 'general'}
-                  userPrompt={prevUserMsg}
-                  aiResponse={textContent}
-                  birthData={birthData}
-                  userId={userId}
-                  sessionId={sessionId}
-                />
+                {!msg.isStreaming && (
+                  <PredictionFeedbackCard
+                    tab={tab || 'general'}
+                    userPrompt={prevUserMsg}
+                    aiResponse={textContent}
+                    birthData={birthData}
+                    userId={userId}
+                    sessionId={sessionId}
+                  />
+                )}
               </AssistantMessage>
             ) : (
-              <div key={idx} className="flex justify-end animate-fade-in-up">
+              <div key={msg.id || idx} className="flex justify-end animate-fade-in-up">
                 <div className="max-w-[90%] sm:max-w-[85%] bg-primary-fixed border border-primary/20 text-on-primary-fixed rounded-2xl rounded-tr-none px-3 sm:px-4 py-2.5 sm:py-3 text-sm leading-relaxed shadow-xs font-medium break-words">
                   {textContent}
                 </div>
@@ -353,12 +363,12 @@ export default function TabChat({
             )
           })}
 
-          {loading && (
-            <div className="flex gap-3 items-center pl-4 py-3 opacity-70">
+          {loading && !hasStreamingMessage && (
+            <div className="flex gap-2.5 items-center pl-4 py-3 opacity-85">
               <div className="w-2 h-2 bg-primary rounded-full animate-bounce" />
-              <div className="w-2 h-2 bg-primary rounded-full animate-bounce delay-100" />
-              <div className="w-2 h-2 bg-primary rounded-full animate-bounce delay-200" />
-              <span className="text-xs text-on-surface-variant italic ml-1">Consulting Jyotish charts...</span>
+              <div className="w-2 h-2 bg-primary rounded-full animate-bounce [animation-delay:150ms]" />
+              <div className="w-2 h-2 bg-primary rounded-full animate-bounce [animation-delay:300ms]" />
+              <span className="text-xs font-semibold text-on-surface-variant ml-1">Thinking...</span>
             </div>
           )}
           
@@ -368,11 +378,11 @@ export default function TabChat({
 
       {/* Loading state when list is empty */}
       {messages.length === 0 && loading && (
-        <div className="flex gap-3 items-center pl-4 py-3 opacity-70 mb-6">
+        <div className="flex gap-2.5 items-center pl-4 py-3 opacity-85 mb-6">
           <div className="w-2 h-2 bg-primary rounded-full animate-bounce" />
-          <div className="w-2 h-2 bg-primary rounded-full animate-bounce delay-100" />
-          <div className="w-2 h-2 bg-primary rounded-full animate-bounce delay-200" />
-          <span className="text-xs text-on-surface-variant italic ml-1">Consulting Jyotish charts...</span>
+          <div className="w-2 h-2 bg-primary rounded-full animate-bounce [animation-delay:150ms]" />
+          <div className="w-2 h-2 bg-primary rounded-full animate-bounce [animation-delay:300ms]" />
+          <span className="text-xs font-semibold text-on-surface-variant ml-1">Thinking...</span>
         </div>
       )}
 

@@ -96,6 +96,66 @@ class GuestAccessTests(unittest.TestCase):
             self.assertEqual(res_limit.status_code, 403)
             self.assertIn("guest predictions", res_limit.json()["detail"].lower())
 
+    def test_tab_chat_stream_emits_token_and_done_sse_events(self):
+        sid = "guest_stream_session_456"
+        sess = session_store.get_session(sid)
+        sess.clear()
+        sess["chart_data"] = {
+            "mode": "exact",
+            "ascendant_sign": "Aries",
+            "moon_sign": "Taurus",
+            "planets": {
+                "sun": {"sign": "Leo", "degree": 12.0, "house": 5, "nakshatra": "Magha", "pada": 1},
+                "moon": {"sign": "Taurus", "degree": 5.0, "house": 2, "nakshatra": "Krittika", "pada": 3},
+            },
+            "houses": {},
+        }
+        sess["profile"] = {
+            "name": "Stream Seeker",
+            "date_of_birth": "1995-05-10",
+            "time_of_birth": "10:00",
+        }
+
+        class FakeStreamClient:
+            def __init__(self):
+                self.prefer_fast = False
+
+            def stream_generate(self, system_prompt, user_prompt, max_tokens=1100, fast_chat=True):
+                self.last_fast = fast_chat
+                for tok in ["Your ", "career ", "enters ", "a growth phase."]:
+                    yield tok
+
+        fake_client = FakeStreamClient()
+        with patch("api.tab_chat.LLMFactory.get_client", return_value=fake_client):
+            res = self.client.post(
+                "/api/tab-chat/stream",
+                json={
+                    "session_id": sid,
+                    "tab": "career",
+                    "message": "When is my next promotion?",
+                    "is_initial": False,
+                },
+            )
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("text/event-stream", res.headers.get("content-type", ""))
+        self.assertIn("event: token", res.text)
+        self.assertIn("Your ", res.text)
+        self.assertIn("event: done", res.text)
+        self.assertIn("Your career enters a growth phase.", res.text)
+        self.assertTrue(fake_client.last_fast)
+        self.assertEqual(len(sess.get("guest_chat_history", [])), 2)
+
+    def test_hybrid_client_stream_prefers_fast_groq_before_claude(self):
+        from services.llm.factory import HybridClient
+
+        client = HybridClient(prefer_fast=True)
+        with patch.object(client.groq_client, "_get_all_keys", return_value=["gsk_test_key"]), \
+             patch.object(client.groq_client, "stream_generate", return_value=iter(["Fast ", "Groq ", "reply"])) as mock_groq_stream, \
+             patch.object(client.claude_client, "stream_generate", side_effect=AssertionError("Claude should not be called first")):
+            chunks = list(client.stream_generate("sys", "user", max_tokens=600, fast_chat=True))
+            self.assertEqual("".join(chunks), "Fast Groq reply")
+            mock_groq_stream.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

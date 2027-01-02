@@ -27,6 +27,7 @@ def resolve_chart_data(
     user_id: Optional[str] = None,
     req_birth_details: Optional[Dict[str, Any]] = None,
     req_chart_data: Optional[Dict[str, Any]] = None,
+    persist: bool = True,
 ) -> tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
     """
     Attempts multi-tiered retrieval and recalculation of chart_data and birth_details.
@@ -134,16 +135,19 @@ def resolve_chart_data(
             if birth_details:
                 user_sess["profile"] = birth_details
 
-        # Persist to disk if user_id and birth_details exist
-        if user_id and birth_details:
-            try:
-                profile_store.save_profile(
-                    user_id=user_id,
-                    birth_details=birth_details,
-                    natal_chart={"natal": chart_data},
-                    chart_response={"ascendant_sign": chart_data.get("metadata", {}).get("ascendant_sign", "")}
-                )
-            except Exception as e:
-                print(f"[ChartResolver] Failed to persist profile: {e}")
+        # Persist only for non-guest authenticated users when explicitly requested & not already persisted
+        if persist and user_id and not str(user_id).startswith("guest_") and birth_details:
+            user_sess = session_store.get_session(user_id)
+            if not user_sess.get("profile_persisted"):
+                try:
+                    profile_store.save_profile(
+                        user_id=user_id,
+                        birth_details=birth_details,
+                        natal_chart={"natal": chart_data},
+                        chart_response={"ascendant_sign": chart_data.get("metadata", {}).get("ascendant_sign", "")}
+                    )
+                    user_sess["profile_persisted"] = True
+                except Exception as e:
+                    print(f"[ChartResolver] Failed to persist profile: {e}")
 
     return chart_data, birth_details

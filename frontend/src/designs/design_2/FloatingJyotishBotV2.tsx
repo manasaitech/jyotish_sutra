@@ -172,11 +172,13 @@ export default function FloatingJyotishBotV2({
     return () => window.clearTimeout(timer)
   }, [showPromptBubble])
 
+  const hasStreamingMessage = messages.some((m) => m.isStreaming)
+
   useEffect(() => {
     if (isOpen && messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' })
+      messagesEndRef.current.scrollIntoView({ behavior: hasStreamingMessage ? 'auto' : 'smooth' })
     }
-  }, [messages, loading, isOpen])
+  }, [messages, loading, isOpen, hasStreamingMessage])
 
   const getSuggestions = () => {
     const lowerName = (tabName || '').toLowerCase()
@@ -544,7 +546,7 @@ export default function FloatingJyotishBotV2({
                       ? messages[idx - 1]?.text || messages[idx - 1]?.content || ''
                       : ''
                   return isUser ? (
-                    <div key={idx} className="flex justify-end">
+                    <div key={msg.id || idx} className="flex justify-end">
                       <div
                         className="max-w-[85%] px-4 py-2.5 rounded-3xl rounded-tr-sm text-sm font-medium"
                         style={{
@@ -557,7 +559,7 @@ export default function FloatingJyotishBotV2({
                     </div>
                   ) : (
                     <div
-                      key={idx}
+                      key={msg.id || idx}
                       className="p-3.5 rounded-3xl border text-sm d2-markdown space-y-2"
                       style={{
                         backgroundColor: 'var(--d2-bg-card)',
@@ -566,21 +568,41 @@ export default function FloatingJyotishBotV2({
                       }}
                     >
                       <ReactMarkdown>{content}</ReactMarkdown>
-                      <PredictionFeedbackCard
-                        tab={tab}
-                        userPrompt={prevUserMsg}
-                        aiResponse={content}
-                        birthData={birthData}
-                        userId={userId}
-                        sessionId={sessionId}
-                      />
+                      {msg.isStreaming ? (
+                        <span
+                          aria-hidden="true"
+                          className="inline-block w-2 h-4 ml-0.5 align-middle rounded-xs animate-pulse"
+                          style={{ backgroundColor: 'var(--d2-primary)' }}
+                        />
+                      ) : (
+                        <PredictionFeedbackCard
+                          tab={tab}
+                          userPrompt={prevUserMsg}
+                          aiResponse={content}
+                          birthData={birthData}
+                          userId={userId}
+                          sessionId={sessionId}
+                        />
+                      )}
                     </div>
                   )
                 })
               )}
-              {loading && (
-                <div className="text-sm font-medium" style={{ color: 'var(--d2-text-secondary)' }}>
-                  Consulting your Vedic chart...
+              {loading && !hasStreamingMessage && (
+                <div
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl border self-start text-sm font-semibold"
+                  style={{
+                    backgroundColor: 'var(--d2-bg-card)',
+                    borderColor: 'var(--d2-border)',
+                    color: 'var(--d2-text-secondary)',
+                  }}
+                >
+                  <span className="inline-flex items-center gap-1" aria-hidden="true">
+                    <span className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: 'var(--d2-primary)' }} />
+                    <span className="w-1.5 h-1.5 rounded-full animate-bounce [animation-delay:150ms]" style={{ backgroundColor: 'var(--d2-primary)' }} />
+                    <span className="w-1.5 h-1.5 rounded-full animate-bounce [animation-delay:300ms]" style={{ backgroundColor: 'var(--d2-primary)' }} />
+                  </span>
+                  <span>Thinking...</span>
                 </div>
               )}
               <div ref={messagesEndRef} />
