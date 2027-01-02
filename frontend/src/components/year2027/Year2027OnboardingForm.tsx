@@ -38,11 +38,161 @@ const OFFLINE_FALLBACK_PLACES: PlaceSuggestion[] = [
   { display_name: 'New Delhi, Delhi, India', city: 'New Delhi', pincode: '110001', lat: 28.6139, lon: 77.2090, timezone_name: 'Asia/Kolkata', timezone_offset: 5.5 },
   { display_name: 'Mumbai, Maharashtra, India', city: 'Mumbai', pincode: '400001', lat: 19.0760, lon: 72.8777, timezone_name: 'Asia/Kolkata', timezone_offset: 5.5 },
   { display_name: 'Bengaluru, Karnataka, India', city: 'Bengaluru', pincode: '560001', lat: 12.9716, lon: 77.5946, timezone_name: 'Asia/Kolkata', timezone_offset: 5.5 },
+  { display_name: 'Hyderabad, Telangana, India', city: 'Hyderabad', pincode: '500001', lat: 17.3850, lon: 78.4867, timezone_name: 'Asia/Kolkata', timezone_offset: 5.5 },
+  { display_name: 'Chennai, Tamil Nadu, India', city: 'Chennai', pincode: '600001', lat: 13.0827, lon: 80.2707, timezone_name: 'Asia/Kolkata', timezone_offset: 5.5 },
+  { display_name: 'Kolkata, West Bengal, India', city: 'Kolkata', pincode: '700001', lat: 22.5726, lon: 88.3639, timezone_name: 'Asia/Kolkata', timezone_offset: 5.5 },
+  { display_name: 'Pune, Maharashtra, India', city: 'Pune', pincode: '411001', lat: 18.5204, lon: 73.8567, timezone_name: 'Asia/Kolkata', timezone_offset: 5.5 },
   { display_name: 'Jaipur, Rajasthan, India', city: 'Jaipur', pincode: '302001', lat: 26.9124, lon: 75.7873, timezone_name: 'Asia/Kolkata', timezone_offset: 5.5 },
   { display_name: 'Lucknow, Uttar Pradesh, India', city: 'Lucknow', pincode: '226001', lat: 26.8467, lon: 80.9462, timezone_name: 'Asia/Kolkata', timezone_offset: 5.5 },
-  { display_name: 'Hyderabad, Telangana, India', city: 'Hyderabad', pincode: '500001', lat: 17.3850, lon: 78.4867, timezone_name: 'Asia/Kolkata', timezone_offset: 5.5 },
-  { display_name: 'Pune, Maharashtra, India', city: 'Pune', pincode: '411001', lat: 18.5204, lon: 73.8567, timezone_name: 'Asia/Kolkata', timezone_offset: 5.5 },
+  { display_name: 'Ahmedabad, Gujarat, India', city: 'Ahmedabad', pincode: '380001', lat: 23.0225, lon: 72.5714, timezone_name: 'Asia/Kolkata', timezone_offset: 5.5 },
+  { display_name: 'Varanasi, Uttar Pradesh, India', city: 'Varanasi', pincode: '221001', lat: 25.3176, lon: 82.9739, timezone_name: 'Asia/Kolkata', timezone_offset: 5.5 },
+  { display_name: 'Patna, Bihar, India', city: 'Patna', pincode: '800001', lat: 25.5941, lon: 85.1376, timezone_name: 'Asia/Kolkata', timezone_offset: 5.5 },
+  { display_name: 'Indore, Madhya Pradesh, India', city: 'Indore', pincode: '452001', lat: 22.7196, lon: 75.8577, timezone_name: 'Asia/Kolkata', timezone_offset: 5.5 },
+  { display_name: 'Bhopal, Madhya Pradesh, India', city: 'Bhopal', pincode: '462001', lat: 23.2599, lon: 77.4126, timezone_name: 'Asia/Kolkata', timezone_offset: 5.5 },
 ]
+
+function getTimezoneOffsetFromName(tzName: string, lon: number, isIndia: boolean): number {
+  if (isIndia || tzName === 'Asia/Kolkata' || tzName === 'Asia/Calcutta') {
+    return 5.5
+  }
+  if (tzName && tzName !== 'UTC') {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: tzName,
+        timeZoneName: 'shortOffset',
+      }).formatToParts(new Date('2027-01-01T12:00:00Z'))
+      const tzPart = parts.find((p) => p.type === 'timeZoneName')?.value || ''
+      const m = tzPart.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/)
+      if (m) {
+        const sign = m[1] === '-' ? -1 : 1
+        const hrs = parseInt(m[2], 10)
+        const mins = m[3] ? parseInt(m[3], 10) : 0
+        return sign * (hrs + mins / 60)
+      }
+    } catch {
+      // Fallback to longitude approximation
+    }
+  }
+  return Math.round((lon / 15) * 2) / 2
+}
+
+function matchLocalPlaces(rawQuery: string): PlaceSuggestion[] {
+  const term = rawQuery.trim().toLowerCase()
+  if (term.length < 2) return []
+  const exact: PlaceSuggestion[] = []
+  const prefix: PlaceSuggestion[] = []
+  const sub: PlaceSuggestion[] = []
+
+  for (const p of OFFLINE_FALLBACK_PLACES) {
+    const cityL = p.city.toLowerCase()
+    const dispL = p.display_name.toLowerCase()
+    const pinL = p.pincode.toLowerCase()
+    if (cityL === term || pinL === term) {
+      exact.push(p)
+    } else if (cityL.startsWith(term) || dispL.startsWith(term) || pinL.startsWith(term)) {
+      prefix.push(p)
+    } else if (dispL.includes(term) || pinL.includes(term)) {
+      sub.push(p)
+    }
+  }
+  return [...exact, ...prefix, ...sub].slice(0, 6)
+}
+
+async function fetchWithTimeout(
+  url: string,
+  timeoutMs: number,
+  parentSignal?: AbortSignal
+): Promise<Response> {
+  const controller = new AbortController()
+  const onParentAbort = () => controller.abort()
+  if (parentSignal) {
+    if (parentSignal.aborted) {
+      controller.abort()
+    } else {
+      parentSignal.addEventListener('abort', onParentAbort, { once: true })
+    }
+  }
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, { signal: controller.signal })
+  } finally {
+    window.clearTimeout(timer)
+    parentSignal?.removeEventListener('abort', onParentAbort)
+  }
+}
+
+async function queryOpenMeteoDirect(
+  rawQuery: string,
+  timeoutMs: number,
+  signal?: AbortSignal
+): Promise<PlaceSuggestion[]> {
+  const parts = rawQuery.split(',').map((s) => s.trim()).filter(Boolean)
+  const cityTerm = parts[0] || rawQuery.trim()
+  const hint = parts.slice(1).join(' ').toLowerCase()
+  if (!cityTerm) return []
+
+  const omRes = await fetchWithTimeout(
+    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityTerm)}&count=8&language=en&format=json`,
+    timeoutMs,
+    signal
+  )
+  if (!omRes.ok) return []
+  const omData = await omRes.json()
+  if (!Array.isArray(omData?.results) || omData.results.length === 0) return []
+
+  const mapped: PlaceSuggestion[] = omData.results.map((r: any) => {
+    const dispParts = [r.name, r.admin1, r.country].filter(Boolean)
+    const lon = Number(r.longitude)
+    const isIndia = r.country_code === 'IN' || r.country === 'India'
+    const tzName = String(r.timezone || (isIndia ? 'Asia/Kolkata' : 'UTC'))
+    return {
+      display_name: Array.from(new Set(dispParts)).join(', '),
+      city: String(r.name || cityTerm),
+      pincode: Array.isArray(r.postcodes) && r.postcodes[0] ? String(r.postcodes[0]) : '',
+      lat: Number(r.latitude),
+      lon,
+      timezone_name: tzName,
+      timezone_offset: getTimezoneOffsetFromName(tzName, lon, isIndia),
+    }
+  })
+
+  if (hint) {
+    const hinted = mapped.filter((m) => m.display_name.toLowerCase().includes(hint))
+    if (hinted.length > 0) return hinted.slice(0, 6)
+  }
+  return mapped.slice(0, 6)
+}
+
+async function queryNominatimDirect(
+  rawQuery: string,
+  timeoutMs: number,
+  signal?: AbortSignal
+): Promise<PlaceSuggestion[]> {
+  const nomRes = await fetchWithTimeout(
+    `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(rawQuery)}&limit=5&addressdetails=1`,
+    timeoutMs,
+    signal
+  )
+  if (!nomRes.ok) return []
+  const nomData = await nomRes.json()
+  if (!Array.isArray(nomData) || nomData.length === 0) return []
+
+  return nomData.map((row: any) => {
+    const lat = Number(row.lat)
+    const lon = Number(row.lon)
+    const disp = String(row.display_name || rawQuery)
+    const isIndia = disp.toLowerCase().includes('india')
+    return {
+      display_name: disp,
+      city: disp.split(',')[0].trim(),
+      pincode: row?.address?.postcode ? String(row.address.postcode) : '',
+      lat,
+      lon,
+      timezone_name: isIndia ? 'Asia/Kolkata' : 'UTC',
+      timezone_offset: getTimezoneOffsetFromName(isIndia ? 'Asia/Kolkata' : 'UTC', lon, isIndia),
+    }
+  })
+}
 
 const FOCUS_OPTIONS = [
   { id: 'all', icon: 'auto_awesome', en: 'Full 2027', hinglish: 'Poora 2027' },
@@ -177,117 +327,183 @@ export default function Year2027OnboardingForm({
     return () => document.removeEventListener('mousedown', onDocClick)
   }, [])
 
-  const fetchPlaceSuggestions = async (rawQuery: string): Promise<PlaceSuggestion[]> => {
-    const q = rawQuery.trim()
-    if (q.length < 2) return []
+  const placeCacheRef = useRef<Map<string, PlaceSuggestion[]>>(new Map())
+  const activePlaceAbortRef = useRef<AbortController | null>(null)
+  const placeReqSeqRef = useRef<number>(0)
 
-    // 1) Primary: backend places endpoint (curated + Open-Meteo + pincode + Nominatim)
+  const cachePlaceResults = (normQuery: string, items: PlaceSuggestion[]) => {
+    if (items.length === 0) return
+    if (placeCacheRef.current.size >= 120) {
+      placeCacheRef.current.clear()
+    }
+    placeCacheRef.current.set(normQuery, items)
+  }
+
+  const fetchBackendPlaces = async (
+    q: string,
+    timeoutMs: number,
+    signal?: AbortSignal
+  ): Promise<PlaceSuggestion[]> => {
     try {
-      const res = await fetch(`${apiBaseUrl}/api/year-2027/places?q=${encodeURIComponent(q)}`)
+      const res = await fetchWithTimeout(
+        `${apiBaseUrl}/api/year-2027/places?q=${encodeURIComponent(q)}`,
+        timeoutMs,
+        signal
+      )
       if (res.ok) {
         const data = await res.json()
-        if (Array.isArray(data.results) && data.results.length > 0) {
+        if (Array.isArray(data?.results) && data.results.length > 0) {
           return data.results
         }
       }
     } catch {
-      // Fall through cleanly to direct browser geocoders
+      // Ignore abort/timeout cleanly
+    }
+    return []
+  }
+
+  const fetchPlaceSuggestions = async (
+    rawQuery: string,
+    signal?: AbortSignal
+  ): Promise<PlaceSuggestion[]> => {
+    const q = rawQuery.trim()
+    if (q.length < 2 || signal?.aborted) return []
+
+    const normQ = q.toLowerCase()
+    const cached = placeCacheRef.current.get(normQ)
+    if (cached && cached.length > 0) return cached
+
+    const isPincode = /^\d{6}$/.test(q)
+    if (isPincode) {
+      const pinMatches = await fetchBackendPlaces(q, 2800, signal)
+      if (pinMatches.length > 0) {
+        cachePlaceResults(normQ, pinMatches)
+        return pinMatches
+      }
+      return matchLocalPlaces(q)
     }
 
-    // 2) Browser fallback #1: Open-Meteo Geocoding API (CORS-friendly, works even if backend is waking)
-    try {
-      const cityTerm = q.split(',')[0].trim() || q
-      const omRes = await fetch(
-        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityTerm)}&count=6&language=en&format=json`
-      )
-      if (omRes.ok) {
-        const omData = await omRes.json()
-        if (Array.isArray(omData?.results) && omData.results.length > 0) {
-          return omData.results.map((r: any) => {
-            const parts = [r.name, r.admin1, r.country].filter(Boolean)
-            const lon = Number(r.longitude)
-            const isIndia = r.country_code === 'IN' || r.country === 'India'
-            return {
-              display_name: Array.from(new Set(parts)).join(', '),
-              city: r.name,
-              pincode: Array.isArray(r.postcodes) && r.postcodes[0] ? String(r.postcodes[0]) : '',
-              lat: Number(r.latitude),
-              lon,
-              timezone_name: r.timezone || (isIndia ? 'Asia/Kolkata' : 'UTC'),
-              timezone_offset: isIndia ? 5.5 : Math.round((lon / 15) * 2) / 2,
-            }
-          })
+    // Race fast direct browser Open-Meteo CDN + backend curated/places endpoint in parallel.
+    // Resolves immediately as soon as the first provider returns non-empty matches.
+    const fastWinner = await new Promise<PlaceSuggestion[]>((resolve) => {
+      let settled = false
+      let pending = 2
+
+      const handleCandidate = (items: PlaceSuggestion[]) => {
+        pending -= 1
+        if (!settled && items.length > 0) {
+          settled = true
+          resolve(items)
+          return
+        }
+        if (!settled && pending <= 0) {
+          settled = true
+          resolve([])
         }
       }
-    } catch {
-      // Fall through to Nominatim
+
+      queryOpenMeteoDirect(q, 2000, signal).then(handleCandidate).catch(() => handleCandidate([]))
+      fetchBackendPlaces(q, 2400, signal).then(handleCandidate).catch(() => handleCandidate([]))
+    })
+
+    if (signal?.aborted) return []
+    if (fastWinner.length > 0) {
+      cachePlaceResults(normQ, fastWinner)
+      return fastWinner
     }
 
-    // 3) Browser fallback #2: OpenStreetMap Nominatim directly from user's browser
+    const localMatches = matchLocalPlaces(q)
+    if (localMatches.length > 0) {
+      cachePlaceResults(normQ, localMatches)
+      return localMatches
+    }
+
+    // Final fallback: Nominatim direct with strict timeout
     try {
-      const nomRes = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=5`
-      )
-      if (nomRes.ok) {
-        const nomData = await nomRes.json()
-        if (Array.isArray(nomData) && nomData.length > 0) {
-          return nomData.map((row: any) => {
-            const lat = Number(row.lat)
-            const lon = Number(row.lon)
-            const disp = String(row.display_name || q)
-            const isIndia = disp.toLowerCase().includes('india')
-            return {
-              display_name: disp,
-              city: disp.split(',')[0].trim(),
-              pincode: '',
-              lat,
-              lon,
-              timezone_name: isIndia ? 'Asia/Kolkata' : 'UTC',
-              timezone_offset: isIndia ? 5.5 : Math.round((lon / 15) * 2) / 2,
-            }
-          })
-        }
+      const nomMatches = await queryNominatimDirect(q, 2200, signal)
+      if (nomMatches.length > 0) {
+        cachePlaceResults(normQ, nomMatches)
+        return nomMatches
       }
     } catch {
       // Ignore cleanly
     }
 
-    // 4) Offline curated subset match
-    const term = q.toLowerCase()
-    return OFFLINE_FALLBACK_PLACES.filter(
-      (p) => p.display_name.toLowerCase().includes(term) || p.pincode.toLowerCase().includes(term)
-    )
+    return []
   }
 
   useEffect(() => {
+    activePlaceAbortRef.current?.abort()
+
     if (skipNextPlaceFetchRef.current) {
       skipNextPlaceFetchRef.current = false
+      setLoadingPlaces(false)
       return
     }
+
     const q = placeQuery.trim()
     if (q.length < 2) {
       setSuggestions([])
       setShowSuggestions(false)
+      setLoadingPlaces(false)
       return
     }
 
-    let cancelled = false
+    const normQ = q.toLowerCase()
+    const cached = placeCacheRef.current.get(normQ)
+    if (cached && cached.length > 0) {
+      setSuggestions(cached)
+      setShowSuggestions(true)
+      setLoadingPlaces(false)
+      return
+    }
+
+    // Show instant curated local suggestions in <1ms if matched
+    const localMatches = matchLocalPlaces(q)
+    if (localMatches.length > 0) {
+      setSuggestions(localMatches)
+      setShowSuggestions(true)
+      const exactLocalHit = localMatches.some(
+        (p) => p.city.toLowerCase() === normQ || p.pincode === q
+      )
+      if (exactLocalHit) {
+        cachePlaceResults(normQ, localMatches)
+        setLoadingPlaces(false)
+        return
+      }
+    }
+
+    const controller = new AbortController()
+    activePlaceAbortRef.current = controller
+    const reqId = ++placeReqSeqRef.current
+
     const timer = window.setTimeout(async () => {
+      if (controller.signal.aborted || reqId !== placeReqSeqRef.current) return
       setLoadingPlaces(true)
       try {
-        const results = await fetchPlaceSuggestions(q)
-        if (!cancelled) {
-          setSuggestions(results)
-          setShowSuggestions(results.length > 0)
+        const results = await fetchPlaceSuggestions(q, controller.signal)
+        if (!controller.signal.aborted && reqId === placeReqSeqRef.current) {
+          if (results.length > 0) {
+            setSuggestions(results)
+            setShowSuggestions(true)
+          } else if (localMatches.length === 0) {
+            setSuggestions([])
+            setShowSuggestions(false)
+          }
         }
       } finally {
-        if (!cancelled) setLoadingPlaces(false)
+        if (reqId === placeReqSeqRef.current) {
+          setLoadingPlaces(false)
+        }
       }
-    }, 260)
+    }, 140)
 
     return () => {
-      cancelled = true
+      controller.abort()
       window.clearTimeout(timer)
+      if (reqId === placeReqSeqRef.current) {
+        setLoadingPlaces(false)
+      }
     }
   }, [placeQuery, apiBaseUrl])
 
@@ -363,16 +579,23 @@ export default function Year2027OnboardingForm({
       resolvedPlace.display_name.trim().toLowerCase() === cleanQuery.toLowerCase()
 
     if (!matchesSelected) {
-      if (suggestions.length > 0) {
+      const cachedHit = placeCacheRef.current.get(cleanQuery.toLowerCase())?.[0]
+      if (cachedHit) {
+        resolvedPlace = cachedHit
+      } else if (suggestions.length > 0) {
         resolvedPlace = suggestions[0]
       } else {
+        activePlaceAbortRef.current?.abort()
         setResolvingSubmitPlace(true)
+        const submitController = new AbortController()
+        const submitTimeout = window.setTimeout(() => submitController.abort(), 3200)
         try {
-          const liveMatches = await fetchPlaceSuggestions(cleanQuery)
+          const liveMatches = await fetchPlaceSuggestions(cleanQuery, submitController.signal)
           if (liveMatches.length > 0) {
             resolvedPlace = liveMatches[0]
           }
         } finally {
+          window.clearTimeout(submitTimeout)
           setResolvingSubmitPlace(false)
         }
       }
@@ -706,7 +929,10 @@ export default function Year2027OnboardingForm({
                   className="flex-1 py-2.5 bg-transparent text-sm sm:text-base font-semibold focus:outline-none"
                   style={{ color: inkColor }}
                 />
-                <span className="material-symbols-outlined text-lg shrink-0" style={{ color: primaryColor }}>
+                <span
+                  className={`material-symbols-outlined text-lg shrink-0 ${loadingPlaces ? 'animate-spin' : ''}`}
+                  style={{ color: primaryColor }}
+                >
                   {loadingPlaces ? 'progress_activity' : 'location_on'}
                 </span>
               </div>

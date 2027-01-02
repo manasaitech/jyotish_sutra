@@ -307,6 +307,49 @@ class Year2027ReconcileTests(unittest.TestCase):
             self.assertIsNone(err)
             self.assertIn("api.brevo.com", mock_post.call_args[0][0])
 
+    def test_year2027_places_curated_hit_skips_external_http_and_caches(self):
+        import api.year_2027 as year_2027_api
+
+        with year_2027_api._PLACE_CACHE_LOCK:
+            year_2027_api._PLACE_SEARCH_CACHE.clear()
+
+        # Curated exact city must return immediately with zero external requests
+        with patch("api.year_2027.requests.get", side_effect=AssertionError("External HTTP should not run")) as mock_get:
+            res = self.client.get("/api/year-2027/places?q=Jaipur")
+            self.assertEqual(res.status_code, 200)
+            results = res.json()["results"]
+            self.assertTrue(len(results) >= 1)
+            self.assertEqual(results[0]["city"], "Jaipur")
+            mock_get.assert_not_called()
+
+        # Unknown city hits Open-Meteo once, skips Nominatim when Open-Meteo matches, and serves repeat from cache
+        fake_om = MagicMock(
+            ok=True,
+            json=lambda: {
+                "results": [
+                    {
+                        "name": "Haldwani",
+                        "admin1": "Uttarakhand",
+                        "country": "India",
+                        "country_code": "IN",
+                        "latitude": 29.2183,
+                        "longitude": 79.5130,
+                        "timezone": "Asia/Kolkata",
+                    }
+                ]
+            },
+        )
+        with patch("api.year_2027.requests.get", return_value=fake_om) as mock_get:
+            res1 = self.client.get("/api/year-2027/places?q=Haldwani")
+            self.assertEqual(res1.status_code, 200)
+            self.assertEqual(res1.json()["results"][0]["city"], "Haldwani")
+            self.assertEqual(mock_get.call_count, 1)  # No redundant Nominatim call
+
+            res2 = self.client.get("/api/year-2027/places?q=Haldwani")
+            self.assertEqual(res2.status_code, 200)
+            self.assertEqual(res2.json()["results"][0]["city"], "Haldwani")
+            self.assertEqual(mock_get.call_count, 1)  # Second call served from cache
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -14,6 +14,7 @@ import json
 import os
 import re
 import threading
+import time
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -396,6 +397,12 @@ class Year2027PdfRequest(BaseModel):
     birth_request: Optional[Year2027ReportRequest] = None
 
 
+_PLACE_CACHE_LOCK = threading.Lock()
+_PLACE_SEARCH_CACHE: Dict[str, tuple[float, List[Dict[str, Any]]]] = {}
+_PLACE_CACHE_TTL_SEC = 3600
+_PLACE_CACHE_MAX_ITEMS = 500
+
+
 def _query_open_meteo_places(query_text: str, filter_hint: str = "") -> List[Dict[str, Any]]:
     """Query Open-Meteo Geocoding API (fast, free, cloud-friendly — works reliably from Render)."""
     out: List[Dict[str, Any]] = []
@@ -403,7 +410,7 @@ def _query_open_meteo_places(query_text: str, filter_hint: str = "") -> List[Dic
         res = requests.get(
             "https://geocoding-api.open-meteo.com/v1/search",
             params={"name": query_text, "count": 8, "language": "en", "format": "json"},
-            timeout=3.5,
+            timeout=2.0,
         )
         if not res.ok:
             return out
@@ -441,99 +448,126 @@ def _query_open_meteo_places(query_text: str, filter_hint: str = "") -> List[Dic
 @router.get("/year-2027/places")
 def search_places_2027(q: str = Query(..., min_length=2, max_length=100)):
     """
-    Search City or Pincode with fast curated matches + India Postal / Open-Meteo / Nominatim resolvers.
-    Returns display_name, lat, lon, timezone_name, and timezone_offset.
+    Search City or Pincode with instant TTL cache + curated index + bounded-timeout resolvers.
+    Skips slow external HTTP calls when curated matches already cover the query, and only falls
+    back to Nominatim if faster sources return zero matches.
     """
     raw_q = q.strip()
     term = raw_q.lower()
-    matches: List[Dict[str, Any]] = []
+
+    now = time.time()
+    with _PLACE_CACHE_LOCK:
+        cached_entry = _PLACE_SEARCH_CACHE.get(term)
+        if cached_entry and (now - cached_entry[0]) < _PLACE_CACHE_TTL_SEC:
+            return {"results": [dict(item) for item in cached_entry[1][:6]]}
+
+    curated_exact: List[Dict[str, Any]] = []
+    curated_prefix: List[Dict[str, Any]] = []
+    curated_sub: List[Dict[str, Any]] = []
 
     for item in CURATED_PLACES:
-        if (
-            term in item["display_name"].lower()
-            or term in item["city"].lower()
-            or term in item["pincode"].lower()
-        ):
-            matches.append(dict(item))
-        if len(matches) >= 6:
-            break
+        city_l = item["city"].lower()
+        disp_l = item["display_name"].lower()
+        pin_l = item["pincode"].lower()
+        if city_l == term or pin_l == term:
+            curated_exact.append(dict(item))
+        elif city_l.startswith(term) or disp_l.startswith(term) or pin_l.startswith(term):
+            curated_prefix.append(dict(item))
+        elif term in disp_l or term in city_l or term in pin_l:
+            curated_sub.append(dict(item))
 
+    matches: List[Dict[str, Any]] = (curated_exact + curated_prefix + curated_sub)[:6]
     seen_names = {m["display_name"].lower() for m in matches}
 
-    # Resolve 6-digit Indian pincodes cleanly -> district/city -> Open-Meteo coordinates
-    if len(matches) < 4 and re.match(r"^\d{6}$", raw_q):
-        try:
-            pin_res = requests.get(f"https://api.postalpincode.in/pincode/{raw_q}", timeout=3.0)
-            if pin_res.ok:
-                arr = pin_res.json() or []
-                offices = (arr[0].get("PostOffice") or []) if arr and isinstance(arr[0], dict) else []
-                if offices:
-                    dist = str(offices[0].get("District") or offices[0].get("Block") or "").strip()
-                    state = str(offices[0].get("State") or "").strip()
-                    if dist:
-                        for om in _query_open_meteo_places(dist, filter_hint=state or "india"):
-                            if om["display_name"].lower() not in seen_names:
-                                om["pincode"] = raw_q
-                                matches.append(om)
-                                seen_names.add(om["display_name"].lower())
-                                if len(matches) >= 6:
-                                    break
-        except Exception:
-            pass
+    is_pincode = bool(re.match(r"^\d{6}$", raw_q))
+    curated_sufficient = (
+        len(matches) >= 3
+        or bool(curated_exact)
+        or (len(term) >= 3 and bool(curated_prefix) and "," not in raw_q)
+    )
 
-    # Query Open-Meteo Geocoding API (handles cloud IPs reliably)
-    if len(matches) < 4 and not re.match(r"^\d{6}$", raw_q):
-        parts = [p.strip() for p in raw_q.split(",") if p.strip()]
-        primary_city = parts[0] if parts else raw_q
-        secondary_hint = parts[1] if len(parts) > 1 else ""
-        om_results = _query_open_meteo_places(raw_q)
-        if not om_results and primary_city:
-            om_results = _query_open_meteo_places(primary_city, filter_hint=secondary_hint) or _query_open_meteo_places(primary_city)
-        for om in om_results:
-            if om["display_name"].lower() not in seen_names:
-                matches.append(om)
-                seen_names.add(om["display_name"].lower())
-            if len(matches) >= 6:
-                break
+    if not curated_sufficient:
+        # Resolve 6-digit Indian pincodes cleanly -> district/city -> Open-Meteo coordinates
+        if is_pincode and len(matches) < 2:
+            try:
+                pin_res = requests.get(f"https://api.postalpincode.in/pincode/{raw_q}", timeout=2.2)
+                if pin_res.ok:
+                    arr = pin_res.json() or []
+                    offices = (arr[0].get("PostOffice") or []) if arr and isinstance(arr[0], dict) else []
+                    if offices:
+                        dist = str(offices[0].get("District") or offices[0].get("Block") or "").strip()
+                        state = str(offices[0].get("State") or "").strip()
+                        if dist:
+                            for om in _query_open_meteo_places(dist, filter_hint=state or "india"):
+                                if om["display_name"].lower() not in seen_names:
+                                    om["pincode"] = raw_q
+                                    matches.append(om)
+                                    seen_names.add(om["display_name"].lower())
+                                    if len(matches) >= 6:
+                                        break
+            except Exception:
+                pass
 
-    # Final fallback: OpenStreetMap Nominatim
-    if len(matches) < 4:
-        try:
-            res = requests.get(
-                "https://nominatim.openstreetmap.org/search",
-                params={
-                    "format": "json",
-                    "q": raw_q,
-                    "limit": 5,
-                    "addressdetails": 1,
-                },
-                headers={"User-Agent": "JyotishaSutraAI-2027/1.0 (https://jyotishasutra.com)"},
-                timeout=3.0,
-            )
-            if res.ok:
-                for row in res.json():
-                    disp = row.get("display_name", "")
-                    if not disp or disp.lower() in seen_names:
-                        continue
-                    lat = float(row["lat"])
-                    lon = float(row["lon"])
-                    tz_name, tz_off = find_timezone_offset(lat, lon, "2027-01-01")
-                    matches.append({
-                        "display_name": disp,
-                        "city": disp.split(",")[0].strip(),
-                        "pincode": (row.get("address") or {}).get("postcode", ""),
-                        "lat": lat,
-                        "lon": lon,
-                        "timezone_name": tz_name,
-                        "timezone_offset": tz_off,
-                    })
-                    seen_names.add(disp.lower())
-                    if len(matches) >= 6:
-                        break
-        except Exception:
-            pass
+        # Query Open-Meteo Geocoding API (fast CDN, works reliably from cloud IPs)
+        if not is_pincode and len(matches) < 4:
+            parts = [p.strip() for p in raw_q.split(",") if p.strip()]
+            primary_city = parts[0] if parts else raw_q
+            secondary_hint = parts[1] if len(parts) > 1 else ""
+            om_results = _query_open_meteo_places(primary_city, filter_hint=secondary_hint)
+            if not om_results and secondary_hint:
+                om_results = _query_open_meteo_places(primary_city)
+            for om in om_results:
+                if om["display_name"].lower() not in seen_names:
+                    matches.append(om)
+                    seen_names.add(om["display_name"].lower())
+                if len(matches) >= 6:
+                    break
 
-    return {"results": matches[:6]}
+        # Final fallback: only call slow Nominatim when both curated and Open-Meteo returned zero matches
+        if len(matches) == 0:
+            try:
+                res = requests.get(
+                    "https://nominatim.openstreetmap.org/search",
+                    params={
+                        "format": "json",
+                        "q": raw_q,
+                        "limit": 5,
+                        "addressdetails": 1,
+                    },
+                    headers={"User-Agent": "JyotishaSutraAI-2027/1.0 (https://jyotishasutra.com)"},
+                    timeout=2.2,
+                )
+                if res.ok:
+                    for row in res.json():
+                        disp = row.get("display_name", "")
+                        if not disp or disp.lower() in seen_names:
+                            continue
+                        lat = float(row["lat"])
+                        lon = float(row["lon"])
+                        tz_name, tz_off = find_timezone_offset(lat, lon, "2027-01-01")
+                        matches.append({
+                            "display_name": disp,
+                            "city": disp.split(",")[0].strip(),
+                            "pincode": (row.get("address") or {}).get("postcode", ""),
+                            "lat": lat,
+                            "lon": lon,
+                            "timezone_name": tz_name,
+                            "timezone_offset": tz_off,
+                        })
+                        seen_names.add(disp.lower())
+                        if len(matches) >= 6:
+                            break
+            except Exception:
+                pass
+
+    final_results = matches[:6]
+    if final_results:
+        with _PLACE_CACHE_LOCK:
+            if len(_PLACE_SEARCH_CACHE) >= _PLACE_CACHE_MAX_ITEMS:
+                _PLACE_SEARCH_CACHE.clear()
+            _PLACE_SEARCH_CACHE[term] = (now, [dict(item) for item in final_results])
+
+    return {"results": final_results}
 
 
 @router.post("/year-2027/report")
