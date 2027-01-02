@@ -72,10 +72,10 @@ const ASPECT_STYLE_MAP: Record<
   { accentBg: string; accentText: string; tintBg: string; tintBorder: string }
 > = {
   career: {
-    accentBg: '#2563EB',
-    accentText: '#1D4ED8',
-    tintBg: '#EFF6FF',
-    tintBorder: '#BFDBFE',
+    accentBg: '#5B21B6',
+    accentText: '#4C1D95',
+    tintBg: '#F5F3FF',
+    tintBorder: '#DDD6FE',
   },
   relationship: {
     accentBg: '#E11D48',
@@ -240,7 +240,7 @@ export default function Year2027ReportView({
           id: 'overview',
           shortLabel: 'Overview',
           icon: 'auto_awesome',
-          accentColor: '#2563EB',
+          accentColor: '#6D28D9',
         },
       ]
 
@@ -265,7 +265,7 @@ export default function Year2027ReportView({
         id: 'conclusion',
         shortLabel: lang === 'hinglish' ? 'Nishkarsh' : 'Conclusion',
         icon: 'fact_check',
-        accentColor: '#1D4ED8',
+        accentColor: '#6D28D9',
       })
     }
 
@@ -280,11 +280,11 @@ export default function Year2027ReportView({
       id: 'alerts',
       shortLabel: lang === 'hinglish' ? 'Alerts & Next' : 'Alerts & Share',
       icon: 'notifications_active',
-      accentColor: isBento ? '#2563EB' : '#D97706',
+      accentColor: '#6D28D9',
     })
 
     return base
-  }, [aspects, conclusion, lang, isBento])
+  }, [aspects, conclusion, lang])
 
   const totalSlides = deckSlides.length
   const safeSlideIdx = Math.max(0, Math.min(totalSlides - 1, activeSlideIdx))
@@ -625,6 +625,12 @@ export default function Year2027ReportView({
     }
   }
 
+  useEffect(() => {
+    const bgImg = new Image()
+    bgImg.decoding = 'async'
+    bgImg.src = '/images/year2027-bg.webp'
+  }, [])
+
   const radius = 50
   const circ = 2 * Math.PI * radius
   const dashOffset = circ * (1 - Math.min(1, Math.max(0, report.hero.vibe_score / 10)))
@@ -688,10 +694,10 @@ export default function Year2027ReportView({
             icon: 'warning_amber',
           },
       focus: {
-        bg: '#EFF6FF',
-        border: '#BFDBFE',
-        badgeBg: '#DBEAFE',
-        badgeText: '#1E40AF',
+        bg: '#F5F3FF',
+        border: '#DDD6FE',
+        badgeBg: '#EDE9FE',
+        badgeText: '#5B21B6',
         icon: 'auto_awesome',
       },
     }
@@ -749,17 +755,60 @@ export default function Year2027ReportView({
           <div
             className="p-4 sm:p-5 text-white relative overflow-hidden"
             style={{
-              background: isBento
-                ? 'linear-gradient(135deg, var(--d2-primary) 0%, var(--d2-primary-hover) 100%)'
-                : 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
+              background: 'linear-gradient(135deg, #3B0764 0%, #5B21B6 48%, #6D28D9 100%)',
             }}
           >
-            <div className="space-y-3">
+            {/* Lightweight subtle celestial zodiac ring & lotus SVG watermark inside banner */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 180 180"
+              className="pointer-events-none select-none absolute -top-7 -right-7 w-40 h-40 opacity-20"
+              fill="none"
+            >
+              <circle cx="90" cy="90" r="78" stroke="white" strokeWidth="1" strokeDasharray="3 4" />
+              <circle cx="90" cy="90" r="56" stroke="white" strokeWidth="1.2" />
+              <circle cx="90" cy="90" r="34" stroke="white" strokeWidth="1" />
+              <path
+                d="M90 88 C90 77 77 76 76 84 M90 88 C90 77 103 76 104 84 M90 88 L90 106"
+                stroke="white"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+            </svg>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 120 80"
+              className="pointer-events-none select-none absolute bottom-1 right-2 w-24 h-16 opacity-25"
+              fill="none"
+            >
+              <path
+                d="M60 10 C68 28 68 48 60 66 C52 48 52 28 60 10 Z"
+                fill="rgba(232,121,249,0.55)"
+              />
+              <path
+                d="M60 66 C44 52 34 36 32 22 C44 26 54 42 60 66 Z"
+                fill="rgba(192,132,252,0.45)"
+              />
+              <path
+                d="M60 66 C76 52 86 36 88 22 C76 26 66 42 60 66 Z"
+                fill="rgba(192,132,252,0.45)"
+              />
+              <path
+                d="M60 66 C34 62 20 50 14 38 C28 38 45 48 60 66 Z"
+                fill="rgba(168,85,247,0.38)"
+              />
+              <path
+                d="M60 66 C86 62 100 50 106 38 C92 38 75 48 60 66 Z"
+                fill="rgba(168,85,247,0.38)"
+              />
+            </svg>
+
+            <div className="relative z-10 space-y-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
                   className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider"
                   style={{
-                    backgroundColor: isBento ? 'var(--d2-accent)' : '#FDE047',
+                    backgroundColor: '#FDE047',
                     color: '#0F172A',
                   }}
                 >
@@ -783,7 +832,7 @@ export default function Year2027ReportView({
                 </p>
               )}
 
-              <div className="flex items-center justify-between gap-3 bg-white/12 border border-white/20 rounded-2xl px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-3 bg-white/10 border border-white/20 rounded-2xl px-3.5 py-2.5">
                 <div className="flex items-center gap-3">
                   <div className="relative w-14 h-14 flex items-center justify-center shrink-0">
                     <svg className="w-14 h-14 -rotate-90" viewBox="0 0 120 120">
@@ -844,18 +893,18 @@ export default function Year2027ReportView({
                 onClick={() => handleJumpToMonth(report.hero.caution_month.month_index)}
                 className="p-3 rounded-2xl border text-left transition-all cursor-pointer hover:scale-[1.01] flex flex-col justify-between gap-1"
                 style={{
-                  backgroundColor: isBento ? 'var(--d2-amber-bg)' : '#FFFBEB',
-                  borderColor: isBento ? 'var(--d2-amber-border)' : '#FDE68A',
+                  backgroundColor: '#F5F3FF',
+                  borderColor: '#DDD6FE',
                 }}
               >
-                <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">
+                <div className="text-[10px] font-extrabold uppercase tracking-wider text-violet-800">
                   {lang === 'hinglish' ? '#1 Savdhaan' : '#1 Caution'}
                 </div>
                 <div className="flex items-baseline justify-between gap-1">
                   <span className="font-display text-base font-bold text-slate-900">
                     {report.hero.caution_month.month_name}
                   </span>
-                  <span className="text-sm font-black text-amber-700">{report.hero.caution_month.score}</span>
+                  <span className="text-sm font-black text-violet-700">{report.hero.caution_month.score}</span>
                 </div>
               </button>
             </div>
@@ -1566,17 +1615,23 @@ export default function Year2027ReportView({
     if (slideId === 'overview') {
       return {
         eyebrow: `${report.hero.vibe_score.toFixed(1)}/10 Vibe`,
-        title: report.hero.headline[lang],
-        chip: `Peak: ${report.hero.golden_month.month_name}`,
+        title: lang === 'hinglish' ? '2027 Overview' : '2027 Overview',
+        chip: `${report.hero.golden_month.month_name} Peak`,
       }
     }
     if (slideId.startsWith('aspect-')) {
       const id = slideId.replace('aspect-', '')
       const asp = aspects.find((a) => a.id === id)
       if (asp) {
+        const cleanTitleMap: Record<string, string> = {
+          career: 'Career & Work',
+          relationship: lang === 'hinglish' ? 'Rishte & Love' : 'Love & Relationships',
+          finance: lang === 'hinglish' ? 'Paisa & Wealth' : 'Money & Wealth',
+          health: lang === 'hinglish' ? 'Sehat & Vitality' : 'Health & Vitality',
+        }
         return {
           eyebrow: `${asp.score}/100 Score`,
-          title: asp.title[lang],
+          title: cleanTitleMap[asp.id] || asp.title[lang],
           chip: asp.best_window[lang].replace(/\*\*/g, ''),
         }
       }
@@ -1584,20 +1639,20 @@ export default function Year2027ReportView({
     if (slideId === 'conclusion') {
       return {
         eyebrow: 'Summary',
-        title: lang === 'hinglish' ? 'Gains & Caution' : 'Gains & Caution Playbook',
-        chip: `${conclusion?.gains.length || 3} Wins`,
+        title: lang === 'hinglish' ? 'Gains & Caution' : 'Gains & Caution',
+        chip: `${conclusion?.gains.length || 3} Key Wins`,
       }
     }
     if (slideId === 'deepdive') {
       return {
         eyebrow: 'Jan – Dec',
-        title: lang === 'hinglish' ? '12 Months & Math' : '12-Month Timeline',
+        title: lang === 'hinglish' ? '12-Month Chart' : '12-Month Timeline',
         chip: `${report.hero.golden_month.month_name}: ${report.hero.golden_month.score}`,
       }
     }
     return {
       eyebrow: 'Monthly Alerts',
-      title: lang === 'hinglish' ? 'Alerts & Share' : 'Monthly Alerts & Next Steps',
+      title: lang === 'hinglish' ? 'Alerts & Share' : 'Alerts & Share',
       chip: '1st of Month',
     }
   }
@@ -1615,47 +1670,49 @@ export default function Year2027ReportView({
         type="button"
         onClick={() => goToSlide(slideIdx)}
         aria-label={`Open card ${slideIdx + 1}: ${slide.shortLabel}`}
-        className={`y27-flank-shift rounded-3xl border overflow-hidden text-left transition-all duration-300 cursor-pointer flex flex-col justify-between relative shrink-0 backdrop-blur-md hover:scale-[1.03] ${isFar
-          ? 'hidden xl:flex w-[160px] h-[340px] opacity-35 hover:opacity-75'
-          : 'flex w-[185px] xl:w-[205px] h-[410px] xl:h-[440px] opacity-45 hover:opacity-85'
+        className={`y27-flank-shift rounded-[22px] border overflow-hidden text-left transition-all duration-300 cursor-pointer flex flex-col justify-between relative shrink-0 hover:scale-[1.03] ${isFar
+          ? 'hidden xl:flex w-[156px] h-[335px] opacity-65 hover:opacity-95'
+          : 'flex w-[178px] xl:w-[192px] h-[395px] xl:h-[420px] opacity-85 hover:opacity-100'
           }`}
         style={{
-          borderColor: 'rgba(255, 255, 255, 0.16)',
-          background: `linear-gradient(165deg, rgba(15, 23, 42, 0.78) 0%, rgba(15, 23, 42, 0.56) 100%)`,
-          boxShadow: '0 20px 50px rgba(0, 0, 0, 0.45)',
+          borderColor: 'rgba(255, 255, 255, 0.14)',
+          background: isFar
+            ? 'linear-gradient(165deg, rgba(16, 13, 46, 0.62) 0%, rgba(11, 8, 34, 0.44) 100%)'
+            : 'linear-gradient(165deg, rgba(18, 15, 52, 0.78) 0%, rgba(12, 9, 38, 0.58) 100%)',
+          boxShadow: '0 22px 50px rgba(4, 2, 18, 0.55)',
         }}
       >
         <div className="p-3.5 text-white space-y-2.5">
-          <div className="h-1 w-full rounded-full bg-white/20 overflow-hidden">
+          <div className="h-1 w-full rounded-full bg-white/15 overflow-hidden">
             <div className="h-full w-2/3 rounded-full" style={{ backgroundColor: slide.accentColor }} />
           </div>
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider bg-white/15 px-2 py-0.5 rounded-full text-white/90">
+            <span className="text-[11px] font-extrabold tracking-wide text-white/95">
               {slideIdx + 1} / {totalSlides}
             </span>
-            <span className="material-symbols-outlined text-base text-white/80">{slide.icon}</span>
+            <span className="material-symbols-outlined text-base text-white/75">{slide.icon}</span>
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-white/65">
+          <div className="text-[10px] font-extrabold uppercase tracking-wider text-white/60">
             {preview.eyebrow}
           </div>
         </div>
 
-        <div className="p-3.5 flex-1 flex flex-col justify-center space-y-2 text-white">
+        <div className="p-3.5 flex-1 flex flex-col justify-center space-y-2.5 text-white">
           <div
-            className="w-10 h-10 rounded-2xl flex items-center justify-center text-white shadow-sm"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-white shadow-md"
             style={{ backgroundColor: slide.accentColor }}
           >
             <span className="material-symbols-outlined text-xl">{slide.icon}</span>
           </div>
-          <div className="font-display text-sm xl:text-base font-bold leading-snug line-clamp-3 text-white/95">
+          <div className="font-display text-sm xl:text-[15px] font-bold leading-snug line-clamp-2 text-white">
             {preview.title}
           </div>
-          <span className="inline-block self-start px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/12 border border-white/15 text-white/85">
+          <span className="inline-block self-start px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/10 border border-white/15 text-white/85">
             {preview.chip}
           </span>
         </div>
 
-        <div className="px-3.5 py-2.5 border-t border-white/10 bg-white/5 flex items-center justify-between text-[11px] font-extrabold text-white/85">
+        <div className="px-3.5 py-2.5 border-t border-white/10 flex items-center justify-between text-[11px] font-bold text-white/85">
           <span>{slot === 'prev' ? '← Previous' : `Open ${slide.shortLabel}`}</span>
           <span className="material-symbols-outlined text-sm">
             {slot === 'prev' ? 'arrow_back' : 'arrow_forward'}
@@ -1681,29 +1738,50 @@ export default function Year2027ReportView({
       {/* ══════════════════════════════════════════════════════════════════ */}
       {isStoryModalOpen && (
         <div
-          className="y27-modal-in fixed inset-0 z-[9990] bg-slate-950/90 backdrop-blur-2xl flex flex-col justify-between p-3 sm:p-5 overflow-hidden"
+          className="y27-modal-in fixed inset-0 z-[9990] flex flex-col justify-between p-3 sm:p-5 overflow-hidden"
+          style={{
+            background: 'linear-gradient(135deg, #09061C 0%, #160A3A 55%, #0A061E 100%)',
+          }}
           role="dialog"
           aria-modal="true"
           aria-label="2027 Interactive Story Recap"
         >
-          {/* Minimal Top Bar: JyotishaSutra AI Logo Left + Close Cross Icon Right */}
-          <div className="flex items-center justify-between gap-3 shrink-0 px-1">
+          {/* Fast preloaded WebP cosmic temple + mandala + zodiac backdrop */}
+          <img
+            src="/images/year2027-bg.webp"
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+            fetchPriority="high"
+            className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover object-center"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(circle at 50% 45%, rgba(18, 12, 48, 0.14) 0%, rgba(8, 5, 24, 0.56) 100%)',
+            }}
+          />
+
+          {/* Minimal Top Bar: JyotishaSutra AI Logo Left + Pills Right */}
+          <div className="relative z-10 flex items-center justify-between gap-3 shrink-0 px-1 sm:px-2">
             <div className="flex items-center gap-2.5">
-              <span className="w-9 h-9 rounded-xl bg-white p-0.5 flex items-center justify-center shadow-md shrink-0">
+              <span className="w-9 h-9 rounded-full bg-white p-1 flex items-center justify-center shadow-lg shrink-0">
                 <img
                   src="/logo-blue.png"
                   alt="JyotishaSutra AI"
-                  className="w-full h-full object-contain rounded-lg"
+                  className="w-full h-full object-contain rounded-full"
                 />
               </span>
-              <span className="font-display text-lg sm:text-xl font-bold italic tracking-tight text-white">
+              <span className="font-display text-lg sm:text-xl font-bold italic tracking-tight text-white drop-shadow-sm">
                 JyotishaSutra AI
               </span>
             </div>
 
             <div className="flex items-center gap-2">
               <div
-                className="hidden sm:inline-flex items-center p-0.5 rounded-full bg-white/10 border border-white/15"
+                className="hidden sm:inline-flex items-center p-0.5 rounded-full bg-[#151136]/85 border border-white/20"
                 role="group"
                 aria-label="Story language toggle"
               >
@@ -1716,7 +1794,7 @@ export default function Year2027ReportView({
                     style={
                       lang === mode
                         ? { backgroundColor: '#FFFFFF', color: '#0F172A' }
-                        : { color: 'rgba(255,255,255,0.8)' }
+                        : { color: 'rgba(255,255,255,0.85)' }
                     }
                   >
                     {mode === 'en' ? 'EN' : 'Hinglish'}
@@ -1731,15 +1809,15 @@ export default function Year2027ReportView({
                     setIsStoryModalOpen(false)
                     onAddAnotherReport()
                   }}
-                  className="hidden md:inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-bold bg-white/12 hover:bg-white/22 text-white border border-white/15 cursor-pointer transition-all"
+                  className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-[#151136]/85 hover:bg-white/20 text-white border border-white/20 cursor-pointer transition-all"
                 >
                   <span className="material-symbols-outlined text-sm">group_add</span>
                   <span>
                     {canGenerateNew
                       ? isUnlimited
-                        ? lang === 'hinglish' ? '+ Family / Friend (Unlimited)' : '+ Family / Friend (Unlimited)'
-                        : lang === 'hinglish' ? '+ Family / Friend (1 Credit)' : '+ Family / Friend'
-                      : lang === 'hinglish' ? '+ Family / Friend (₹89)' : '+ Family / Friend (₹89)'}
+                        ? '+ Family / Friend'
+                        : '+ Family / Friend'
+                      : '+ Family / Friend (₹89)'}
                   </span>
                 </button>
               )}
@@ -1749,11 +1827,14 @@ export default function Year2027ReportView({
                 onClick={handleDownloadPdf}
                 disabled={isDownloadingPdf}
                 aria-label="Download Full Report PDF"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold text-white transition-all cursor-pointer shadow-md hover:opacity-95"
-                style={{ backgroundColor: primaryHex }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold text-white transition-all cursor-pointer hover:opacity-95 border border-white/20"
+                style={{
+                  background: 'linear-gradient(135deg, #5B21B6 0%, #7C3AED 100%)',
+                  boxShadow: '0 0 20px rgba(109, 40, 217, 0.55)',
+                }}
               >
                 <span className="material-symbols-outlined text-sm">picture_as_pdf</span>
-                <span>{isDownloadingPdf ? '...' : lang === 'hinglish' ? 'Full PDF' : 'Full PDF'}</span>
+                <span>{isDownloadingPdf ? '...' : 'Full PDF'}</span>
               </button>
 
               <button
@@ -1761,25 +1842,25 @@ export default function Year2027ReportView({
                 onClick={() => setIsStoryModalOpen(false)}
                 aria-label="Close Story Recap and Return to Page"
                 title="Close Stories"
-                className="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-all cursor-pointer"
+                className="w-9 h-9 rounded-full bg-[#151136]/85 hover:bg-white/25 border border-white/20 text-white flex items-center justify-center transition-all cursor-pointer"
               >
-                <span className="material-symbols-outlined text-xl">close</span>
+                <span className="material-symbols-outlined text-lg">close</span>
               </button>
             </div>
           </div>
 
           {/* Center Tall Story Stage + Translucent Sideways Flanking Previews */}
           <div
-            className="flex-1 min-h-0 flex items-center justify-center gap-3 xl:gap-6 py-2"
+            className="relative z-10 flex-1 min-h-0 flex items-center justify-center gap-3 xl:gap-5 py-2"
             aria-roledescription="carousel"
             aria-label="2027 Interactive Vertical Story Card Deck"
           >
             {/* Left Flanking Preview Slot */}
-            <div className="hidden lg:flex w-[185px] xl:w-[205px] justify-end shrink-0">
+            <div className="hidden lg:flex w-[178px] xl:w-[192px] justify-end shrink-0">
               {prevSlide ? (
                 renderFlankingPreviewCard(prevSlide, safeSlideIdx - 1, 'prev')
               ) : (
-                <div className="w-[185px] xl:w-[205px]" aria-hidden="true" />
+                <div className="w-[178px] xl:w-[192px]" aria-hidden="true" />
               )}
             </div>
 
@@ -1789,9 +1870,9 @@ export default function Year2027ReportView({
               onClick={() => goToSlide(safeSlideIdx - 1)}
               disabled={safeSlideIdx === 0}
               aria-label="Previous card"
-              className="hidden md:flex items-center justify-center w-10 h-10 rounded-full border border-white/20 bg-white/15 hover:bg-white/25 text-white shadow-lg transition-all cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed shrink-0"
+              className="hidden md:flex items-center justify-center w-9 h-9 rounded-full border border-white/20 bg-[#151136]/80 hover:bg-white/25 text-white shadow-lg transition-all cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed shrink-0"
             >
-              <span className="material-symbols-outlined text-xl">chevron_left</span>
+              <span className="material-symbols-outlined text-lg">chevron_left</span>
             </button>
 
             {/* Center Vertically Longer Active Story Card */}
@@ -1838,6 +1919,7 @@ export default function Year2027ReportView({
                 style={{
                   touchAction: 'pan-y',
                   transform: slideTransform,
+                  boxShadow: '0 24px 64px rgba(88, 28, 135, 0.48), 0 0 0 1px rgba(255,255,255,0.3)',
                   transition: isDragging
                     ? 'none'
                     : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
@@ -1984,24 +2066,24 @@ export default function Year2027ReportView({
               onClick={() => goToSlide(safeSlideIdx + 1)}
               disabled={safeSlideIdx >= totalSlides - 1}
               aria-label="Next card"
-              className="hidden md:flex items-center justify-center w-10 h-10 rounded-full border border-white/20 bg-white/15 hover:bg-white/25 text-white shadow-lg transition-all cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed shrink-0"
+              className="hidden md:flex items-center justify-center w-9 h-9 rounded-full border border-white/20 bg-[#151136]/80 hover:bg-white/25 text-white shadow-lg transition-all cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed shrink-0"
             >
-              <span className="material-symbols-outlined text-xl">chevron_right</span>
+              <span className="material-symbols-outlined text-lg">chevron_right</span>
             </button>
 
             {/* Right Flanking Translucent Preview Cards (+1 and +2) */}
-            <div className="hidden lg:flex items-center gap-3 shrink-0 min-w-[185px] xl:min-w-[357px]">
+            <div className="hidden lg:flex items-center gap-3 shrink-0 min-w-[178px] xl:min-w-[360px]">
               {nextSlide ? (
                 renderFlankingPreviewCard(nextSlide, safeSlideIdx + 1, 'next')
               ) : (
-                <div className="w-[185px] xl:w-[205px]" aria-hidden="true" />
+                <div className="w-[178px] xl:w-[192px]" aria-hidden="true" />
               )}
               {afterNextSlide && renderFlankingPreviewCard(afterNextSlide, safeSlideIdx + 2, 'after')}
             </div>
           </div>
 
           {/* Bottom Story Indicator Bar */}
-          <div className="flex items-center justify-center gap-2 shrink-0 pt-1">
+          <div className="relative z-10 flex items-center justify-center gap-2 shrink-0 pt-1">
             {deckSlides.map((slide, idx) => (
               <button
                 key={slide.id}
@@ -2013,7 +2095,7 @@ export default function Year2027ReportView({
                 className="h-2 rounded-full transition-all cursor-pointer"
                 style={{
                   width: idx === safeSlideIdx ? '24px' : '8px',
-                  backgroundColor: idx === safeSlideIdx ? slide.accentColor : 'rgba(255,255,255,0.35)',
+                  backgroundColor: idx === safeSlideIdx ? '#6366F1' : 'rgba(255,255,255,0.32)',
                 }}
               />
             ))}

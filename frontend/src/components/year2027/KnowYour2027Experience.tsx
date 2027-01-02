@@ -240,6 +240,12 @@ export default function KnowYour2027Experience({
   )
 
   useEffect(() => {
+    const bgImg = new Image()
+    bgImg.decoding = 'async'
+    bgImg.src = '/images/year2027-bg.webp'
+  }, [])
+
+  useEffect(() => {
     if (lastAppliedSigRef.current === syncSignature) {
       return
     }
